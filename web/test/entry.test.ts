@@ -1,4 +1,4 @@
-// 要求の受け付けの判定(データモデル 表 EN)を行ごとに通す
+// 要求の受け付けの判定(データモデル テーブル EN)を行ごとに通す
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { contracts } from '../shared/contracts'
@@ -12,11 +12,21 @@ beforeEach(() => serveTestCerts())
 
 describe('EN1 JWT の検証に失敗 → 401', () => {
   const me = (token: string | undefined) => request('/api/me', { as: null, headers: token === undefined ? {} : { 'cf-access-jwt-assertion': token } })
-  it('見出しが無い', async () => expect((await me(undefined)).status).toBe(401))
+  it('ヘッダーが無い', async () => expect((await me(undefined)).status).toBe(401))
   it('別の鍵で署名', async () => expect((await me(await accessToken({ signWith: 'other' }))).status).toBe(401))
   it('iss が違う', async () => expect((await me(await accessToken({ iss: 'https://evil.cloudflareaccess.com' }))).status).toBe(401))
   it('aud が違う', async () => expect((await me(await accessToken({ aud: 'other-app' }))).status).toBe(401))
   it('期限切れ', async () => expect((await me(await accessToken({ expiresIn: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401))
+  it('RS256 でないアルゴリズムの証明(HS256)', async () => {
+    const { SignJWT } = await import('jose')
+    const token = await new SignJWT({ email: 'alice@example.com' })
+      .setProtectedHeader({ alg: 'HS256', kid: 'test-key' })
+      .setIssuer(env.ACCESS_TEAM_DOMAIN)
+      .setAudience(env.ACCESS_AUD)
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode('x'.repeat(32)))
+    expect((await me(token)).status).toBe(401)
+  })
   it('email の無い証明', async () => {
     expect((await me(await accessToken({ email: null }))).status).toBe(401)
   })
@@ -92,15 +102,15 @@ describe('EN6・EN7 通す(user が無ければ作る)', () => {
     const b = await (await request('/api/me', { as: 'bob@example.com' })).json<{ id: number }>()
     expect(b.id).toBe(a.id)
   })
-  it('版の見出しが無い要求(MCP)も通す', async () => {
+  it('版のヘッダーが無い要求(MCP)も通す', async () => {
     const res = await front.request(`${ORIGIN}/api/me`, { headers: { 'cf-access-jwt-assertion': await accessToken() } }, env)
     expect(res.status).toBe(200)
   })
-  it('要求が付けた人の見出しは効かない(Worker が JWT のメールで上書きする)', async () => {
+  it('要求が付けた人のヘッダーは効かない(Worker が JWT のメールで上書きする)', async () => {
     const res = await request('/api/me', { as: 'alice@example.com', headers: { [STORE_USER_HEADER]: 'mallory@example.com' } })
     expect((await res.json<{ email: string }>()).email).toBe('alice@example.com')
   })
-  it('要求が付けた入口の見出し(mcp)は効かない(Worker が消し、履歴の via は screen)', async () => {
+  it('要求が付けた入口のヘッダー(mcp)は効かない(Worker が消し、履歴の via は screen)', async () => {
     const r = await request('/api/modules', json('POST', { name: 'via_check', label: 'v' }))
     const moduleId = (await r.json<{ id: number }>()).id
     const res = await request(`/api/modules/${moduleId}/records`, { ...json('POST', { title: 't', vals: {} }), headers: { 'content-type': 'application/json', [VIA_HEADER]: 'mcp' } })

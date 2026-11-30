@@ -1,4 +1,4 @@
-// 表を直に読む部品(口で確かめられない値 = 履歴の行・検索用の表だけに使う。準備は口で行う)
+// テーブルを直に読む部品(API で確かめられない値 = 履歴の行・検索用のテーブルだけに使う。準備は APIで行う)
 import { env, runInDurableObject } from 'cloudflare:test'
 import { tx, type Db, type SqlRow } from '../worker/db/run'
 import { CURRENT_STORE } from '../worker/domain/store'

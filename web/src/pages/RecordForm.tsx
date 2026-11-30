@@ -1,4 +1,4 @@
-// レコードを作る・直す(データモデル 表 RW)。保存は応答を待ってから移る(断りは入力の上に出す)
+// レコードを作る・直す(データモデル テーブル RW)。保存は応答を待ってから移る(断りは入力の上に出す)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'

@@ -1,4 +1,4 @@
-// 開発用のログイン(データモデル 表 EN): 開発サーバー(vite dev)だけが、自前の鍵で署名した Cf-Access-Jwt-Assertion を /api/* に付ける。
+// 開発用のログイン(データモデル テーブル EN): 開発サーバー(vite dev)だけが、自前の鍵で署名した Cf-Access-Jwt-Assertion を /api/* に付ける。
 // Worker は本番と同じ検証を通す(検証を外す切り替えは Worker に作らない)。公開鍵は「チームのドメイン + /cdn-cgi/access/certs」の形で
 // この開発サーバーが返す。本番のビルド(vite build)には入らない(vite.config.ts が serve のときだけ使う)。
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
@@ -9,7 +9,7 @@ export const DEV_PORT = Number(process.env.DEV_PORT ?? 5173)
 export const DEV_ORIGIN = `http://127.0.0.1:${DEV_PORT}`
 export const DEV_TEAM_DOMAIN = `${DEV_ORIGIN}/dev-access`
 export const DEV_AUD = 'chatpinet-local'
-/** ログインする開発の利用者(初めてのログインで user の行ができる = 表 EN の EN7) */
+/** ログインする開発の利用者(初めてのログインで user の行ができる = テーブル EN の EN7) */
 export const DEV_EMAIL = process.env.DEV_USER_EMAIL ?? 'dev@example.com'
 
 const KID = 'dev-key'

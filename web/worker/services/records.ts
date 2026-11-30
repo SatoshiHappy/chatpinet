@@ -1,4 +1,4 @@
-// レコードを書く(作る・直す。データモデル §2 の 6・7・10・12・13 と 表 RW)。呼び手の tx の中で呼ぶ同期の関数
+// レコードを書く(作る・直す。データモデル §2 の 6・7・10・12・13 と テーブル RW)。呼び手の tx の中で呼ぶ同期の関数
 import { validValue } from '../../shared/field-types'
 import { ok, type Tx, type TxResult } from '../db/run'
 import { fieldsOfModule, moduleById } from '../db/modules'
@@ -13,7 +13,7 @@ export type WriteError = 'not_found' | 'version_conflict' | 'unknown_field' | 'i
 export type WriteRefusal = { ok: false; error: WriteError; detail?: unknown }
 
 /**
- * 表 RW の判定と書き込み。断りの優先順: 対象が無い → 版が違う → 知らないフィールド → 型に合わない値。
+ * テーブル RW の判定と書き込み。断りの優先順: 対象が無い → 版が違う → 知らないフィールド → 型に合わない値。
  * 断りの detail は、知らないフィールドならそのモジュールのフィールドの一覧(要求 R9。AI が既存のフィールドから選び直せるように)
  */
 export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, actor: Actor, now: string): TxResult<{ id: number; version: number }, WriteError> | WriteRefusal {

@@ -1,4 +1,4 @@
-// MCP(基盤 §5)。ツールは画面の API を DO の中から呼ぶ薄い口にし、規則(値の検査・履歴・競合)は API の 1 か所に置いたまま写さない。
+// MCP(基盤 §5)。ツールは画面の API を DO の中から呼ぶ薄いツールにし、規則(値の検査・履歴・競合)は API の 1 か所に置いたまま写さない。
 // MCP は名前で受け、ここで id に直す(データモデル §2 の 4)。知らないフィールドの名前は黙って足さず、フィールドの一覧を付けて断る(要求 R9)。
 // スライス 0 のツールは仮の名前(ツールの一覧はスライス 3 で決める = 基盤 §10)
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -16,7 +16,7 @@ type Reply = { status: number; body: unknown }
 
 const text = (payload: unknown, isError: boolean): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(payload) }], isError })
 
-/** 画面の API を、受けた要求と同じ人で呼ぶ(入口の見出しは mcp) */
+/** 画面の API を、受けた要求と同じ人で呼ぶ(入口のヘッダーは mcp) */
 function caller(api: Api, c: Context<AppEnv>) {
   const origin = new URL(c.req.url).origin
   return async (path: string, init: { method?: string; json?: unknown } = {}): Promise<Reply> => {

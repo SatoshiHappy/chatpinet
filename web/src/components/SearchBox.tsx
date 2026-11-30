@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
-/** 全文検索の入り口(moduleId があればそのモジュールに絞る) */
+/** 全文検索のボックス(moduleId があればそのモジュールに絞る) */
 export function SearchBox({ moduleId }: { moduleId?: number }) {
   const [q, setQ] = useState('')
   const navigate = useNavigate()

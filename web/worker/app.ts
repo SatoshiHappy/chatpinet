@@ -11,7 +11,7 @@ import type { AppEnv } from './types'
 export function buildApi(entry: MiddlewareHandler<AppEnv>) {
   const app = new Hono<AppEnv>()
   app.use('*', secureHeaders())
-  // すべての API と MCP に掛ける(表 EN。例外の経路を作らない)
+  // すべての API と MCP に掛ける(テーブル EN。例外の経路を作らない)
   app.use('*', entry)
   mount(app, [...meRoutes, ...moduleRoutes, ...recordRoutes])
   // MCP(基盤 §5)。中から上の API を呼ぶ。状態を持たない形なので POST だけを受ける(Streamable HTTP の規定どおりほかは 405)

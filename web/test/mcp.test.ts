@@ -1,4 +1,4 @@
-// MCP(基盤 §5): 受け付けの判定(表 EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
+// MCP(基盤 §5): 受け付けの判定(テーブル EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 import { addModule, request, serveTestCerts } from './helpers'
 import { query } from './db'
@@ -27,7 +27,7 @@ async function callTool(name: string, args: Record<string, unknown>) {
 }
 
 describe('MCP', () => {
-  it('証明が無ければ 401(表 EN の EN1)', async () => {
+  it('証明が無ければ 401(テーブル EN の EN1)', async () => {
     expect((await rpc('tools/list', {}, null)).status).toBe(401)
   })
   it('POST のほかは 405', async () => {

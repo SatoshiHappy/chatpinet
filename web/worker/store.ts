@@ -63,7 +63,7 @@ export class ChatpinetStore extends DurableObject<Bindings> {
     return (this.#apiApp ??= buildApi(storeEntry(this.#db)))
   }
 
-  /** Worker から渡される要求(表 EN の DO の側) */
+  /** Worker から渡される要求(テーブル EN の DO の側) */
   async fetch(request: Request): Promise<Response> {
     await this.#ready()
     return this.#api.fetch(request, this.env, this.ctx as unknown as ExecutionContext)

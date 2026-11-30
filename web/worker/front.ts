@@ -1,4 +1,4 @@
-// Worker の受け付け(データモデル 表 EN の EN1〜EN3。基盤 §1): JWT の検証 → 今の DO に要求を渡す。
+// Worker の受け付け(データモデル テーブル EN の EN1〜EN3。基盤 §1): JWT の検証 → 今の DO に要求を渡す。
 // API の本体(CSRF・契約の版・user・ルーター)は DO の中のアプリ(worker/app.ts)。DO が応答を返したら、そのまま返す
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
@@ -17,7 +17,7 @@ front.all('*', async (c) => {
   // EN1・EN2(公開鍵を取れないなどは投げて onError の 500)
   const email = await verifiedEmail(c.req.header('cf-access-jwt-assertion'), c.env.ACCESS_TEAM_DOMAIN, c.env.ACCESS_AUD)
   if (!email) return errorResponse(c, 'unauthenticated')
-  // ログインした人は必ず上書きして渡す。入口の見出しは外からは付けさせない(MCP の中の呼び出しだけが DO の中で付ける)
+  // ログインした人は必ず上書きして渡す。入口のヘッダーは外からは付けさせない(MCP の中の呼び出しだけが DO の中で付ける)
   const headers = new Headers(c.req.raw.headers)
   headers.set(STORE_USER_HEADER, email)
   headers.delete(VIA_HEADER)

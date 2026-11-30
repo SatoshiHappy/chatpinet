@@ -1,5 +1,5 @@
 // 画面から API を呼ぶ 1 か所(fetch を直に書かない)。鍵は契約の「メソッド + パス」。応答と体の型は契約から取る。
-// 401(Access のログインが切れた)と 409 contract_mismatch(画面が古い = 表 EN の EN5)は、読み込み直して直す
+// 401(Access のログインが切れた)と 409 contract_mismatch(画面が古い = テーブル EN の EN5)は、読み込み直して直す
 import type { Body, ContractKey, Res } from '../../shared/contracts'
 import { pathOf, type Params } from '../../shared/contracts/paths'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../../shared/contract-version'
@@ -41,13 +41,13 @@ const RELOADED_AT = 'chatpinet:reloaded_at'
 let reloading = false
 /**
  * 続けて読み込み直さない(直らない原因 = Access の設定の誤り・古い index.html の配り続けで、読み込み直しが止まらなくなる)。1 分以内の 2 回目は誤りを出す。
- * 端末の保存が使えない(Safari でサイトのデータを止めている)ときは、続けて読み込み直さないことを守れないので、読み込み直さずに誤りを出す
+ * ストレージが使えない(Safari でサイトのデータを止めている)ときは、続けて読み込み直さないことを守れないので、読み込み直さずに誤りを出す
  */
-function mayReload(): boolean {
+export function mayReload(storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage, now = Date.now()): boolean {
   try {
-    const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0)
-    if (!reloadAllowed(last, Date.now())) return false
-    sessionStorage.setItem(RELOADED_AT, String(Date.now()))
+    const last = Number(storage.getItem(RELOADED_AT) ?? 0)
+    if (!reloadAllowed(last, now)) return false
+    storage.setItem(RELOADED_AT, String(now))
     return true
   } catch {
     return false

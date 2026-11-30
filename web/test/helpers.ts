@@ -22,7 +22,7 @@ export const blankImport = {
 /** 差し替える前の fetch(読み込んだ時に取る) */
 const realFetch = globalThis.fetch
 
-/** 公開鍵の取得を差し替える。fail = 取れない(表 EN の EN2) */
+/** 公開鍵の取得を差し替える。fail = 取れない(テーブル EN の EN2) */
 export function serveTestCerts(opts: { fail?: boolean } = {}) {
   const certsUrl = `${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -69,7 +69,7 @@ async function checkContract(key: ContractKey, res: Response) {
 
 /**
  * Worker の受け付けから今の DO に届く要求(本番と同じ道)。ブラウザと同じく Origin と契約の版を付ける(テストで上書きできる)。
- * as = ログインする人のメール(null = 証明を付けない)。version = 契約の版の見出し(null = 付けない = MCP)。成功の応答(2xx)は、契約の対応表の schema に通す
+ * as = ログインする人のメール(null = 証明を付けない)。version = 契約の版のヘッダー(null = 付けない = MCP)。成功の応答(2xx)は、契約の対応表の schema に通す
  */
 export async function request(path: string, init: RequestInit & { as?: string | null; version?: string | null } = {}) {
   const { as = 'alice@example.com', version = CONTRACT_VERSION, ...rest } = init
@@ -88,7 +88,7 @@ export async function request(path: string, init: RequestInit & { as?: string | 
 /** JSON の体で送る */
 export const json = (method: string, body: unknown): RequestInit => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
-/** モジュールと text のフィールドを足す(口で)。ids を返す */
+/** モジュールと text のフィールドを足す(API で)。ids を返す */
 export async function addModule(name: string, fieldNames: string[] = []) {
   const res = await request('/api/modules', json('POST', { name, label: name }))
   if (res.status !== 201) throw new Error(`addModule: ${res.status} ${await res.text()}`)

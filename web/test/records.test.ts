@@ -1,4 +1,4 @@
-// レコードを書く(データモデル 表 RW)・履歴(§2 の 10)・検索用の文字列(§2 の 13)
+// レコードを書く(データモデル テーブル RW)・履歴(§2 の 10)・検索用の文字列(§2 の 13)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addModule, json, request, serveTestCerts } from './helpers'
 import { query } from './db'
@@ -9,7 +9,7 @@ type Written = { id: number; version: number }
 const create = (moduleId: number, body: unknown, as?: string) => request(`/api/modules/${moduleId}/records`, { ...json('POST', body), ...(as ? { as } : {}) })
 const update = (id: number, body: unknown) => request(`/api/records/${id}`, json('PUT', body))
 
-describe('表 RW', () => {
+describe('テーブル RW', () => {
   it('RW2 作る: モジュールが無い → 404', async () => {
     const res = await create(999_999, { title: 't', vals: {} })
     expect(res.status).toBe(404)
@@ -108,9 +108,14 @@ describe('入力の検査(基盤 §10)', () => {
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
   })
-  it('RW0 パスの id が数でなければ 404(GET も・体の形より先 = PUT の体が壊れていても)', async () => {
+  it('RW0 パスの id が正の整数でなければ、ボディの形より先に 404(作る・直す)', async () => {
+    for (const id of ['abc', '0', '01', '12345678901234567']) {
+      expect((await request(`/api/records/${id}`, json('PUT', { title: '' }))).status, id).toBe(404)
+      expect((await request(`/api/modules/${id}/records`, json('POST', { title: '' }))).status, id).toBe(404)
+    }
+  })
+  it('GET でもパスの id が数でなければ 404', async () => {
     expect((await request('/api/records/abc')).status).toBe(404)
-    expect((await request('/api/records/abc', json('PUT', { title: '' }))).status).toBe(404)
   })
   it('対応表に無いパスは 404', async () => {
     expect((await request('/api/nothing')).status).toBe(404)

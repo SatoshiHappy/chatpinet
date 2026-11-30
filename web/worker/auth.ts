@@ -1,4 +1,4 @@
-// 要求の受け付けの判定の部品。正本: docs/設計/データモデル.md 表 EN(Worker の側 = worker/front.ts が JWT の検証を使う。DO の側 = storeEntry)
+// 要求の受け付けの判定の部品。正本: docs/設計/データモデル.md テーブル EN(Worker の側 = worker/front.ts が JWT の検証を使う。DO の側 = storeEntry)
 import type { Context, MiddlewareHandler } from 'hono'
 import { csrf } from 'hono/csrf'
 import { HTTPException } from 'hono/http-exception'
@@ -47,7 +47,7 @@ export async function verifiedEmail(token: string | undefined, teamDomain: strin
     })
     return typeof payload.email === 'string' ? payload.email.toLowerCase() : null
   } catch (e) {
-    // 証明そのものの誤り(形・署名・iss・aud・期限・合う鍵が無い)は 401(EN1)。理由は応答に出さない
+    // 証明そのものの誤り(形・署名・アルゴリズム・iss・aud・期限・合う鍵が無い)は 401(EN1)。理由は応答に出さない
     if (e instanceof errors.JOSEError && TOKEN_ERRORS.has(e.code)) return null
     // 公開鍵を取れない(時間切れ・5xx・壊れた応答・通信の失敗)はサーバーの障害なので 500 にする(EN2。ログインし直しても直らない)
     throw e
@@ -74,7 +74,7 @@ async function passesCsrf(c: Context<AppEnv>): Promise<boolean> {
 }
 
 /**
- * DO の受け付け(表 EN の EN4〜EN7 の DO の側): CSRF → 契約の版 → 見出しのメールで user を引き、無ければ行を作る
+ * DO の受け付け(テーブル EN の EN4〜EN7 の DO の側): CSRF → 契約の版 → ヘッダーのメールで user を引き、無ければ行を作る
  * (JWT の検証は Worker が先に済ませ、メールを必ず上書きして渡す)
  */
 export const storeEntry =
@@ -84,7 +84,7 @@ export const storeEntry =
     const version = c.req.header(CONTRACT_VERSION_HEADER)
     if (version !== undefined && version !== CONTRACT_VERSION) return errorResponse(c, 'contract_mismatch') // EN5
     const email = c.req.header(STORE_USER_HEADER)?.toLowerCase()
-    // 起きない(Worker はいつも見出しを付ける)。付いていなければ閉じる側に倒す
+    // 起きない(Worker はいつもヘッダーを付ける)。付いていなければ閉じる側に倒す
     if (!email) return errorResponse(c, 'forbidden')
     // EN6・EN7(引きと作るを 1 つの tx で)
     const user = transactOk(db, (t) => {
