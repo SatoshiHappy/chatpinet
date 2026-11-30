@@ -19,11 +19,9 @@
     "code_update_strategy": { "mode": "immediate" }
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatpinetStore"] }],
-  "vars": {
-    // Access のチームのドメインと、Worker に掛けた Access のアプリの AUD タグ(秘密ではない。2026-11-30 に本番の値を入れた)
-    "ACCESS_TEAM_DOMAIN": "https://example.cloudflareaccess.com",
-    "ACCESS_AUD": "unset"
-  },
+  // Access のチームのドメインと、Worker に掛けた Access のアプリの AUD タグ。運用の値なので公開のリポジトリに置かず、
+  // 出すときに secret で渡す(`npm run deploy` が .prod.secrets.json を読む)。開発は vite.config.ts、テストは vitest.config.ts が値を入れる
+  "secrets": { "required": ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD"] },
   "observability": { "enabled": true },
   // 10 分おき(基盤 §8): 毎日の書き出しと、取り込みファイルのある DO を起こす(worker/cron.ts の CRON と同じ値)
   "triggers": { "crons": ["*/10 * * * *"] }
