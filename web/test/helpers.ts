@@ -101,3 +101,19 @@ export async function addModule(name: string, fieldNames: string[] = []) {
   }
   return { moduleId, fieldIds }
 }
+
+/** フィールドを 1 つ足す(API で。型と config と選択肢を渡せる)。id を返す */
+export async function addField(moduleId: number, field: Record<string, unknown>) {
+  const r = await request(`/api/modules/${moduleId}/fields`, json('POST', { label: String(field.name), ...field }))
+  if (r.status !== 201) throw new Error(`addField: ${r.status} ${await r.text()}`)
+  return (await r.json<{ id: number }>()).id
+}
+
+/** モジュールの定義を読む(選択肢の id を引くのに使う) */
+export async function moduleDef(moduleId: number) {
+  const res = await request('/api/modules')
+  const { modules } = await res.json<{ modules: { id: number; fields: { id: number; options: { id: number; label: string }[] }[] }[] }>()
+  const m = modules.find((x) => x.id === moduleId)
+  if (!m) throw new Error('moduleDef: 無い')
+  return m
+}

@@ -1,7 +1,7 @@
 import { nowIso } from '../../shared/dates'
 import { route } from '../http/define'
 import { moduleById } from '../db/modules'
-import { recordById, recordsOfModule } from '../db/records'
+import { recordById, recordsOfModule, referrersOf, refTargetsOf, tagsOf } from '../db/records'
 import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
 import { writeRecord } from '../services/records'
@@ -22,7 +22,15 @@ export const recordRoutes = [
   ),
 
   route('POST /api/modules/:moduleId/records', (c, { params, body }) =>
-    transact(c.get('db'), (t) => writeRecord(t, { kind: 'create', moduleId: params.moduleId }, { title: body.title, body: body.body ?? '', vals: body.vals }, actorOf(c), nowIso())),
+    transact(c.get('db'), (t) =>
+      writeRecord(
+        t,
+        { kind: 'create', moduleId: params.moduleId },
+        { title: body.title, body: body.body ?? '', vals: body.vals, notes: body.notes ?? {}, tags: body.tags ?? [], refs: body.refs ?? {} },
+        actorOf(c),
+        nowIso(),
+      ),
+    ),
   ),
 
   route('GET /api/records/:recordId', (c, { params }) =>
@@ -35,6 +43,10 @@ export const recordRoutes = [
         title: r.title,
         body: r.body,
         vals: JSON.parse(r.vals) as Record<string, unknown>,
+        notes: JSON.parse(r.notes) as Record<string, string>,
+        tags: t.all(tagsOf(r.id)),
+        refs: t.all(refTargetsOf(r.id)).map((x) => ({ fieldId: x.field_id, recordId: x.id, title: x.title, deleted: x.deleted_at !== null })),
+        referencedBy: t.all(referrersOf(r.id)).map((x) => ({ fieldId: x.field_id, recordId: x.id, moduleId: x.module_id, title: x.title })),
         version: r.version,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
@@ -44,7 +56,13 @@ export const recordRoutes = [
 
   route('PUT /api/records/:recordId', (c, { params, body }) =>
     transact(c.get('db'), (t) =>
-      writeRecord(t, { kind: 'update', recordId: params.recordId, baseVersion: body.baseVersion }, { title: body.title, body: body.body, vals: body.vals }, actorOf(c), nowIso()),
+      writeRecord(
+        t,
+        { kind: 'update', recordId: params.recordId, baseVersion: body.baseVersion },
+        { title: body.title, body: body.body, vals: body.vals, notes: body.notes, tags: body.tags, refs: body.refs },
+        actorOf(c),
+        nowIso(),
+      ),
     ),
   ),
 

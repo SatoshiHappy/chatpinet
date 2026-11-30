@@ -51,7 +51,7 @@ test('古い版で直すと断りを出す(テーブル RW の RW3)', async ({ p
   await page.goto(`/r/${id}/edit`)
   await expect(page.getByLabel('タイトル')).toHaveValue('a')
   // 開いている間にほかの人が直す
-  expect((await request.put(`/api/records/${id}`, { headers, data: { title: 'b', body: '', vals: {}, baseVersion: 1 } })).status()).toBe(200)
+  expect((await request.put(`/api/records/${id}`, { headers, data: { title: 'b', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })).status()).toBe(200)
   await page.getByLabel('タイトル').fill('c')
   await page.getByRole('button', { name: '保存する' }).click()
   await expect(page.getByRole('alert')).toContainText('ほかの人が先に直しました')

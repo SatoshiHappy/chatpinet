@@ -7,13 +7,22 @@ import { api, errorText } from '../lib/api'
 import { useModule, useRecord } from '../lib/queries'
 import { valsFromInputs } from '../lib/vals'
 
-type Initial = { title: string; body: string; inputs: Record<string, string> }
+/**
+ * inputs = 入力欄の値(型 text の分)。keep = このフォームがまだ入力欄を持たない値(text 以外の型の値・補足・タグ・関連)で、
+ * 保存のときそのまま送り返す(PUT は全部を置き換えるので、送らないと消える)。全部の型の入力欄は線 1B が作る
+ */
+type Initial = {
+  title: string
+  body: string
+  inputs: Record<string, string>
+  keep: { vals: Record<string, unknown>; notes: Record<string, string>; tags: string[]; refs: Record<string, number[]> }
+}
 /** 作るか直すか(サーバーの書き方 = テーブル RW と同じ分け方) */
 type Target = { kind: 'create'; moduleId: number } | { kind: 'update'; moduleId: number; recordId: number; baseVersion: number }
 
 export function NewRecord() {
   const moduleId = Number(useParams().moduleId)
-  return <RecordForm target={{ kind: 'create', moduleId }} initial={{ title: '', body: '', inputs: {} }} />
+  return <RecordForm target={{ kind: 'create', moduleId }} initial={{ title: '', body: '', inputs: {}, keep: { vals: {}, notes: {}, tags: [], refs: {} } }} />
 }
 
 export function EditRecord() {
@@ -32,8 +41,13 @@ export function EditRecord() {
       </Screen>
     )
   const r = record.data
-  const inputs = Object.fromEntries(Object.entries(r.vals).map(([k, v]) => [k, String(v)]))
-  return <RecordForm target={{ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }} initial={{ title: r.title, body: r.body, inputs }} />
+  const inputs = Object.fromEntries(Object.entries(r.vals).filter((e): e is [string, string] => typeof e[1] === 'string'))
+  const refs: Record<string, number[]> = {}
+  for (const x of r.refs) (refs[x.fieldId] ??= []).push(x.recordId)
+  const keep = { vals: Object.fromEntries(Object.entries(r.vals).filter(([, v]) => typeof v !== 'string')), notes: r.notes, tags: r.tags.map((x) => x.name), refs }
+  return (
+    <RecordForm target={{ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }} initial={{ title: r.title, body: r.body, inputs, keep }} />
+  )
 }
 
 function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
@@ -51,13 +65,17 @@ function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
       // 起きない(定義を読めないときはフォームを出さない)
       if (allFields === null) throw new Error('invariant: 定義を読めないときはフォームを出さない')
       // 廃止したフィールドは入力欄を出さないが、今の値はそのまま送る(廃止は値を消さない = データモデル §2 の 9)
-      const vals = valsFromInputs(
-        allFields.map((f) => f.id),
-        inputs,
-      )
+      const vals = {
+        ...initial.keep.vals,
+        ...valsFromInputs(
+          allFields.filter((f) => f.type === 'text').map((f) => f.id),
+          inputs,
+        ),
+      }
+      const { notes, tags, refs } = initial.keep
       return target.kind === 'create'
-        ? api('POST /api/modules/:moduleId/records', { params: { moduleId: target.moduleId }, body: { title, body, vals } })
-        : api('PUT /api/records/:recordId', { params: { recordId: target.recordId }, body: { title, body, vals, baseVersion: target.baseVersion } })
+        ? api('POST /api/modules/:moduleId/records', { params: { moduleId: target.moduleId }, body: { title, body, vals, notes, tags, refs } })
+        : api('PUT /api/records/:recordId', { params: { recordId: target.recordId }, body: { title, body, vals, notes, tags, refs, baseVersion: target.baseVersion } })
     },
     onSuccess: async (written) => {
       // 書いたレコード・そのモジュールの一覧・検索だけを読み直す(移った先の画面が古い内容を出さないよう待つ)
@@ -97,7 +115,7 @@ function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
             <input id="title" name="title" required maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} enterKeyHint="next" />
           </div>
           {allFields
-            .filter((f) => !f.archived)
+            .filter((f) => !f.archived && f.type === 'text')
             .map((f) => (
             <div className="field" key={f.id}>
               <label htmlFor={`f${f.id}`}>{f.label}</label>

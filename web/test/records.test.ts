@@ -7,7 +7,8 @@ beforeEach(() => serveTestCerts())
 
 type Written = { id: number; version: number }
 const create = (moduleId: number, body: unknown, as?: string) => request(`/api/modules/${moduleId}/records`, { ...json('POST', body), ...(as ? { as } : {}) })
-const update = (id: number, body: unknown) => request(`/api/records/${id}`, json('PUT', body))
+/** 直す(notes・tags・refs は省けば空 = PUT は全部を置き換える) */
+const update = (id: number, body: object) => request(`/api/records/${id}`, json('PUT', { notes: {}, tags: [], refs: {}, ...body }))
 
 describe('テーブル RW', () => {
   it('RW2 作る: モジュールが無い → 404', async () => {
@@ -53,7 +54,7 @@ describe('テーブル RW', () => {
     const { moduleId, fieldIds } = await addModule('rw4', ['memo'])
     const res = await create(moduleId, { title: 't', vals: { [String(fieldIds.memo)]: 123 } })
     expect(res.status).toBe(400)
-    expect(await res.json()).toEqual({ error: 'invalid_value', detail: { fieldIds: [String(fieldIds.memo)] } })
+    expect(await res.json()).toEqual({ error: 'invalid_value', detail: { fieldIds: [String(fieldIds.memo)], tags: [] } })
   })
   it('RW5 長すぎる文字(10,000 字を超える)→ 400、ちょうど 10,000 字は通る', async () => {
     const { moduleId, fieldIds } = await addModule('rw4b', ['memo'])

@@ -32,6 +32,31 @@ export const refsOf = read(
   z.strictObject({ field_id: z.number(), target_record_id: z.number() }),
   (recordId: number) => [recordId],
 )
+/** 指す先を題と一緒に(消した指す先も出す = テーブル VS の VS8) */
+export const refTargetsOf = read(
+  'SELECT rr.field_id, r.id, r.title, r.deleted_at FROM record_ref rr JOIN record r ON r.id = rr.target_record_id WHERE rr.record_id = ? ORDER BY rr.field_id, r.id',
+  z.strictObject({ field_id: z.number(), id: z.number(), title: z.string(), deleted_at: z.string().nullable() }),
+  (recordId: number) => [recordId],
+)
+/** このレコードを指すレコード(消したものを除く) */
+export const referrersOf = read(
+  'SELECT rr.field_id, r.id, r.module_id, r.title FROM record_ref rr JOIN record r ON r.id = rr.record_id WHERE rr.target_record_id = ? AND r.deleted_at IS NULL ORDER BY rr.field_id, r.id',
+  z.strictObject({ field_id: z.number(), id: z.number(), module_id: z.number(), title: z.string() }),
+  (recordId: number) => [recordId],
+)
+/** 関連の指す先の候補の検査(VL14〜VL16): 指す先のモジュールのレコードか(消したものを含む) */
+export const recordModuleOf = read('SELECT module_id FROM record WHERE id = ?', z.strictObject({ module_id: z.number() }), (id: number) => [id])
+
+export const tagByName = read('SELECT id, name FROM tag WHERE name = ?', z.strictObject({ id: z.number(), name: z.string() }), (name: string) => [name])
+export const insertTag = write('INSERT INTO tag (name, created_at, updated_at) VALUES (?, ?, ?)', (name: string, now: string) => [name, now, now])
+export const deleteRecordTags = write('DELETE FROM record_tag WHERE record_id = ?', (recordId: number) => [recordId])
+export const insertRecordTag = write('INSERT INTO record_tag (record_id, tag_id) VALUES (?, ?)', (recordId: number, tagId: number) => [recordId, tagId])
+export const deleteRecordRefs = write('DELETE FROM record_ref WHERE record_id = ?', (recordId: number) => [recordId])
+export const insertRecordRef = write('INSERT INTO record_ref (record_id, field_id, target_record_id) VALUES (?, ?, ?)', (recordId: number, fieldId: number, targetId: number) => [
+  recordId,
+  fieldId,
+  targetId,
+])
 
 export type RecordContent = { title: string; body: string; vals: string; notes: string }
 

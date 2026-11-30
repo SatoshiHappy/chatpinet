@@ -1,7 +1,7 @@
 // API と画面の契約の対応表(基盤 §10)。鍵は「メソッド + パス」(パスの中の値は :名前 で、どれも正の整数の id)。
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
-import { COMMON_ITEM_NAMES, FIELD_TYPE_NAMES } from '../field-types'
+import { COMMON_ITEM_NAMES, MULTI_MAX, TAGS_MAX } from '../field-types'
 
 const id = z.number().int().positive()
 const iso = z.string()
@@ -9,25 +9,57 @@ const name = z.string().regex(/^[a-z][a-z0-9_]*$/).max(64)
 const fieldName = name.refine((n) => !(COMMON_ITEM_NAMES as readonly string[]).includes(n), '共通項目の名前は使えない')
 const label = z.string().trim().min(1).max(200)
 const description = z.string().max(2000)
-/** vals: キーはフィールドの id(10 進の文字)。値の型の検査はフィールドの型の表(shared/field-types.ts)。null はキーを消す */
-const vals = z.record(z.string().regex(/^[1-9]\d*$/), z.unknown())
+const fieldIdKey = z.string().regex(/^[1-9]\d{0,15}$/)
+/** vals: キーはフィールドの id(10 進の文字)。値の検査はテーブル VL(shared/field-types.ts)。null と空の配列はキーを消す */
+const vals = z.record(fieldIdKey, z.unknown())
+/** 補足: キーはフィールドの id。値の検査はテーブル VL(VL18・VL19) */
+const notes = z.record(fieldIdKey, z.unknown())
+/** タグの名前(VL20・VL21 は書き込みの処理が見る) */
+const tags = z.array(z.string()).max(TAGS_MAX * 2)
+/** 関連: キーは relation のフィールドの id、値は指す先のレコードの id の配列(全部を置き換える。VL14〜VL17) */
+const refs = z.record(fieldIdKey, z.array(z.unknown()).max(MULTI_MAX * 2))
 const title = z.string().trim().min(1).max(500)
 const body = z.string().max(100_000)
 
+/** フィールドを作る体(テーブル DF)。型と config は作った後に変えない(データモデル §2 の 6・8)。blockId = 置くブロック(無ければブロックの外) */
+const fieldCommon = { name: fieldName, label, description: description.optional(), blockId: id.optional() }
+const noConfig = z.strictObject({}).optional()
+const newField = z.discriminatedUnion('type', [
+  z.strictObject({ ...fieldCommon, type: z.literal('text'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('integer'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('rating'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('tristate'), config: noConfig }),
+  // options = 作るときの選択肢(並べた順。足す・直す・廃止は選択肢の API = 線 1A)
+  z.strictObject({ ...fieldCommon, type: z.literal('enum'), config: z.strictObject({ multiple: z.boolean() }), options: z.array(label).max(MULTI_MAX).optional() }),
+  z.strictObject({ ...fieldCommon, type: z.literal('relation'), config: z.strictObject({ targetModuleId: id, multiple: z.boolean() }) }),
+])
+
+const optionRow = z.strictObject({ id, label: z.string(), sortOrder: z.number().int(), archived: z.boolean() })
 const fieldRow = z.strictObject({
   id,
   name: z.string(),
   label: z.string(),
   description: z.string(),
   type: z.string(),
+  config: z.strictObject({ multiple: z.boolean().optional(), targetModuleId: id.optional() }),
+  blockId: id.nullable(),
+  sortOrder: z.number().int(),
+  /** 一覧の列に出す並び(null = 出さない) */
+  listOrder: z.number().int().nullable(),
   archived: z.boolean(),
+  /** enum の選択肢(廃止を含む。ほかの型は空) */
+  options: z.array(optionRow),
 })
+const blockRow = z.strictObject({ id, name: z.string(), sortOrder: z.number().int() })
 const moduleRow = z.strictObject({
   id,
   name: z.string(),
   label: z.string(),
   description: z.string(),
+  category: z.string(),
+  sortOrder: z.number().int(),
   archived: z.boolean(),
+  blocks: z.array(blockRow),
   fields: z.array(fieldRow),
 })
 const recordSummary = z.strictObject({ id, moduleId: id, title: z.string(), updatedAt: iso })
@@ -37,6 +69,12 @@ const recordDetail = z.strictObject({
   title: z.string(),
   body: z.string(),
   vals: z.record(z.string(), z.unknown()),
+  notes: z.record(z.string(), z.string()),
+  tags: z.array(z.strictObject({ id, name: z.string() })),
+  /** このレコードが指す先(フィールドごと。消した指す先も出す = テーブル VS の VS8) */
+  refs: z.array(z.strictObject({ fieldId: id, recordId: id, title: z.string(), deleted: z.boolean() })),
+  /** このレコードを指すレコード(消したものを除く) */
+  referencedBy: z.array(z.strictObject({ fieldId: id, recordId: id, moduleId: id, title: z.string() })),
   version: z.number().int(),
   createdAt: iso,
   updatedAt: iso,
@@ -60,18 +98,19 @@ export const contracts = {
     response: json(z.strictObject({ id }), 201),
   },
   'POST /api/modules/:moduleId/fields': {
-    body: z.strictObject({ name: fieldName, label, description: description.optional(), type: z.enum(FIELD_TYPE_NAMES) }),
+    body: newField,
     response: json(z.strictObject({ id }), 201),
   },
   'GET /api/modules/:moduleId/records': { response: json(z.strictObject({ records: z.array(recordSummary) })) },
   'POST /api/modules/:moduleId/records': {
-    body: z.strictObject({ title, body: body.optional(), vals }),
+    // notes・tags・refs は省ける(空)。テーブル RW・VL
+    body: z.strictObject({ title, body: body.optional(), vals, notes: notes.optional(), tags: tags.optional(), refs: refs.optional() }),
     response: json(written, 201),
   },
   'GET /api/records/:recordId': { response: json(recordDetail) },
   'PUT /api/records/:recordId': {
-    // baseVersion = 呼び手が読んだ版(データモデル §2 の 12)。vals は全部を置き換える
-    body: z.strictObject({ title, body, vals, baseVersion: z.number().int().positive() }),
+    // baseVersion = 呼び手が読んだバージョン(データモデル §2 の 12)。vals・notes・tags・refs は全部を置き換える
+    body: z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: z.number().int().positive() }),
     response: json(written),
   },
   'GET /api/search': {

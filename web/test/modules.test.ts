@@ -36,7 +36,7 @@ describe('モジュールとフィールド', () => {
   })
   it('知らない型は 400', async () => {
     const { moduleId } = await addModule('badtype')
-    expect((await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'x', label: 'x', type: 'integer' }))).status).toBe(400)
+    expect((await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'x', label: 'x', type: 'number' }))).status).toBe(400)
   })
   it('無いモジュールにフィールドを足すと 404', async () => {
     expect((await request('/api/modules/999999/fields', json('POST', { name: 'x', label: 'x', type: 'text' }))).status).toBe(404)

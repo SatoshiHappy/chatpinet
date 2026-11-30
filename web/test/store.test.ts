@@ -98,7 +98,7 @@ describe('書き出し → 次の番号の DO に取り込み(復元の試しの
     const { moduleId, fieldIds } = await addModule('restore', ['area'])
     const created = await request(`/api/modules/${moduleId}/records`, json('POST', { title: 'サウナ北欧', body: '本文', vals: { [String(fieldIds.area)]: '上野' } }))
     const { id } = await created.json<{ id: number }>()
-    await request(`/api/records/${id}`, json('PUT', { title: 'サウナ北欧 上野', body: '本文2', vals: {}, baseVersion: 1 }))
+    await request(`/api/records/${id}`, json('PUT', { title: 'サウナ北欧 上野', body: '本文2', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 }))
     const exported = await storeStub(env, CURRENT_STORE).exportNow()
     const snap = await latestOf(CURRENT_STORE)
     expect(snap.head.fingerprint).toBe(exported.fingerprint)

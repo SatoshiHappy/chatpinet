@@ -48,7 +48,7 @@ describe('契約', () => {
     await request('/api/modules')
     await request(`/api/modules/${moduleId}/records`)
     await request(`/api/records/${id}`)
-    await request(`/api/records/${id}`, json('PUT', { title: 'かきく', body: '', vals: {}, baseVersion: 1 }))
+    await request(`/api/records/${id}`, json('PUT', { title: 'かきく', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 }))
     await request(`/api/search?q=${encodeURIComponent('かきく')}`)
     const jsonKeys = (Object.keys(contracts) as ContractKey[]).filter((k) => contracts[k].response.kind === 'json')
     expect(jsonKeys.filter((k) => !calledContracts.has(k))).toEqual([])

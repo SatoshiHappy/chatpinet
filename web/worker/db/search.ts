@@ -41,13 +41,13 @@ export const searchValues = (title: string, body: string, tags: readonly string[
 const hit = z.strictObject({ id: z.number(), moduleId: z.number(), title: z.string(), updatedAt: z.string() })
 
 /**
- * 全文検索(消したレコードを除く・更新の新しい順・100 件まで)。語は正規化した後に句として囲む(OR・* を構文にしない)。
+ * 全文検索(消したレコードと廃止したモジュールのレコードを除く = テーブル VS の VS2・VS8。更新の新しい順・100 件まで)。語は正規化した後に句として囲む(OR・* を構文にしない)。
  * 3 文字未満は MATCH で当たらないので LIKE で探す(呼び手が q の長さで選ぶ = searchQuery)
  */
-const MATCH_SQL = `SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid
-WHERE record_search MATCH ?1 AND r.deleted_at IS NULL AND (?2 IS NULL OR r.module_id = ?2) ORDER BY r.updated_at DESC, r.id DESC LIMIT 100`
-const LIKE_SQL = `SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid
-WHERE (s.title LIKE ?1 ESCAPE '\\' OR s.body LIKE ?1 ESCAPE '\\' OR s.tags LIKE ?1 ESCAPE '\\') AND r.deleted_at IS NULL AND (?2 IS NULL OR r.module_id = ?2)
+const MATCH_SQL = `SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id
+WHERE record_search MATCH ?1 AND r.deleted_at IS NULL AND m.archived_at IS NULL AND (?2 IS NULL OR r.module_id = ?2) ORDER BY r.updated_at DESC, r.id DESC LIMIT 100`
+const LIKE_SQL = `SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id
+WHERE (s.title LIKE ?1 ESCAPE '\\' OR s.body LIKE ?1 ESCAPE '\\' OR s.tags LIKE ?1 ESCAPE '\\') AND r.deleted_at IS NULL AND m.archived_at IS NULL AND (?2 IS NULL OR r.module_id = ?2)
 ORDER BY r.updated_at DESC, r.id DESC LIMIT 100`
 const searchByMatch = read(MATCH_SQL, hit, (phrase: string, moduleId: number | null) => [phrase, moduleId])
 const searchByLike = read(LIKE_SQL, hit, (pattern: string, moduleId: number | null) => [pattern, moduleId])
