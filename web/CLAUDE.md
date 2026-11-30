@@ -1,0 +1,29 @@
+# web/ の実装の規約
+
+正本: `../docs/仕様/要求.md`・`../docs/設計/基盤.md`・`../docs/設計/データモデル.md`。内部設計の文書は書かない(`../docs/進め方.md` §4)。ここに置くのは、機械で守れない書き方の規約だけ。
+
+## 検査のコマンド(完了の前に全部走らせる)
+- `npm test` = 依存の向きの lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行の番号がテストに出るか)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)
+- `npm run typecheck`(`tsc -b`)・`npm run lint`(`oxlint --deny-warnings`)
+- `npm run e2e`(Playwright の WebKit・390px。初回は `npm run dev:setup`。開発サーバーが動いていれば使う。別のポートは `DEV_PORT=5183`)
+
+## 開発
+- 初回: `npm run dev:setup`(手元の運用のバケットに今の DO の行の無い取り込みファイルを置く = 基盤 §3)。手元の DO を作り直すときは `.wrangler/state/v3/do/` を消してから走らせ直す。
+- `npm run dev` → http://127.0.0.1:5173 。開発用のログイン(`dev/access-plugin.ts`)が `/api/*`・`/mcp` に自前の鍵で署名した証明を付け、Worker は本番と同じ検証を通す(本番のビルドには入らない)。
+
+## API を足す・変える
+- 契約(`shared/contracts/index.ts`)に鍵を足してから、`worker/routes/` に `route(鍵, ハンドラー)` を書き、`worker/app.ts` の束ねに並びを足す。パスとメソッドは鍵から作るので、ルーターに書かない。
+- ハンドラーは `ok(値)` か断り(`t.refuse(コード)` か `refuse(コード, detail)`)を返す。状態の番号は `shared/errors.ts` の目録だけが決める。新しい誤りのコードは目録に足す。
+- 契約の形を変えると `test/contracts.test.ts` が落ちて `CONTRACT_VERSION` に入れる値を出す。全部の JSON の鍵を同じテストで 1 回呼ぶ(呼んでいない鍵があれば落ちる)。
+- 画面は契約を型だけ読む(`import type`)。API を呼ぶのは `src/lib/api.ts` の `api(鍵, …)` だけ。パスは `shared/contracts/paths.ts` の `pathOf`。
+
+## Worker の SQL
+- SQL を書くのは `worker/db/` だけ。層の関数は `read(文, 行の schema, 束ねる値)`・`write(文, 束ねる値)` で定義する(文は定数)。流すのは tx の包み(`transact`・`transactOk`)のハンドル `t` だけ。
+- 1 つの API の DB の仕事は tx 1 回: 入力を読む → tx → 応答。callback は同期で「読む → 判定 → 書く」。断りは読みで判定し、制約は最後の守り(当たれば 500)。
+- レコードを書く処理は `worker/services/records.ts` の `writeRecord` だけを通す(値の検査・版・履歴・検索用の文字列を 1 か所に保つ = データモデル §2 の 7・10・13)。
+- `test/statements.test.ts` が層の全部の文に `EXPLAIN` を掛ける。
+
+## テスト
+- 業務の規則は Worker の結合テスト(`test/`)で口を通して守る。準備も口で行い、表を直に読むのは口で見えない値(履歴の行・検索用の表)だけ(`test/db.ts`)。
+- デシジョン表の行は、テストの題に行の番号をそのまま書く(`EN3`・`RW2`)。
+- DO の RPC の誤りは `await` して受ける(`expect(...).rejects` に渡すと受けきれない)。
