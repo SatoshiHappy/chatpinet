@@ -1,11 +1,11 @@
 // DO の器(基盤 §3 の移行と取り込み・§8 の書き出しと Cron)
-import { env, runInDurableObject } from 'cloudflare:test'
+import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CRON, runCron } from '../worker/cron'
-import { tx } from '../worker/db/run'
-import { BACKUP_STALE_MS, CURRENT_STORE, isBackupStale, isDailyExportSlot, isWakeable, migrationPlan, storeNumber } from '../worker/domain/store'
+import { BACKUP_STALE_MS, CURRENT_STORE, isBackupStale, isDailyExportSlot, isPrefix, isWakeable, storeNumber } from '../worker/domain/store'
 import { storeStub } from '../worker/store'
 import { addModule, blankImport, json, request, serveTestCerts } from './helpers'
+import { queryIn } from './db'
 
 beforeEach(() => serveTestCerts())
 
@@ -25,7 +25,6 @@ async function bootFails(name: string, message: string) {
   expect(error).toBeInstanceOf(Error)
   expect((error as Error).message).toContain(message)
 }
-const queryIn = (name: string, sql: string) => runInDurableObject(storeStub(env, name), (_i, state) => tx(state.storage, (db) => db.query(sql)))
 
 describe('宣言(データの宛先なので固める)', () => {
   it('DO のクラス・束縛・移行の宣言と Cron の式', () => {
@@ -47,10 +46,11 @@ describe('名前と段取りの計算', () => {
     expect(isWakeable('main-3', 'main-2')).toBe(true)
     expect(isWakeable('x-3', 'main-2')).toBe(false)
   })
-  it('当てた移行がコードの頭からの並びでなければ unknown', () => {
-    expect(migrationPlan(['a'], ['a', 'b'])).toEqual({ kind: 'ok', pending: ['b'] })
-    expect(migrationPlan(['a', 'c'], ['a', 'b'])).toEqual({ kind: 'unknown' })
-    expect(migrationPlan(['a', 'b', 'c'], ['a', 'b'])).toEqual({ kind: 'unknown' })
+  it('当てた移行がコードの頭からの並びか(違えばコードの知らない移行がある)', () => {
+    expect(isPrefix([], ['a', 'b'])).toBe(true)
+    expect(isPrefix(['a'], ['a', 'b'])).toBe(true)
+    expect(isPrefix(['a', 'c'], ['a', 'b'])).toBe(false)
+    expect(isPrefix(['a', 'b', 'c'], ['a', 'b'])).toBe(false)
   })
   it('毎日の書き出しは UTC 18 時の 0〜9 分の回だけ(境目)', () => {
     expect(isDailyExportSlot(Date.parse('2026-11-30T17:59:59Z'))).toBe(false)

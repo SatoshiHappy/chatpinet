@@ -4,35 +4,47 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Loading, Screen } from '../components/Shell'
 import { api, errorText } from '../lib/api'
-import { useModules, useRecord } from '../lib/queries'
+import { useModule, useRecord } from '../lib/queries'
 import { valsFromInputs } from '../lib/vals'
 
-type Initial = { title: string; body: string; inputs: Record<string, string>; baseVersion: number | null }
+type Initial = { title: string; body: string; inputs: Record<string, string> }
+/** 作るか直すか(サーバーの書き方 = テーブル RW と同じ分け方) */
+type Target = { kind: 'create'; moduleId: number } | { kind: 'update'; moduleId: number; recordId: number; baseVersion: number }
 
 export function NewRecord() {
   const moduleId = Number(useParams().moduleId)
-  return <RecordForm moduleId={moduleId} recordId={null} initial={{ title: '', body: '', inputs: {}, baseVersion: null }} />
+  return <RecordForm target={{ kind: 'create', moduleId }} initial={{ title: '', body: '', inputs: {} }} />
 }
 
 export function EditRecord() {
   const recordId = Number(useParams().recordId)
   const record = useRecord(recordId)
-  if (record.isPending) return <Screen title="">{<Loading />}</Screen>
-  if (record.isError) return <Screen title="" back="/">{<p className="error">読み込めませんでした。</p>}</Screen>
+  if (record.isPending)
+    return (
+      <Screen title="">
+        <Loading />
+      </Screen>
+    )
+  if (record.isError)
+    return (
+      <Screen title="" back="/">
+        <p className="error">読み込めませんでした。</p>
+      </Screen>
+    )
   const r = record.data
   const inputs = Object.fromEntries(Object.entries(r.vals).map(([k, v]) => [k, String(v)]))
-  return <RecordForm moduleId={r.moduleId} recordId={r.id} initial={{ title: r.title, body: r.body, inputs, baseVersion: r.version }} />
+  return <RecordForm target={{ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }} initial={{ title: r.title, body: r.body, inputs }} />
 }
 
-function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordId: number | null; initial: Initial }) {
-  const modules = useModules()
+function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
+  const modules = useModule(target.moduleId)
   const navigate = useNavigate()
   const client = useQueryClient()
   const [title, setTitle] = useState(initial.title)
   const [body, setBody] = useState(initial.body)
   const [inputs, setInputs] = useState(initial.inputs)
   // 定義を読めないままフォームを出さない(vals は全部を置き換えるので、フィールドの無いフォームで保存すると値が全部消える)
-  const allFields = modules.data?.modules.find((m) => m.id === moduleId)?.fields ?? null
+  const allFields = modules.module?.fields ?? null
 
   const save = useMutation({
     mutationFn: () => {
@@ -43,12 +55,17 @@ function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordI
         allFields.map((f) => f.id),
         inputs,
       )
-      return recordId === null || initial.baseVersion === null
-        ? api('POST /api/modules/:moduleId/records', { params: { moduleId }, body: { title, body, vals } })
-        : api('PUT /api/records/:recordId', { params: { recordId }, body: { title, body, vals, baseVersion: initial.baseVersion } })
+      return target.kind === 'create'
+        ? api('POST /api/modules/:moduleId/records', { params: { moduleId: target.moduleId }, body: { title, body, vals } })
+        : api('PUT /api/records/:recordId', { params: { recordId: target.recordId }, body: { title, body, vals, baseVersion: target.baseVersion } })
     },
     onSuccess: async (written) => {
-      await client.invalidateQueries()
+      // 書いたレコード・そのモジュールの一覧・検索だけを読み直す(移った先の画面が古い内容を出さないよう待つ)
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', written.id] }),
+        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', target.moduleId] }),
+        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
+      ])
       void navigate(`/r/${written.id}`, { replace: true })
     },
   })
@@ -59,7 +76,7 @@ function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordI
   }
 
   return (
-    <Screen title={recordId === null ? '新しいレコード' : '直す'} back={recordId === null ? `/m/${moduleId}` : `/r/${recordId}`}>
+    <Screen title={target.kind === 'create' ? '新しいレコード' : '直す'} back={target.kind === 'create' ? `/m/${target.moduleId}` : `/r/${target.recordId}`}>
       {modules.isPending ? (
         <Loading />
       ) : allFields === null ? (

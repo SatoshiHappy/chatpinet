@@ -28,7 +28,7 @@ import {
   snapshotSchema,
   type Snapshot,
 } from './db/store'
-import { importRefusal, migrationPlan, storeNumber } from './domain/store'
+import { isPrefix, storeNumber } from './domain/store'
 import type { AppEnv, Bindings } from './types'
 
 /** 書き出しの履歴を残す数(基盤 §8。最後の 1 つは消さない) */
@@ -48,19 +48,16 @@ export class ChatpinetStore extends DurableObject<Bindings> {
   readonly #db: StoreDb
   #booting: Promise<void> | null = null
   #exporting = false
-  #apiApp: Hono<AppEnv> | undefined
+  readonly #api: Hono<AppEnv>
 
   constructor(ctx: DurableObjectState, env: Bindings) {
     super(ctx, env)
     this.#name = must(ctx.id.name, 'DO は名前で取る(getByName)')
     if (storeNumber(this.#name) === null) throw new Error(`store_name_invalid: ${this.#name}`)
     this.#db = { kind: 'store', store: ctx.storage }
+    this.#api = buildApi(storeEntry(this.#db))
     // 起きたらすぐ取り込みと移行を当てる(終わるまでほかの要求を待たせる)。失敗は ready() を待つ呼び出しが受ける
     this.#ready().catch(() => undefined)
-  }
-
-  get #api() {
-    return (this.#apiApp ??= buildApi(storeEntry(this.#db)))
   }
 
   /** Worker から渡される要求(テーブル EN の DO の側) */
@@ -106,20 +103,14 @@ export class ChatpinetStore extends DurableObject<Bindings> {
       await this.#importFromFile(code)
     } else {
       tx(this.ctx.storage, (db) => ensureInternal(db))
-      const plan = migrationPlan(state.applied, code)
-      if (plan.kind === 'unknown') throw new Error('migration_unknown') // 前のコードを新しい表で動かさない
+      if (!isPrefix(state.applied, code)) throw new Error('migration_unknown') // 前のコードを新しいテーブルで動かさない
       // 取り込みは確定したが、その後の書き出し・どけるが済んでいない(前の起動が途中で失敗した)
       if (state.afterImport) await this.#finishImport()
-      if (plan.pending.length > 0) {
+      const pending = MIGRATIONS.slice(state.applied.length)
+      if (pending.length > 0) {
         // 当てていない移行の前に 1 回書き出す(戻しの元)。1 ファイル = 1 tx
         await this.#writeExport()
-        for (const name of plan.pending) {
-          const m = must(
-            MIGRATIONS.find((x) => x.name === name),
-            '段取りはコードの移行から作る',
-          )
-          tx(this.ctx.storage, (db) => applyMigration(db, m, nowIso()))
-        }
+        for (const m of pending) tx(this.ctx.storage, (db) => applyMigration(db, m, nowIso()))
       }
     }
     // 検索用の文字列(派生の物)の版をそろえる。取り込みの後は印が無いので作り直す
@@ -144,8 +135,7 @@ export class ChatpinetStore extends DurableObject<Bindings> {
     const parsed = snapshotSchema.safeParse(json)
     if (!parsed.success) throw new Error('import_invalid')
     const snap = parsed.data
-    const refusal = importRefusal(snap.head.migrations, code)
-    if (refusal) throw new Error(refusal)
+    if (!isPrefix(snap.head.migrations, code)) throw new Error('migrations_not_prefix')
     tx(this.ctx.storage, (db) => importSnapshot(db, snap, MIGRATIONS.slice(snap.head.migrations.length), nowIso()))
     await this.#finishImport()
   }

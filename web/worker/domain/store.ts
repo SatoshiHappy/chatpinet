@@ -16,22 +16,11 @@ export function isWakeable(name: string, current: string = CURRENT_STORE): boole
   return n !== null && now !== null && n >= now
 }
 
-/** a が b の頭からの並び(a = b の先頭の a.length 個)か */
-const isPrefix = (a: readonly string[], b: readonly string[]) => a.length <= b.length && a.every((x, i) => x === b[i])
-
 /**
- * 表がある DO の移行の段取り。当てた移行がコードの移行の頭からの並びでなければ unknown(コードの知らない移行の行がある
- * = 新しい版の後に前の版を出した。投げる)。そうでなければ、まだ当てていない移行を返す
+ * 当てた移行(か取り込みファイルの移行の一覧)が、コードの移行の頭からの並びか。違えばコードの知らない移行がある
+ * (新しいバージョンの後に前のバージョンを出した)ので、そのまま動かさない。並びなら、残りは code.slice(applied.length)
  */
-export function migrationPlan(applied: readonly string[], code: readonly string[]): { kind: 'unknown' } | { kind: 'ok'; pending: string[] } {
-  if (!isPrefix(applied, code)) return { kind: 'unknown' }
-  return { kind: 'ok', pending: code.slice(applied.length) }
-}
-
-/** 取り込みファイルの移行の一覧が、コードの移行の頭からの並びか(違えば理由) */
-export function importRefusal(migrations: readonly string[], code: readonly string[]): string | null {
-  return isPrefix(migrations, code) ? null : 'migrations_not_prefix'
-}
+export const isPrefix = (applied: readonly string[], code: readonly string[]) => applied.length <= code.length && applied.every((x, i) => x === code[i])
 
 /** 毎日の書き出しの時刻(UTC の時。18 時 = 日本時間の 3 時)。10 分おきの Cron のうち、この時の最初の回(0〜9 分)で書き出す */
 export const DAILY_EXPORT_HOUR_UTC = 18

@@ -7,7 +7,6 @@ export const ERROR_STATUS = {
   unauthenticated: 401,
   forbidden: 403,
   not_found: 404,
-  method_not_allowed: 405,
   contract_mismatch: 409, // 画面の契約の版が違う(テーブル EN の EN5)
   version_conflict: 409, // 読んだ後にほかの人が書いた(データモデル §2 の 12)
   duplicate_name: 409, // 同じ名前のモジュール・フィールドがある(廃止したものを含む = §2 の 5)

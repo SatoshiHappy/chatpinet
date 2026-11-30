@@ -1,13 +1,12 @@
 import { nowIso } from '../../shared/dates'
-import { route, type Refusal } from '../http/define'
+import { route } from '../http/define'
 import { moduleById } from '../db/modules'
 import { recordById, recordsOfModule } from '../db/records'
 import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
 import { writeRecord } from '../services/records'
-import type { Actor } from '../types'
 import type { Context } from 'hono'
-import type { AppEnv } from '../types'
+import type { Actor, AppEnv } from '../types'
 
 /** 書き込みの入口(MCP の中の呼び出しは via = mcp。AI の名前はまだ取れない = null。スライス 0 で確かめる) */
 const actorOf = (c: Context<AppEnv>): Actor => ({ userId: c.get('user').id, via: c.get('via'), client: null })
@@ -23,9 +22,7 @@ export const recordRoutes = [
   ),
 
   route('POST /api/modules/:moduleId/records', (c, { params, body }) =>
-    transact(c.get('db'), (t) => writeRecord(t, { kind: 'create', moduleId: params.moduleId }, { title: body.title, body: body.body ?? '', vals: body.vals }, actorOf(c), nowIso())) as
-      | ReturnType<typeof ok<{ id: number; version: number }>>
-      | Refusal,
+    transact(c.get('db'), (t) => writeRecord(t, { kind: 'create', moduleId: params.moduleId }, { title: body.title, body: body.body ?? '', vals: body.vals }, actorOf(c), nowIso())),
   ),
 
   route('GET /api/records/:recordId', (c, { params }) =>
@@ -48,7 +45,7 @@ export const recordRoutes = [
   route('PUT /api/records/:recordId', (c, { params, body }) =>
     transact(c.get('db'), (t) =>
       writeRecord(t, { kind: 'update', recordId: params.recordId, baseVersion: body.baseVersion }, { title: body.title, body: body.body, vals: body.vals }, actorOf(c), nowIso()),
-    ) as ReturnType<typeof ok<{ id: number; version: number }>> | Refusal,
+    ),
   ),
 
   route('GET /api/search', (c, { query }) => {

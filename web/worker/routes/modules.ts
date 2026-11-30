@@ -3,6 +3,7 @@ import { nowIso } from '../../shared/dates'
 import { route } from '../http/define'
 import { allFields, allModules, fieldsOfModule, insertField, insertModule, moduleById, moduleByName } from '../db/modules'
 import { ok, transact, transactOk } from '../db/run'
+import { fieldView } from '../services/fields'
 
 export const moduleRoutes = [
   route('GET /api/modules', (c) => {
@@ -14,9 +15,7 @@ export const moduleRoutes = [
         label: m.label,
         description: m.description,
         archived: m.archived_at !== null,
-        fields: fields
-          .filter((f) => f.module_id === m.id)
-          .map((f) => ({ id: f.id, name: f.name, label: f.label, description: f.description, type: f.type, archived: f.archived_at !== null })),
+        fields: fields.filter((f) => f.module_id === m.id).map(fieldView),
       })),
     })
   }),

@@ -4,24 +4,31 @@ import { tx, type Db, type SqlRow } from '../worker/db/run'
 import { CURRENT_STORE } from '../worker/domain/store'
 import { storeStub } from '../worker/store'
 
-export async function query(sql: string, ...binds: (string | number | null)[]): Promise<SqlRow[]> {
-  const stub = storeStub(env, CURRENT_STORE)
+/** DO を起こしてから stub を返す(起こすと取り込みと移行が当たる) */
+async function awake(name: string = CURRENT_STORE) {
+  const stub = storeStub(env, name)
   await stub.fetch('http://x/warmup').catch(() => undefined)
-  return runInDurableObject(stub, (_instance, state) => tx(state.storage, (db) => db.query(sql, ...binds)))
+  return stub
+}
+
+export async function query(sql: string, ...binds: (string | number | null)[]): Promise<SqlRow[]> {
+  await awake()
+  return queryIn(CURRENT_STORE, sql, ...binds)
+}
+
+/** 名前の DO で文を流す(起こさない = まっさらのまま確かめられる) */
+export function queryIn(name: string, sql: string, ...binds: (string | number | null)[]): Promise<SqlRow[]> {
+  return runInDurableObject(storeStub(env, name), (_instance, state) => tx(state.storage, (db) => db.query(sql, ...binds)))
 }
 
 /** 今の DO のストレージで fn を呼ぶ(tx の包みのテスト) */
 export async function withDb<T>(fn: (db: Db) => Promise<T> | T): Promise<T> {
-  const stub = storeStub(env, CURRENT_STORE)
-  await stub.fetch('http://x/warmup').catch(() => undefined)
-  return runInDurableObject(stub, (_i, state) => fn({ kind: 'store', store: state.storage }))
+  return runInDurableObject(await awake(), (_i, state) => fn({ kind: 'store', store: state.storage }))
 }
 
 /** 文を EXPLAIN でコンパイルさせ、誤りの文を返す(通れば null。文は流さない) */
 export async function explainError(sql: string): Promise<string | null> {
-  const stub = storeStub(env, CURRENT_STORE)
-  await stub.fetch('http://x/warmup').catch(() => undefined)
-  return runInDurableObject(stub, (_i, state) => {
+  return runInDurableObject(await awake(), (_i, state) => {
     try {
       const n = (sql.match(/\?/g) ?? []).length
       const numbered = [...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1]))

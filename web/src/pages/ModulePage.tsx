@@ -1,13 +1,12 @@
 import { Link, useParams } from 'react-router'
 import { Loading, Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
-import { useModules, useRecords } from '../lib/queries'
+import { useModule, useRecords } from '../lib/queries'
 
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
-  const modules = useModules()
+  const { module: mod } = useModule(moduleId)
   const records = useRecords(moduleId)
-  const mod = modules.data?.modules.find((m) => m.id === moduleId)
   return (
     <Screen title={mod?.label ?? ''} back="/">
       <SearchBox moduleId={moduleId} />

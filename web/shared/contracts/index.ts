@@ -89,5 +89,3 @@ type JsonResponse<K extends ContractKey> = C[K]['response'] extends { kind: 'jso
 export type Res<K extends ContractKey> = z.output<JsonResponse<K>>
 /** 体の型(画面が送る形) */
 export type Body<K extends ContractKey> = C[K] extends { body: infer S extends z.ZodType } ? z.input<S> : never
-/** 問い合わせの型 */
-export type Query<K extends ContractKey> = C[K] extends { query: infer S extends z.ZodType } ? z.input<S> : never

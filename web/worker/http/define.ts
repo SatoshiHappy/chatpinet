@@ -22,11 +22,11 @@ export type RouteDef = { key: JsonKey; handler: (c: Context<AppEnv>, input: neve
 /** 1 つの API を定義する(ルーターのファイルは、これの並びを export する。束ねるのは worker/app.ts だけ) */
 export const route = <K extends JsonKey>(key: K, handler: Handler<K>): RouteDef => ({ key, handler: handler as RouteDef['handler'] })
 
-export const refuse = (error: ErrorCode, detail?: unknown): Refusal => (detail === undefined ? { ok: false, error } : { ok: false, error, detail })
+export const refuse = (error: ErrorCode, detail?: unknown): Refusal => ({ ok: false, error, detail })
 
 /** 誤りの応答(受け付け・束ねの中の断りもこれで返す) */
-export const errorResponse = (c: Context, error: ErrorCode, detail?: unknown) =>
-  c.json(detail === undefined ? { error } : { error, detail }, ERROR_STATUS[error] as 400)
+/** 誤りの応答。detail が undefined なら JSON に出ない */
+export const errorResponse = (c: Context, error: ErrorCode, detail?: unknown) => c.json({ error, detail }, ERROR_STATUS[error] as 400)
 
 const isJson = (contentType: string | undefined) => contentType !== undefined && /^application\/json\s*(;|$)/i.test(contentType)
 const issuesOf = (e: z.ZodError) => e.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))

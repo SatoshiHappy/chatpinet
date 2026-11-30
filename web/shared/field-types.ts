@@ -4,8 +4,8 @@
 export const TEXT_MAX = 10_000
 
 export const FIELD_TYPES = {
-  text: { label: '文字', valid: (v: unknown) => typeof v === 'string' && v.length <= TEXT_MAX },
-} as const satisfies Record<string, { label: string; valid: (v: unknown) => boolean }>
+  text: { valid: (v: unknown) => typeof v === 'string' && v.length <= TEXT_MAX },
+} as const satisfies Record<string, { valid: (v: unknown) => boolean }>
 
 export type FieldType = keyof typeof FIELD_TYPES
 export const FIELD_TYPE_NAMES = Object.keys(FIELD_TYPES) as FieldType[]

@@ -1,7 +1,7 @@
 // 画面から API を呼ぶ 1 か所(fetch を直に書かない)。鍵は契約の「メソッド + パス」。応答と体の型は契約から取る。
 // 401(Access のログインが切れた)と 409 contract_mismatch(画面が古い = テーブル EN の EN5)は、読み込み直して直す
 import type { Body, ContractKey, Res } from '../../shared/contracts'
-import { pathOf, type Params } from '../../shared/contracts/paths'
+import { pathOf, splitKey, type Params } from '../../shared/contracts/paths'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../../shared/contract-version'
 import type { ErrorBody } from '../../shared/errors'
 
@@ -18,7 +18,7 @@ export class ApiError extends Error {
 type Options<K extends ContractKey> = { params?: Params<K>; query?: Record<string, string>; body?: Body<K> }
 
 export async function api<K extends ContractKey>(key: K, opts: Options<K> = {}): Promise<Res<K>> {
-  const [method] = key.split(' ') as [string]
+  const { method } = splitKey(key)
   const path = pathOf(key, (opts.params ?? {}) as Params<K>)
   const url = opts.query ? `${path}?${new URLSearchParams(opts.query)}` : path
   const headers: Record<string, string> = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }

@@ -11,9 +11,6 @@ export type WriteMeta = { changes: number; lastRowId: number }
 
 type Result<Q> = Q extends Read<infer S> ? z.output<S>[] : WriteMeta
 
-/** 読む文の定義(read が返す関数)の結果の 1 行の型。行の型を手で書かずにここから取る */
-export type RowOf<F> = F extends (...args: never[]) => Read<infer S> ? z.output<S> : never
-
 const registered = new Set<string>()
 /** 今走っている tx の数(0 か 1。入れ子の禁止 = R2) */
 let inTxDepth = 0
@@ -41,16 +38,17 @@ export type Db = StoreDb
 // ---- 1 つの API の tx(R2) ----
 
 /** tx の callback の結果。確定するのは ok: true を返したときだけ(断りの値・例外・Promise は全部戻る) */
-export type TxResult<T, E extends string> = { ok: true; value: T } | { ok: false; error: E }
+export type TxRefusal<E extends string> = { ok: false; error: E; detail?: unknown }
+export type TxResult<T, E extends string> = { ok: true; value: T } | TxRefusal<E>
 export const ok = <T>(value: T): { ok: true; value: T } => ({ ok: true, value })
 
 /** callback が受ける、層の文を流すハンドル(同期。callback が終わると使えない = R1) */
 export type Tx = {
   /**
    * 断りの値を作る(断るときはいつもこれで作る)。作った断りを callback が返さずに ok を返すと、包みが投げて全部を戻す
-   * (判定の助け手が返した断りの返し忘れで、書いた分が確定するのを防ぐ)
+   * (判定の助け手が返した断りの返し忘れで、書いた分が確定するのを防ぐ)。detail は応答の体に載せる中身(知らないフィールドの一覧など)
    */
-  refuse<E extends string>(error: E): { ok: false; error: E }
+  refuse<E extends string>(error: E, detail?: unknown): TxRefusal<E>
   run<const Q extends readonly Query[]>(...queries: Q): { -readonly [K in keyof Q]: Result<Q[K]> }
   all<S extends z.ZodType>(q: Read<S>): z.output<S>[]
   first<S extends z.ZodType>(q: Read<S>): z.output<S> | null
@@ -58,7 +56,7 @@ export type Tx = {
 
 /** 断りを tx の外へ運ぶ番兵(この包みの中だけで投げて受ける。業務のコードの catch を通らない) */
 class Refused {
-  constructor(readonly result: { ok: false; error: string }) {}
+  constructor(readonly result: TxRefusal<string>) {}
 }
 
 function checkRegistered(queries: readonly Query[]) {
@@ -92,7 +90,7 @@ export function transact<T, E extends string>(db: Db, fn: (t: Tx) => TxResult<T,
         }
       }
       const handle: Tx = {
-        refuse: (error) => ((refused = true), { ok: false, error }),
+        refuse: (error, detail) => ((refused = true), detail === undefined ? { ok: false, error } : { ok: false, error, detail }),
         run: (...queries) => exec(queries),
         all: (q) => exec([q])[0],
         first: (q) => exec([q])[0][0] ?? null,
@@ -106,7 +104,7 @@ export function transact<T, E extends string>(db: Db, fn: (t: Tx) => TxResult<T,
       return result
     })
   } catch (e) {
-    if (e instanceof Refused) return e.result as { ok: false; error: E }
+    if (e instanceof Refused) return e.result as TxRefusal<E>
     throw e
   }
 }

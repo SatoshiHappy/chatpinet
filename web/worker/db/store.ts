@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS _chatpinet_meta (key TEXT PRIMARY KEY, value TEXT NOT
 
 /** DO の生まれ(取り込みファイルの頭)。書き出しの頭はいつも export。v1 からの取り込みはスライス 4 で足す */
 export const SOURCES = ['export', 'blank'] as const
-export type Source = (typeof SOURCES)[number]
 
 /** 器の表(ちょうどこの 2 つ) */
 export const INTERNAL_TABLES = ['_chatpinet_migrations', '_chatpinet_meta'] as const
@@ -175,8 +174,6 @@ export function readSnapshot(db: TxDb): Omit<Snapshot, 'head'> & { migrations: s
 /** 指紋の元 = 書き出しの中身(表の定義・行・移行の一覧・sqlite_sequence)。頭の出どころ・時刻・コードの版は入れない(同じ中身なら同じ指紋) */
 export type SnapshotBody = Pick<Snapshot, 'schema' | 'tables'> & Pick<SnapshotHead, 'migrations' | 'sqliteSequence'>
 
-/** 取り込みファイル・書き出しのファイルの中身(頭の指紋と比べる) */
-export const bodyOf = (snap: Snapshot): SnapshotBody => ({ schema: snap.schema, tables: snap.tables, migrations: snap.head.migrations, sqliteSequence: snap.head.sqliteSequence })
 
 /** 指紋(基盤 §8): 中身の JSON の sha256 */
 export async function fingerprintOf(body: SnapshotBody): Promise<string> {

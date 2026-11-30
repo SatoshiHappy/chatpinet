@@ -5,7 +5,6 @@ import { HTTPException } from 'hono/http-exception'
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 import { nowIso } from '../shared/dates'
-import { must } from '../shared/must'
 import { transactOk, type StoreDb } from './db/run'
 import { insertUser, userByEmail } from './db/users'
 import { errorResponse } from './http/define'
@@ -61,16 +60,13 @@ const nameOf = (email: string) => email.split('@')[0] || email
 
 /** EN4: Hono の csrf(体が form の形の状態を変える要求の Origin を見る)を通るか。外れると csrf は HTTPException の 403 を投げる */
 async function passesCsrf(c: Context<AppEnv>): Promise<boolean> {
-  let passed = false
   try {
-    await csrfCheck(c, async () => {
-      passed = true
-    })
+    await csrfCheck(c, async () => {})
+    return true
   } catch (e) {
     if (e instanceof HTTPException && e.status === 403) return false
     throw e
   }
-  return passed
 }
 
 /**
@@ -90,8 +86,9 @@ export const storeEntry =
     const user = transactOk(db, (t) => {
       const found = t.first(userByEmail(email))
       if (found) return found
-      t.run(insertUser(email, nameOf(email), nowIso()))
-      return must(t.first(userByEmail(email)), '今足した')
+      const name = nameOf(email)
+      const [m] = t.run(insertUser(email, name, nowIso()))
+      return { id: m.lastRowId, email, name }
     })
     c.set('user', user)
     c.set('db', db)

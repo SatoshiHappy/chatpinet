@@ -2,7 +2,7 @@
 // 版(SEARCH_VERSION)が違えば作り直す(移行のファイルに置かない = 書き出しに入れず、取り込みの後にも作り直す)。
 import { z } from 'zod'
 import { normalizeText, TRIGRAM_MIN } from '../../shared/normalize'
-import { read, write, type TxDb } from './run'
+import { read, write, type SqlValue, type TxDb } from './run'
 
 /** 正規化の規則(shared/normalize.ts)か表の定義を変えたら上げる */
 export const SEARCH_VERSION = '1'
@@ -16,7 +16,11 @@ export function rebuildSearch(db: TxDb) {
   const rows = db.query(
     "SELECT r.id, r.title, r.body, COALESCE((SELECT group_concat(t.name, ' ') FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = r.id), '') AS tags FROM record r",
   )
-  for (const r of rows) db.query('INSERT INTO record_search (rowid, title, body, tags) VALUES (?, ?, ?, ?)', r.id ?? null, normalizeText(String(r.title)), normalizeText(String(r.body)), normalizeText(String(r.tags)))
+  // レコードを書くときと同じ文と同じ正規化(searchValues はタグを ' ' でつなぐ。ここは SQL で同じにつないだ 1 つを渡す)
+  for (const r of rows) {
+    const w = insertSearch(Number(r.id), searchValues(String(r.title), String(r.body), [String(r.tags)]))
+    db.query(w.sql, ...(w.binds as SqlValue[]))
+  }
 }
 
 /** レコードを書く同じ tx で、そのレコードの検索用の文字列を置き換える(呼び手は正規化した値を渡す = searchValues) */

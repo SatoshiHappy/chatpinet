@@ -45,6 +45,12 @@ const describeModule = (m: Modules[number]) => ({
   fields: m.fields.map((f) => ({ name: f.name, label: f.label, description: f.description, type: f.type, archived: f.archived })),
 })
 
+/** 名前でモジュールを引く(無ければ AI に選び直させるためモジュールの一覧を付けて断る) */
+function findModule(ms: Modules, name: string): Modules[number] | CallToolResult {
+  return ms.find((x) => x.name === name) ?? text({ error: 'unknown_module', modules: ms.map((x) => ({ name: x.name, label: x.label })) }, true)
+}
+const isModule = (m: Modules[number] | CallToolResult): m is Modules[number] => 'fields' in m
+
 function buildServer(call: ReturnType<typeof caller>) {
   const server = new McpServer({ name: 'chatpinet', version: '0.0.1' })
   const read = { readOnlyHint: true }
@@ -82,8 +88,8 @@ function buildServer(call: ReturnType<typeof caller>) {
     async ({ module, title, body, values }) => {
       const ms = await modules()
       if (!Array.isArray(ms)) return text(ms, true)
-      const m = ms.find((x) => x.name === module)
-      if (!m) return text({ error: 'unknown_module', modules: ms.map((x) => ({ name: x.name, label: x.label })) }, true)
+      const m = findModule(ms, module)
+      if (!isModule(m)) return m
       const byName = new Map(m.fields.map((f) => [f.name, f]))
       const unknown = Object.keys(values ?? {}).filter((k) => !byName.has(k))
       if (unknown.length > 0) return text({ error: 'unknown_field', unknown, fields: describeModule(m).fields }, true)
@@ -105,8 +111,8 @@ function buildServer(call: ReturnType<typeof caller>) {
       if (module !== undefined) {
         const ms = await modules()
         if (!Array.isArray(ms)) return text(ms, true)
-        const m = ms.find((x) => x.name === module)
-        if (!m) return text({ error: 'unknown_module', modules: ms.map((x) => ({ name: x.name, label: x.label })) }, true)
+        const m = findModule(ms, module)
+        if (!isModule(m)) return m
         params.set('moduleId', String(m.id))
       }
       const r = await call(`${pathOf('GET /api/search', {})}?${params}`)
@@ -127,10 +133,10 @@ function buildServer(call: ReturnType<typeof caller>) {
       const rec = r.body as Res<'GET /api/records/:recordId'>
       const ms = await modules()
       if (!Array.isArray(ms)) return text(ms, true)
-      const fields = ms.find((x) => x.id === rec.moduleId)?.fields ?? []
-      const names = new Map(fields.map((f) => [String(f.id), f.name]))
+      const mod = ms.find((x) => x.id === rec.moduleId)
+      const names = new Map((mod?.fields ?? []).map((f) => [String(f.id), f.name]))
       const values = Object.fromEntries(Object.entries(rec.vals).map(([k, v]) => [names.get(k) ?? k, v]))
-      const module = ms.find((x) => x.id === rec.moduleId)?.name
+      const module = mod?.name
       return text({ id: rec.id, module, title: rec.title, body: rec.body, values, version: rec.version, updatedAt: rec.updatedAt }, false)
     },
   )

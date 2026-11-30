@@ -22,10 +22,9 @@ export const recordsOfModule = read(
   summaryRow,
   (moduleId: number) => [moduleId],
 )
-export const tagIdsOf = read('SELECT tag_id FROM record_tag WHERE record_id = ? ORDER BY tag_id', z.strictObject({ tag_id: z.number() }), (recordId: number) => [recordId])
-export const tagNamesOf = read(
-  'SELECT t.name FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = ? ORDER BY t.id',
-  z.strictObject({ name: z.string() }),
+export const tagsOf = read(
+  'SELECT t.id, t.name FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = ? ORDER BY t.id',
+  z.strictObject({ id: z.number(), name: z.string() }),
   (recordId: number) => [recordId],
 )
 export const refsOf = read(
