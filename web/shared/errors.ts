@@ -1,0 +1,18 @@
+// 誤りのコードの目録(基盤 §10)。誤りの応答は { error: コード, detail? }。状態の番号はこの表だけが決める(ルーターは番号を書かない)
+export const ERROR_STATUS = {
+  invalid_body: 400, // 体が JSON でない・壊れた JSON・形が契約に合わない
+  invalid_query: 400, // 問い合わせの値が契約に合わない
+  unknown_field: 400, // そのモジュールに無いフィールド(detail = フィールドの一覧。要求 R9)
+  invalid_value: 400, // フィールドの型の検査に通らない値(データモデル §2 の 6・7)
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  method_not_allowed: 405,
+  contract_mismatch: 409, // 画面の契約の版が違う(表 EN の EN6)
+  version_conflict: 409, // 読んだ後にほかの人が書いた(データモデル §2 の 12)
+  duplicate_name: 409, // 同じ名前のモジュール・フィールドがある(廃止したものを含む = §2 の 5)
+  internal: 500,
+} as const
+
+export type ErrorCode = keyof typeof ERROR_STATUS
+export type ErrorBody = { error: ErrorCode; detail?: unknown }

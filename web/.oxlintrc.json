@@ -1,0 +1,707 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "typescript/no-non-null-assertion": "error",
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "test/**",
+        "e2e/**",
+        "**/*.test.ts",
+        "**/*.test.tsx"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "off"
+      }
+    },
+    {
+      "files": [
+        "worker/**/*.ts"
+      ],
+      "excludeFiles": [
+        "worker/db/run.ts",
+        "worker/store.ts",
+        "worker/cron.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "exec",
+            "message": "SQL を流すのは worker/db/run.ts の tx だけ(基盤 §3)。文は worker/db/ の層に read・write で置く。正規表現は String.prototype.match を使う"
+          },
+          {
+            "property": "storage",
+            "message": "DO のストレージに触れるのは worker/store.ts と worker/db/run.ts の tx だけ(基盤 §3)"
+          },
+          {
+            "property": "transactionSync",
+            "message": "transactionSync を呼ぶのは worker/db/run.ts の tx だけ(基盤 §3)"
+          },
+          {
+            "property": "OPS",
+            "message": "運用のバケットに触れるのは worker/store.ts と worker/cron.ts だけ(基盤 §8)"
+          },
+          {
+            "property": "STORE",
+            "message": "DO の stub は worker/store.ts の storeStub だけで取る(置き場所の希望を渡す = 基盤 §3)"
+          },
+          {
+            "property": "store",
+            "message": "DO のストレージ(Db の store)に触れるのは worker/db/run.ts の包み(transact・transactOk)だけ。API・services が tx を直に始めると、断りの戻し・入れ子の禁止を通らない(基盤 §3)"
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/db/run.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "OPS",
+            "message": "運用のバケットに触れるのは worker/store.ts と worker/cron.ts だけ(基盤 §8)"
+          },
+          {
+            "property": "STORE",
+            "message": "DO の stub は worker/store.ts の storeStub だけで取る(置き場所の希望を渡す = 基盤 §3)"
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/store.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "exec",
+            "message": "SQL を流すのは worker/db/run.ts の tx だけ(基盤 §3)。文は worker/db/ の層に read・write で置く。正規表現は String.prototype.match を使う"
+          },
+          {
+            "property": "transactionSync",
+            "message": "transactionSync を呼ぶのは worker/db/run.ts の tx だけ(基盤 §3)"
+          },
+          {
+            "property": "store",
+            "message": "DO のストレージ(Db の store)に触れるのは worker/db/run.ts の包み(transact・transactOk)だけ。API・services が tx を直に始めると、断りの戻し・入れ子の禁止を通らない(基盤 §3)"
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/cron.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "exec",
+            "message": "SQL を流すのは worker/db/run.ts の tx だけ(基盤 §3)。文は worker/db/ の層に read・write で置く。正規表現は String.prototype.match を使う"
+          },
+          {
+            "property": "storage",
+            "message": "DO のストレージに触れるのは worker/store.ts と worker/db/run.ts の tx だけ(基盤 §3)"
+          },
+          {
+            "property": "transactionSync",
+            "message": "transactionSync を呼ぶのは worker/db/run.ts の tx だけ(基盤 §3)"
+          },
+          {
+            "property": "STORE",
+            "message": "DO の stub は worker/store.ts の storeStub だけで取る(置き場所の希望を渡す = 基盤 §3)"
+          },
+          {
+            "property": "store",
+            "message": "DO のストレージ(Db の store)に触れるのは worker/db/run.ts の包み(transact・transactOk)だけ。API・services が tx を直に始めると、断りの戻し・入れ子の禁止を通らない(基盤 §3)"
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.ts",
+        "src/**/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/shared/contracts",
+                  "**/shared/contracts/index"
+                ],
+                "message": "契約は型だけ読む(import type。zod を画面の束に入れない)。パスの部品は shared/contracts/paths(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "zod",
+                  "zod/**"
+                ],
+                "message": "画面と shared の計算は zod を値で読まない(画面の束に入れない)(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "**/worker/**",
+                  "**/worker"
+                ],
+                "message": "画面と shared は Worker を読まない(画面の束に Worker のコードを入れない)(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ],
+        "typescript/no-import-type-side-effects": "error"
+      }
+    },
+    {
+      "files": [
+        "shared/**/*.ts"
+      ],
+      "excludeFiles": [
+        "shared/contracts/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/shared/contracts",
+                  "**/shared/contracts/index"
+                ],
+                "message": "契約は型だけ読む(import type。zod を画面の束に入れない)。パスの部品は shared/contracts/paths(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "zod",
+                  "zod/**"
+                ],
+                "message": "画面と shared の計算は zod を値で読まない(画面の束に入れない)(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "**/worker/**",
+                  "**/worker"
+                ],
+                "message": "画面と shared は Worker を読まない(画面の束に Worker のコードを入れない)(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ],
+        "typescript/no-import-type-side-effects": "error"
+      }
+    },
+    {
+      "files": [
+        "shared/contracts/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/worker/**",
+                  "**/worker"
+                ],
+                "message": "画面と shared は Worker を読まない(画面の束に Worker のコードを入れない)(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/*.ts"
+      ],
+      "excludeFiles": [
+        "worker/app.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/routes/**",
+                  "**/routes"
+                ],
+                "message": "API のルーター(routes)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/app.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/routes/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "./*"
+                ],
+                "message": "ルーターは別のルーターのファイルを読まない(2 つ以上の API が使う読み書きは services、計算は domain へ)(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/mcp/**",
+                  "**/mcp"
+                ],
+                "message": "MCP(mcp)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "../app",
+                  "../index",
+                  "../front",
+                  "../auth",
+                  "../store",
+                  "../cron",
+                  "../../app",
+                  "../../index",
+                  "../../front",
+                  "../../auth",
+                  "../../store",
+                  "../../cron"
+                ],
+                "message": "入口(worker 直下の app・index・front・auth・store・cron)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/http/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/routes/**",
+                  "**/routes"
+                ],
+                "message": "API のルーター(routes)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/services/**",
+                  "**/services"
+                ],
+                "message": "2 つ以上の API が使う読み書き(services)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/domain/**",
+                  "**/domain"
+                ],
+                "message": "計算(domain)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/mcp/**",
+                  "**/mcp"
+                ],
+                "message": "MCP(mcp)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "../app",
+                  "../index",
+                  "../front",
+                  "../auth",
+                  "../store",
+                  "../cron",
+                  "../../app",
+                  "../../index",
+                  "../../front",
+                  "../../auth",
+                  "../../store",
+                  "../../cron"
+                ],
+                "message": "入口(worker 直下の app・index・front・auth・store・cron)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/mcp/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/routes/**",
+                  "**/routes"
+                ],
+                "message": "API のルーター(routes)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/services/**",
+                  "**/services"
+                ],
+                "message": "2 つ以上の API が使う読み書き(services)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/domain/**",
+                  "**/domain"
+                ],
+                "message": "計算(domain)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/db/**",
+                  "**/db"
+                ],
+                "message": "DB のレイヤー(db)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "../app",
+                  "../index",
+                  "../front",
+                  "../auth",
+                  "../store",
+                  "../cron",
+                  "../../app",
+                  "../../index",
+                  "../../front",
+                  "../../auth",
+                  "../../store",
+                  "../../cron"
+                ],
+                "message": "入口(worker 直下の app・index・front・auth・store・cron)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/services/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/routes/**",
+                  "**/routes"
+                ],
+                "message": "API のルーター(routes)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/http/**",
+                  "**/http"
+                ],
+                "message": "HTTP の部品(http)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/mcp/**",
+                  "**/mcp"
+                ],
+                "message": "MCP(mcp)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "../app",
+                  "../index",
+                  "../front",
+                  "../auth",
+                  "../store",
+                  "../cron",
+                  "../../app",
+                  "../../index",
+                  "../../front",
+                  "../../auth",
+                  "../../store",
+                  "../../cron"
+                ],
+                "message": "入口(worker 直下の app・index・front・auth・store・cron)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/domain/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/db/**",
+                  "**/db"
+                ],
+                "message": "計算(domain)は DB のレイヤー(db)を値で読まない(型は import type で可)(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "**/routes/**",
+                  "**/routes"
+                ],
+                "message": "API のルーター(routes)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/services/**",
+                  "**/services"
+                ],
+                "message": "2 つ以上の API が使う読み書き(services)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/http/**",
+                  "**/http"
+                ],
+                "message": "HTTP の部品(http)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/mcp/**",
+                  "**/mcp"
+                ],
+                "message": "MCP(mcp)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "../app",
+                  "../index",
+                  "../front",
+                  "../auth",
+                  "../store",
+                  "../cron",
+                  "../../app",
+                  "../../index",
+                  "../../front",
+                  "../../auth",
+                  "../../store",
+                  "../../cron"
+                ],
+                "message": "入口(worker 直下の app・index・front・auth・store・cron)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "worker/db/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/domain/**",
+                  "**/domain"
+                ],
+                "message": "計算(domain)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/services/**",
+                  "**/services"
+                ],
+                "message": "2 つ以上の API が使う読み書き(services)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/routes/**",
+                  "**/routes"
+                ],
+                "message": "API のルーター(routes)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/http/**",
+                  "**/http"
+                ],
+                "message": "HTTP の部品(http)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/src/**",
+                  "**/src"
+                ],
+                "message": "画面(src)を読まない(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "**/mcp/**",
+                  "**/mcp"
+                ],
+                "message": "MCP(mcp)を読まない。束ねるのは worker/app.ts だけ(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "../app",
+                  "../index",
+                  "../front",
+                  "../auth",
+                  "../store",
+                  "../cron",
+                  "../../app",
+                  "../../index",
+                  "../../front",
+                  "../../auth",
+                  "../../store",
+                  "../../cron",
+                  "../../../app",
+                  "../../../index",
+                  "../../../front",
+                  "../../../auth",
+                  "../../../store",
+                  "../../../cron"
+                ],
+                "message": "入口(worker 直下の app・index・front・auth・store・cron)を読まない(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "worker-configuration.d.ts",
+    "dist/**",
+    "node_modules/**"
+  ]
+}

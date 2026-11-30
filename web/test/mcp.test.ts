@@ -1,0 +1,72 @@
+// MCP(基盤 §5): 入口の判定が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
+import { assert, beforeEach, describe, expect, it } from 'vitest'
+import { addModule, request, serveTestCerts } from './helpers'
+import { query } from './db'
+
+let rpcId = 0
+beforeEach(() => serveTestCerts())
+
+/** MCP の要求(AI のクライアントは契約の版を送らない) */
+function rpc(method: string, params: unknown, as: string | null = 'alice@example.com') {
+  return request('/mcp', {
+    method: 'POST',
+    as,
+    version: null,
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
+  })
+}
+
+async function callTool(name: string, args: Record<string, unknown>) {
+  const res = await rpc('tools/call', { name, arguments: args })
+  expect(res.status).toBe(200)
+  const json = await res.json<{ result: { isError?: boolean; content: { type: string; text: string }[] } }>()
+  const [content] = json.result.content
+  assert(content, 'MCP の応答に中身が無い')
+  return { isError: json.result.isError === true, payload: JSON.parse(content.text) as Record<string, unknown> }
+}
+
+describe('MCP', () => {
+  it('証明が無ければ 401(表 EN の EN1)', async () => {
+    expect((await rpc('tools/list', {}, null)).status).toBe(401)
+  })
+  it('POST のほかは 405', async () => {
+    expect((await request('/mcp', { method: 'GET', version: null })).status).toBe(405)
+  })
+  it('ツールの一覧', async () => {
+    const res = await rpc('tools/list', {})
+    const { result } = await res.json<{ result: { tools: { name: string }[] } }>()
+    expect(result.tools.map((t) => t.name).sort()).toEqual(['create_record', 'get_record', 'list_modules', 'search_records'])
+  })
+  it('list_modules は名前で定義を返す', async () => {
+    await addModule('mcp_list', ['area'])
+    const { payload } = await callTool('list_modules', {})
+    const m = (payload.modules as { name: string; fields: { name: string; type: string }[] }[]).find((x) => x.name === 'mcp_list')
+    expect(m?.fields).toEqual([{ name: 'area', label: 'area', description: '', type: 'text', archived: false }])
+  })
+  it('create_record → get_record・search_records(名前で受けて id に直す。履歴の入口は mcp)', async () => {
+    await addModule('mcp_sauna', ['area'])
+    const created = await callTool('create_record', { module: 'mcp_sauna', title: 'サウナ東京', values: { area: '赤坂' } })
+    expect(created.isError).toBe(false)
+    const { id } = (created.payload as { body: { id: number } }).body
+    const got = await callTool('get_record', { id })
+    expect(got.payload).toMatchObject({ id, module: 'mcp_sauna', title: 'サウナ東京', values: { area: '赤坂' }, version: 1 })
+    const found = await callTool('search_records', { query: 'さうな東京', module: 'mcp_sauna' })
+    expect(((found.payload as { body: { records: { id: number }[] } }).body.records).map((r) => r.id)).toEqual([id])
+    const [rev] = await query('SELECT via, client FROM record_revision WHERE record_id = ?', id)
+    expect(rev).toEqual({ via: 'mcp', client: null })
+  })
+  it('知らないフィールドの名前は足さずに断り、フィールドの一覧を返す(要求 R9)', async () => {
+    await addModule('mcp_r9', ['area'])
+    const r = await callTool('create_record', { module: 'mcp_r9', title: 't', values: { area: 'x', price: '100' } })
+    expect(r.isError).toBe(true)
+    expect(r.payload).toMatchObject({ error: 'unknown_field', unknown: ['price'], fields: [{ name: 'area' }] })
+    const { modules } = (await callTool('list_modules', {})).payload as { modules: { name: string; fields: unknown[] }[] }
+    expect(modules.find((m) => m.name === 'mcp_r9')?.fields).toHaveLength(1)
+  })
+  it('知らないモジュールはモジュールの一覧を返して断る', async () => {
+    const r = await callTool('create_record', { module: 'nothing', title: 't' })
+    expect(r.isError).toBe(true)
+    expect(r.payload.error).toBe('unknown_module')
+  })
+})

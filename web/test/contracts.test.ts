@@ -1,0 +1,56 @@
+// 契約(基盤 §10): 全部の鍵の成功の応答が契約の schema に通る(request が通す)。版は契約の形の hash(上げ忘れを落とす)
+import { beforeEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { CONTRACT_VERSION } from '../shared/contract-version'
+import { contracts, type ContractKey } from '../shared/contracts'
+import { addModule, calledContracts, json, request, serveTestCerts } from './helpers'
+
+beforeEach(() => serveTestCerts())
+
+async function hash12(text: string) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12)
+}
+
+/** 形だけを残す(説明の文を除き、キーの順をそろえる) */
+function canonical(value: unknown, names = false): unknown {
+  if (Array.isArray(value)) return value.map((v) => canonical(v))
+  if (value === null || typeof value !== 'object') return value
+  const entries = Object.entries(value).filter(([k, v]) => names || !(k === 'description' && typeof v === 'string'))
+  return Object.fromEntries(
+    entries
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => [k, names ? canonical(v) : k === 'required' && Array.isArray(v) ? [...v].sort() : canonical(v, k === 'properties')]),
+  )
+}
+const shape = (schema: z.ZodType | undefined, io: 'input' | 'output') => (schema === undefined ? null : canonical(z.toJSONSchema(schema, { io })))
+
+function contractShape() {
+  const keys = Object.keys(contracts).sort() as ContractKey[]
+  return JSON.stringify(
+    keys.map((key) => {
+      const c = contracts[key] as { query?: z.ZodType; body?: z.ZodType; response: { kind: string; schema?: z.ZodType; status?: number } }
+      return [key, shape(c.query, 'input'), shape(c.body, 'input'), c.response.kind, c.response.status ?? null, shape(c.response.schema, 'output')]
+    }),
+  )
+}
+
+describe('契約', () => {
+  it('CONTRACT_VERSION は契約の形の hash(違えば、出した値を shared/contract-version.ts に入れる)', async () => {
+    expect(CONTRACT_VERSION, '契約の形が変わった。CONTRACT_VERSION をこの値にする').toBe(await hash12(contractShape()))
+  })
+
+  it('全部の JSON の鍵の成功の応答が契約に通る', async () => {
+    const { moduleId, fieldIds } = await addModule('contract_all', ['memo'])
+    const created = await request(`/api/modules/${moduleId}/records`, json('POST', { title: 'あいう', vals: { [String(fieldIds.memo)]: 'x' } }))
+    const { id } = await created.json<{ id: number }>()
+    await request('/api/me')
+    await request('/api/modules')
+    await request(`/api/modules/${moduleId}/records`)
+    await request(`/api/records/${id}`)
+    await request(`/api/records/${id}`, json('PUT', { title: 'かきく', body: '', vals: {}, baseVersion: 1 }))
+    await request(`/api/search?q=${encodeURIComponent('かきく')}`)
+    const jsonKeys = (Object.keys(contracts) as ContractKey[]).filter((k) => contracts[k].response.kind === 'json')
+    expect(jsonKeys.filter((k) => !calledContracts.has(k))).toEqual([])
+  })
+})

@@ -1,0 +1,148 @@
+// MCP(基盤 §5)。ツールは画面の API を DO の中から呼ぶ薄い口にし、規則(値の検査・履歴・競合)は API の 1 か所に置いたまま写さない。
+// MCP は名前で受け、ここで id に直す(データモデル §2 の 4)。知らないフィールドの名前は黙って足さず、フィールドの一覧を付けて断る(要求 R9)。
+// スライス 0 のツールは仮の名前(ツールの一覧はスライス 3 で決める = 基盤 §10)
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { Context, Hono } from 'hono'
+import { z } from 'zod'
+import type { Res } from '../../shared/contracts'
+import { pathOf } from '../../shared/contracts/paths'
+import { STORE_USER_HEADER, VIA_HEADER } from '../http/via'
+import type { AppEnv } from '../types'
+
+type Api = Hono<AppEnv>
+type Reply = { status: number; body: unknown }
+
+const text = (payload: unknown, isError: boolean): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(payload) }], isError })
+
+/** 画面の API を、受けた要求と同じ人で呼ぶ(入口の見出しは mcp) */
+function caller(api: Api, c: Context<AppEnv>) {
+  const origin = new URL(c.req.url).origin
+  return async (path: string, init: { method?: string; json?: unknown } = {}): Promise<Reply> => {
+    const headers = new Headers({ origin, [VIA_HEADER]: 'mcp', [STORE_USER_HEADER]: c.get('user').email })
+    if (init.json !== undefined) headers.set('content-type', 'application/json')
+    const res = await api.request(`${origin}${path}`, { method: init.method ?? 'GET', headers, body: init.json === undefined ? undefined : JSON.stringify(init.json) }, c.env)
+    const raw = await res.text()
+    let body: unknown = raw
+    try {
+      body = raw === '' ? null : JSON.parse(raw)
+    } catch {
+      // 中の API は JSON を返す。読めなければ文字のまま返す
+    }
+    return { status: res.status, body }
+  }
+}
+
+type Modules = Res<'GET /api/modules'>['modules']
+
+/** 定義を AI に渡す形(id を隠さず、名前で選べるようにする) */
+const describeModule = (m: Modules[number]) => ({
+  name: m.name,
+  label: m.label,
+  description: m.description,
+  archived: m.archived,
+  fields: m.fields.map((f) => ({ name: f.name, label: f.label, description: f.description, type: f.type, archived: f.archived })),
+})
+
+function buildServer(call: ReturnType<typeof caller>) {
+  const server = new McpServer({ name: 'chatpinet', version: '0.0.1' })
+  const read = { readOnlyHint: true }
+
+  const modules = async (): Promise<Modules | Reply> => {
+    const r = await call(pathOf('GET /api/modules', {}))
+    return r.status === 200 ? (r.body as Res<'GET /api/modules'>).modules : r
+  }
+
+  server.registerTool(
+    'list_modules',
+    {
+      description: 'モジュール(レコードの種類)と、それぞれのフィールド(項目)の名前・意味・型の一覧。レコードを登録する前に必ず読み、既にあるフィールドの名前だけを使う。',
+      annotations: read,
+    },
+    async () => {
+      const ms = await modules()
+      if (!Array.isArray(ms)) return text(ms, true)
+      return text({ modules: ms.map(describeModule) }, false)
+    },
+  )
+
+  server.registerTool(
+    'create_record',
+    {
+      description:
+        'レコードを 1 件登録する。module と values のキーは list_modules の name をそのまま使う。知らないフィールドの名前は足さずに断る(そのときは応答のフィールドの一覧から選び直す)。値が無いフィールドは省く。',
+      inputSchema: {
+        module: z.string().describe('モジュールの name'),
+        title: z.string().describe('タイトル'),
+        body: z.string().optional().describe('本文(Markdown)'),
+        values: z.record(z.string(), z.string()).optional().describe('フィールドの name → 値'),
+      },
+    },
+    async ({ module, title, body, values }) => {
+      const ms = await modules()
+      if (!Array.isArray(ms)) return text(ms, true)
+      const m = ms.find((x) => x.name === module)
+      if (!m) return text({ error: 'unknown_module', modules: ms.map((x) => ({ name: x.name, label: x.label })) }, true)
+      const byName = new Map(m.fields.map((f) => [f.name, f]))
+      const unknown = Object.keys(values ?? {}).filter((k) => !byName.has(k))
+      if (unknown.length > 0) return text({ error: 'unknown_field', unknown, fields: describeModule(m).fields }, true)
+      const vals = Object.fromEntries(Object.entries(values ?? {}).map(([k, v]) => [String(byName.get(k)?.id), v]))
+      const r = await call(pathOf('POST /api/modules/:moduleId/records', { moduleId: m.id }), { method: 'POST', json: { title, body, vals } })
+      return text(r, r.status >= 400)
+    },
+  )
+
+  server.registerTool(
+    'search_records',
+    {
+      description: 'タイトル・本文・タグを全文検索する(消したレコードは出ない)。module を渡すとそのモジュールに絞る。',
+      inputSchema: { query: z.string().min(1), module: z.string().optional().describe('モジュールの name') },
+      annotations: read,
+    },
+    async ({ query, module }) => {
+      const params = new URLSearchParams({ q: query })
+      if (module !== undefined) {
+        const ms = await modules()
+        if (!Array.isArray(ms)) return text(ms, true)
+        const m = ms.find((x) => x.name === module)
+        if (!m) return text({ error: 'unknown_module', modules: ms.map((x) => ({ name: x.name, label: x.label })) }, true)
+        params.set('moduleId', String(m.id))
+      }
+      const r = await call(`${pathOf('GET /api/search', {})}?${params}`)
+      return text(r, r.status >= 400)
+    },
+  )
+
+  server.registerTool(
+    'get_record',
+    {
+      description: 'レコード 1 件(タイトル・本文・フィールドの値。値のキーはフィールドの name)。',
+      inputSchema: { id: z.number().int().positive() },
+      annotations: read,
+    },
+    async ({ id }) => {
+      const r = await call(pathOf('GET /api/records/:recordId', { recordId: id }))
+      if (r.status !== 200) return text(r, true)
+      const rec = r.body as Res<'GET /api/records/:recordId'>
+      const ms = await modules()
+      if (!Array.isArray(ms)) return text(ms, true)
+      const fields = ms.find((x) => x.id === rec.moduleId)?.fields ?? []
+      const names = new Map(fields.map((f) => [String(f.id), f.name]))
+      const values = Object.fromEntries(Object.entries(rec.vals).map(([k, v]) => [names.get(k) ?? k, v]))
+      const module = ms.find((x) => x.id === rec.moduleId)?.name
+      return text({ id: rec.id, module, title: rec.title, body: rec.body, values, version: rec.version, updatedAt: rec.updatedAt }, false)
+    },
+  )
+  return server
+}
+
+/** POST /mcp。状態を持たない形(要求ごとにサーバーを作る)・JSON で応答する */
+export function mcpHandler(api: Api) {
+  return async (c: Context<AppEnv>) => {
+    const server = buildServer(caller(api, c))
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+    await server.connect(transport)
+    return transport.handleRequest(c.req.raw)
+  }
+}

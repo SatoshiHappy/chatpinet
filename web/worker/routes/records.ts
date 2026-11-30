@@ -1,0 +1,58 @@
+import { nowIso } from '../../shared/dates'
+import { route, type Refusal } from '../http/define'
+import { moduleById } from '../db/modules'
+import { recordById, recordsOfModule } from '../db/records'
+import { ok, transact, transactOk } from '../db/run'
+import { searchQuery } from '../db/search'
+import { writeRecord } from '../services/records'
+import type { Actor } from '../types'
+import type { Context } from 'hono'
+import type { AppEnv } from '../types'
+
+/** 書き込みの入口(MCP の中の呼び出しは via = mcp。AI の名前はまだ取れない = null。スライス 0 で確かめる) */
+const actorOf = (c: Context<AppEnv>): Actor => ({ userId: c.get('user').id, via: c.get('via'), client: null })
+
+const summary = (r: { id: number; module_id: number; title: string; updated_at: string }) => ({ id: r.id, moduleId: r.module_id, title: r.title, updatedAt: r.updated_at })
+
+export const recordRoutes = [
+  route('GET /api/modules/:moduleId/records', (c, { params }) =>
+    transact(c.get('db'), (t) => {
+      if (!t.first(moduleById(params.moduleId))) return t.refuse('not_found')
+      return ok({ records: t.all(recordsOfModule(params.moduleId)).map(summary) })
+    }),
+  ),
+
+  route('POST /api/modules/:moduleId/records', (c, { params, body }) =>
+    transact(c.get('db'), (t) => writeRecord(t, { kind: 'create', moduleId: params.moduleId }, { title: body.title, body: body.body ?? '', vals: body.vals }, actorOf(c), nowIso())) as
+      | ReturnType<typeof ok<{ id: number; version: number }>>
+      | Refusal,
+  ),
+
+  route('GET /api/records/:recordId', (c, { params }) =>
+    transact(c.get('db'), (t) => {
+      const r = t.first(recordById(params.recordId))
+      if (!r || r.deleted_at !== null) return t.refuse('not_found')
+      return ok({
+        id: r.id,
+        moduleId: r.module_id,
+        title: r.title,
+        body: r.body,
+        vals: JSON.parse(r.vals) as Record<string, unknown>,
+        version: r.version,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })
+    }),
+  ),
+
+  route('PUT /api/records/:recordId', (c, { params, body }) =>
+    transact(c.get('db'), (t) =>
+      writeRecord(t, { kind: 'update', recordId: params.recordId, baseVersion: body.baseVersion }, { title: body.title, body: body.body, vals: body.vals }, actorOf(c), nowIso()),
+    ) as ReturnType<typeof ok<{ id: number; version: number }>> | Refusal,
+  ),
+
+  route('GET /api/search', (c, { query }) => {
+    const moduleId = query.moduleId === undefined ? null : Number(query.moduleId)
+    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, moduleId))) })
+  }),
+]

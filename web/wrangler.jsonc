@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chatpinet",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-11-14",
+  "upload_source_maps": true,
+  // Version URL は Access の外に出うるので切る
+  "preview_urls": false,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp"]
+  },
+  // 運用のバケット(基盤 §8。取り込み imports/・書き出し backups/)。触れてよいのは DO のクラスのファイルと Cron のファイルだけ(lint)
+  "r2_buckets": [{ "binding": "OPS", "bucket_name": "chatpinet-ops" }],
+  // SQLite の DO(基盤 §3)。クラスの名前と宣言はデータの宛先なので変えない(test/store.test.ts が固める)。
+  // DO のコードは出した時にすぐ替える(基盤 §1)
+  "durable_objects": {
+    "bindings": [{ "name": "STORE", "class_name": "ChatpinetStore" }],
+    "code_update_strategy": { "mode": "immediate" }
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatpinetStore"] }],
+  "vars": {
+    // Access のチームのドメインと、Worker に掛けた Access のアプリの AUD タグ(秘密ではない)。AUD はアプリを作ったときに入れる
+    "ACCESS_TEAM_DOMAIN": "https://example.cloudflareaccess.com",
+    "ACCESS_AUD": "unset"
+  },
+  "observability": { "enabled": true },
+  // 10 分おき(基盤 §8): 毎日の書き出しと、取り込みファイルのある DO を起こす(worker/cron.ts の CRON と同じ値)
+  "triggers": { "crons": ["*/10 * * * *"] }
+}
