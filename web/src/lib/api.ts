@@ -26,7 +26,7 @@ export async function api<K extends ContractKey>(key: K, opts: Options<K> = {}):
   const res = await fetch(url, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) })
   if (res.ok) return (await res.json()) as Res<K>
   const body = (await res.json().catch(() => null)) as ErrorBody | null
-  if (res.status === 401 || (res.status === 409 && body?.error === 'contract_mismatch')) {
+  if ((res.status === 401 || (res.status === 409 && body?.error === 'contract_mismatch')) && mayReload()) {
     location.reload()
     // 読み込み直すまでの間は応答を返さない
     return new Promise<never>(() => {})
@@ -34,12 +34,28 @@ export async function api<K extends ContractKey>(key: K, opts: Options<K> = {}):
   throw new ApiError(res.status, body)
 }
 
+const RELOADED_AT = 'chatpinet:reloaded_at'
+/** 続けて読み込み直さない(直らない原因 = Access の設定の誤り・古い index.html の配り続けで、読み込み直しが止まらなくなる)。1 分以内の 2 回目は誤りを出す */
+function mayReload(): boolean {
+  const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0)
+  if (reloadAllowed(last, Date.now())) {
+    sessionStorage.setItem(RELOADED_AT, String(Date.now()))
+    return true
+  }
+  return false
+}
+export const reloadAllowed = (lastReloadAt: number, now: number) => now - lastReloadAt >= 60_000
+
 /** 断りの理由を画面の文にする(知らないものはコードのまま) */
 export function errorText(e: unknown): string {
   if (!(e instanceof ApiError)) return '通信に失敗しました。もう一度お試しください。'
   switch (e.body?.error) {
     case 'version_conflict':
       return 'ほかの人が先に直しました。開き直してからもう一度直してください。'
+    case 'unauthenticated':
+      return 'ログインを確かめられませんでした。しばらくしてから開き直してください。'
+    case 'contract_mismatch':
+      return '画面が古いままです。しばらくしてから開き直してください。'
     case 'not_found':
       return '見つかりません(消されたかもしれません)。'
     case 'invalid_body':

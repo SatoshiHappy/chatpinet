@@ -31,12 +31,15 @@ function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordI
   const [title, setTitle] = useState(initial.title)
   const [body, setBody] = useState(initial.body)
   const [inputs, setInputs] = useState(initial.inputs)
-  const fields = (modules.data?.modules.find((m) => m.id === moduleId)?.fields ?? []).filter((f) => !f.archived)
+  // 定義を読めないままフォームを出さない(vals は全部を置き換えるので、フィールドの無いフォームで保存すると値が全部消える)
+  const allFields = modules.data?.modules.find((m) => m.id === moduleId)?.fields ?? null
 
   const save = useMutation({
     mutationFn: () => {
+      // 廃止したフィールドは入力欄を出さないが、今の値はそのまま送る(廃止は値を消さない = データモデル §2 の 9)
+      if (allFields === null) throw new Error('定義を読めないときはフォームを出さない')
       const vals = valsFromInputs(
-        fields.map((f) => f.id),
+        allFields.map((f) => f.id),
         inputs,
       )
       return recordId === null || initial.baseVersion === null
@@ -58,6 +61,10 @@ function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordI
     <Screen title={recordId === null ? '新しいレコード' : '直す'} back={recordId === null ? `/m/${moduleId}` : `/r/${recordId}`}>
       {modules.isPending ? (
         <Loading />
+      ) : allFields === null ? (
+        <p className="error" role="alert">
+          モジュールの定義を読み込めませんでした。開き直してください。
+        </p>
       ) : (
         <form onSubmit={onSubmit} aria-label="レコード">
           {save.isError && (
@@ -71,7 +78,9 @@ function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordI
             </label>
             <input id="title" name="title" required maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} enterKeyHint="next" />
           </div>
-          {fields.map((f) => (
+          {allFields
+            .filter((f) => !f.archived)
+            .map((f) => (
             <div className="field" key={f.id}>
               <label htmlFor={`f${f.id}`}>{f.label}</label>
               <input id={`f${f.id}`} name={f.name} value={inputs[String(f.id)] ?? ''} onChange={(e) => setInputs({ ...inputs, [String(f.id)]: e.target.value })} />

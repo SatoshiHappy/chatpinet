@@ -1,4 +1,4 @@
-// Worker の入口(データモデル 表 EN の EN1〜EN3。基盤 §1): JWT の検証 → 今の DO に要求を渡す。
+// Worker の受け付け(データモデル 表 EN の EN1〜EN3。基盤 §1): JWT の検証 → 今の DO に要求を渡す。
 // API の本体(CSRF・契約の版・user・ルーター)は DO の中のアプリ(worker/app.ts)。DO が応答を返したら、そのまま返す
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'

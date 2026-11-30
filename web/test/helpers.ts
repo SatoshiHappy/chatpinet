@@ -68,7 +68,7 @@ async function checkContract(key: ContractKey, res: Response) {
 }
 
 /**
- * Worker の入口から今の DO に届く要求(本番と同じ道)。ブラウザと同じく Origin と契約の版を付ける(テストで上書きできる)。
+ * Worker の受け付けから今の DO に届く要求(本番と同じ道)。ブラウザと同じく Origin と契約の版を付ける(テストで上書きできる)。
  * as = ログインする人のメール(null = 証明を付けない)。version = 契約の版の見出し(null = 付けない = MCP)。成功の応答(2xx)は、契約の対応表の schema に通す
  */
 export async function request(path: string, init: RequestInit & { as?: string | null; version?: string | null } = {}) {

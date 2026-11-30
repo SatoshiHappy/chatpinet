@@ -6,7 +6,7 @@ export { ChatpinetStore } from './store'
 
 export default {
   fetch: front.fetch,
-  // Access と表 EN を通らない入口は、HTTP の口を持たないここだけ
+  // Access と表 EN を通らない受け口は、HTTP の口を持たないここだけ
   async scheduled(controller, env, ctx) {
     if (controller.cron !== CRON) {
       console.error('scheduled_unknown_cron', controller.cron)

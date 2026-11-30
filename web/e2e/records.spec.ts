@@ -56,3 +56,20 @@ test('古い版で直すと断りを出す(表 RW の RW2)', async ({ page, requ
   await page.getByRole('button', { name: '保存する' }).click()
   await expect(page.getByRole('alert')).toContainText('ほかの人が先に直しました')
 })
+
+test('定義を読めないときは直す画面にフォームを出さない(保存で値を全部消さない)', async ({ page, request }) => {
+  const suffix = Date.now().toString(36)
+  const moduleId = await addModule(request, `e2e_d_${suffix}`, `定義 ${suffix}`, ['area'])
+  const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
+  const modules = await (await request.get('/api/modules', { headers })).json()
+  const fieldId = (modules as { modules: { id: number; fields: { id: number }[] }[] }).modules.find((m) => m.id === moduleId)?.fields[0]?.id
+  const created = await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: 'a', vals: { [String(fieldId)]: '残る' } } })
+  const { id } = (await created.json()) as { id: number }
+
+  await page.route('**/api/modules', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal"}' }))
+  await page.goto(`/r/${id}/edit`)
+  await expect(page.getByRole('alert')).toContainText('モジュールの定義を読み込めませんでした')
+  await expect(page.getByRole('button', { name: '保存する' })).toHaveCount(0)
+  const rec = (await (await request.get(`/api/records/${id}`, { headers })).json()) as { vals: Record<string, string> }
+  expect(rec.vals).toEqual({ [String(fieldId)]: '残る' })
+})

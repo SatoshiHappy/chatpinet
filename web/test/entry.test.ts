@@ -1,4 +1,4 @@
-// 入口の判定(データモデル 表 EN)を行ごとに通す
+// 要求の受け付けの判定(データモデル 表 EN)を行ごとに通す
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { contracts } from '../shared/contracts'
@@ -6,6 +6,7 @@ import { CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 import { front } from '../worker/front'
 import { STORE_USER_HEADER, VIA_HEADER } from '../worker/http/via'
 import { accessToken, json, ORIGIN, request, serveTestCerts } from './helpers'
+import { query } from './db'
 
 beforeEach(() => serveTestCerts())
 
@@ -96,13 +97,12 @@ describe('EN6・EN7 通す(user が無ければ作る)', () => {
     const res = await request('/api/me', { as: 'alice@example.com', headers: { [STORE_USER_HEADER]: 'mallory@example.com' } })
     expect((await res.json<{ email: string }>()).email).toBe('alice@example.com')
   })
-  it('要求が付けた入口の見出し(mcp)は効かない(Worker が消す)', async () => {
-    const { moduleId } = await (async () => {
-      const r = await request('/api/modules', json('POST', { name: 'via_check', label: 'v' }))
-      return { moduleId: (await r.json<{ id: number }>()).id }
-    })()
+  it('要求が付けた入口の見出し(mcp)は効かない(Worker が消し、履歴の via は screen)', async () => {
+    const r = await request('/api/modules', json('POST', { name: 'via_check', label: 'v' }))
+    const moduleId = (await r.json<{ id: number }>()).id
     const res = await request(`/api/modules/${moduleId}/records`, { ...json('POST', { title: 't', vals: {} }), headers: { 'content-type': 'application/json', [VIA_HEADER]: 'mcp' } })
     expect(res.status).toBe(201)
-    // 入口は履歴に残る。画面の入口として残ったことは records.test.ts の履歴の確かめと同じ道で見る
+    const { id } = await res.json<{ id: number }>()
+    expect(await query('SELECT via FROM record_revision WHERE record_id = ?', id)).toEqual([{ via: 'screen' }])
   })
 })

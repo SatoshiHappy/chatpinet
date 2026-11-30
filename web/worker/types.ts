@@ -10,6 +10,6 @@ export type Bindings = Env
 
 export type AppEnv = {
   Bindings: Bindings
-  // db = DO のストレージ(入口 = worker/auth.ts の storeEntry が入れる)。API は env から DB を取らない
+  // db = DO のストレージ(受け付け = worker/auth.ts の storeEntry が入れる)。API は env から DB を取らない
   Variables: { user: User; db: Db; via: 'screen' | 'mcp' }
 }

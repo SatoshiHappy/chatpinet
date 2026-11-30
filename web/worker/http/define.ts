@@ -24,7 +24,7 @@ export const route = <K extends JsonKey>(key: K, handler: Handler<K>): RouteDef 
 
 export const refuse = (error: ErrorCode, detail?: unknown): Refusal => (detail === undefined ? { ok: false, error } : { ok: false, error, detail })
 
-/** 誤りの応答(入口・束ねの中の断りもこれで返す) */
+/** 誤りの応答(受け付け・束ねの中の断りもこれで返す) */
 export const errorResponse = (c: Context, error: ErrorCode, detail?: unknown) =>
   c.json(detail === undefined ? { error } : { error, detail }, ERROR_STATUS[error] as 400)
 

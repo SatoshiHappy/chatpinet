@@ -1,4 +1,4 @@
-// MCP(基盤 §5): 入口の判定が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
+// MCP(基盤 §5): 受け付けの判定(表 EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 import { addModule, request, serveTestCerts } from './helpers'
 import { query } from './db'

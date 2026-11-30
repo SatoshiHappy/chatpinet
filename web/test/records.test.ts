@@ -91,20 +91,25 @@ describe('表 RW', () => {
 })
 
 describe('入力の検査(基盤 §10)', () => {
-  it('知らないキーを断る', async () => {
+  it('RW0 知らないキーを断る', async () => {
     const { moduleId } = await addModule('strict')
     const res = await create(moduleId, { title: 't', vals: {}, extra: 1 })
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
   })
-  it('壊れた JSON は invalid_body', async () => {
+  it('RW0 壊れた JSON は invalid_body', async () => {
     const { moduleId } = await addModule('broken')
     const res = await request(`/api/modules/${moduleId}/records`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
   })
-  it('パスの id が数でなければ 404', async () => {
-    expect((await request('/api/records/abc')).status).toBe(404)
+  it('RW0 は RW1 より先(モジュールが無く、体のタイトルが空 → 400)', async () => {
+    const res = await create(999_999, { title: '', vals: {} })
+    expect(res.status).toBe(400)
+    expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
+  })
+  it('RW1 パスの id が数でなければ、体の形より先に 404', async () => {
+    expect((await request('/api/records/abc', json('PUT', { title: '' }))).status).toBe(404)
   })
   it('対応表に無いパスは 404', async () => {
     expect((await request('/api/nothing')).status).toBe(404)

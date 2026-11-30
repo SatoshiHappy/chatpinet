@@ -1,4 +1,4 @@
-// 入口の判定の部品。正本: docs/設計/データモデル.md 表 EN(Worker の側 = worker/front.ts が JWT の検証を使う。DO の側 = storeEntry)
+// 要求の受け付けの判定の部品。正本: docs/設計/データモデル.md 表 EN(Worker の側 = worker/front.ts が JWT の検証を使う。DO の側 = storeEntry)
 import type { Context, MiddlewareHandler } from 'hono'
 import { csrf } from 'hono/csrf'
 import { HTTPException } from 'hono/http-exception'
@@ -72,7 +72,7 @@ async function passesCsrf(c: Context<AppEnv>): Promise<boolean> {
 }
 
 /**
- * DO の入口(表 EN の EN4〜EN7 の DO の側): CSRF → 契約の版 → 見出しのメールで user を引き、無ければ行を作る
+ * DO の受け付け(表 EN の EN4〜EN7 の DO の側): CSRF → 契約の版 → 見出しのメールで user を引き、無ければ行を作る
  * (JWT の検証は Worker が先に済ませ、メールを必ず上書きして渡す)
  */
 export const storeEntry =
