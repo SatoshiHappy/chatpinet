@@ -1,4 +1,6 @@
-# push と pull request のたびに、web/CLAUDE.md の「検査のコマンド」を全部走らせる(スライス 0。リモートのリポジトリを作ったときに効く)
+# push と pull request のたびに、web/CLAUDE.md の「検査のコマンド」を全部走らせる。
+# 表の行の検査が設計の文書を読むので、テストの仕事だけ非公開の SatoshiHappy/chatpinet-docs を docs/ に読み込む
+# (読むだけのデプロイキー。秘密の半分は Actions の secret の DOCS_DEPLOY_KEY)。
 name: ci
 
 on:
@@ -22,6 +24,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SatoshiHappy/chatpinet-docs
+          ssh-key: ${{ secrets.DOCS_DEPLOY_KEY }}
+          path: docs
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
