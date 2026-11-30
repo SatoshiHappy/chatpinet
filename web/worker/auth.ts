@@ -42,6 +42,8 @@ export async function verifiedEmail(token: string | undefined, teamDomain: strin
     const { payload } = await jwtVerify(token, jwksFor(teamDomain), {
       issuer: teamDomain,
       audience: aud,
+      // Access の証明は RS256。ほかのアルゴリズムを受けない
+      algorithms: ['RS256'],
     })
     return typeof payload.email === 'string' ? payload.email.toLowerCase() : null
   } catch (e) {

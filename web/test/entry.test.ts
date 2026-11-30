@@ -17,6 +17,9 @@ describe('EN1 JWT の検証に失敗 → 401', () => {
   it('iss が違う', async () => expect((await me(await accessToken({ iss: 'https://evil.cloudflareaccess.com' }))).status).toBe(401))
   it('aud が違う', async () => expect((await me(await accessToken({ aud: 'other-app' }))).status).toBe(401))
   it('期限切れ', async () => expect((await me(await accessToken({ expiresIn: Math.floor(Date.now() / 1000) - 60 }))).status).toBe(401))
+  it('email の無い証明', async () => {
+    expect((await me(await accessToken({ email: null }))).status).toBe(401)
+  })
   it('形が壊れている', async () => {
     const res = await me('not-a-jwt')
     expect(res.status).toBe(401)

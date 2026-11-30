@@ -26,23 +26,32 @@ export async function api<K extends ContractKey>(key: K, opts: Options<K> = {}):
   const res = await fetch(url, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) })
   if (res.ok) return (await res.json()) as Res<K>
   const body = (await res.json().catch(() => null)) as ErrorBody | null
-  if ((res.status === 401 || (res.status === 409 && body?.error === 'contract_mismatch')) && mayReload()) {
-    location.reload()
-    // 読み込み直すまでの間は応答を返さない
-    return new Promise<never>(() => {})
+  if (res.status === 401 || (res.status === 409 && body?.error === 'contract_mismatch')) {
+    // 読み込み直すまでの間は応答を返さない(同時に断られたほかの呼び出しも、読み込み直しを待つ)
+    if (reloading || mayReload()) {
+      if (!reloading) location.reload()
+      reloading = true
+      return new Promise<never>(() => {})
+    }
   }
   throw new ApiError(res.status, body)
 }
 
 const RELOADED_AT = 'chatpinet:reloaded_at'
-/** 続けて読み込み直さない(直らない原因 = Access の設定の誤り・古い index.html の配り続けで、読み込み直しが止まらなくなる)。1 分以内の 2 回目は誤りを出す */
+let reloading = false
+/**
+ * 続けて読み込み直さない(直らない原因 = Access の設定の誤り・古い index.html の配り続けで、読み込み直しが止まらなくなる)。1 分以内の 2 回目は誤りを出す。
+ * 端末の保存が使えない(Safari でサイトのデータを止めている)ときは、続けて読み込み直さないことを守れないので、読み込み直さずに誤りを出す
+ */
 function mayReload(): boolean {
-  const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0)
-  if (reloadAllowed(last, Date.now())) {
+  try {
+    const last = Number(sessionStorage.getItem(RELOADED_AT) ?? 0)
+    if (!reloadAllowed(last, Date.now())) return false
     sessionStorage.setItem(RELOADED_AT, String(Date.now()))
     return true
+  } catch {
+    return false
   }
-  return false
 }
 export const reloadAllowed = (lastReloadAt: number, now: number) => now - lastReloadAt >= 60_000
 

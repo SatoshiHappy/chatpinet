@@ -33,11 +33,11 @@ export function serveTestCerts(opts: { fail?: boolean } = {}) {
   })
 }
 
-type TokenOptions = { email?: string; iss?: string; aud?: string; expiresIn?: string | number; signWith?: 'test' | 'other' }
+type TokenOptions = { email?: string | null; iss?: string; aud?: string; expiresIn?: string | number; signWith?: 'test' | 'other' }
 
 export async function accessToken(opts: TokenOptions = {}) {
   const key: CryptoKey = opts.signWith === 'other' ? otherKeys.privateKey : keys.privateKey
-  return new SignJWT({ email: opts.email ?? 'alice@example.com' })
+  return new SignJWT(opts.email === null ? {} : { email: opts.email ?? 'alice@example.com' })
     .setProtectedHeader({ alg: 'RS256', kid: KID })
     .setIssuer(opts.iss ?? env.ACCESS_TEAM_DOMAIN)
     .setAudience(opts.aud ?? env.ACCESS_AUD)

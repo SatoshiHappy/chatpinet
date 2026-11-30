@@ -10,16 +10,16 @@ const create = (moduleId: number, body: unknown, as?: string) => request(`/api/m
 const update = (id: number, body: unknown) => request(`/api/records/${id}`, json('PUT', body))
 
 describe('表 RW', () => {
-  it('RW1 作る: モジュールが無い → 404', async () => {
+  it('RW2 作る: モジュールが無い → 404', async () => {
     const res = await create(999_999, { title: 't', vals: {} })
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'not_found' })
   })
-  it('RW1 直す: レコードが無い → 404', async () => {
+  it('RW2 直す: レコードが無い → 404', async () => {
     const res = await update(999_999, { title: 't', body: '', vals: {}, baseVersion: 1 })
     expect(res.status).toBe(404)
   })
-  it('RW2 直す: 版が違う → 409(書かない)', async () => {
+  it('RW3 直す: 版が違う → 409(書かない)', async () => {
     const { moduleId } = await addModule('rw2')
     const { id } = await (await create(moduleId, { title: 'a', vals: {} })).json<Written>()
     expect((await update(id, { title: 'b', body: '', vals: {}, baseVersion: 1 })).status).toBe(200)
@@ -28,13 +28,13 @@ describe('表 RW', () => {
     expect(await res.json()).toEqual({ error: 'version_conflict' })
     expect((await (await request(`/api/records/${id}`)).json<{ title: string }>()).title).toBe('b')
   })
-  it('RW2 は RW3 より先(版が違い、知らないフィールドもある → 409)', async () => {
+  it('RW3 は RW4 より先(版が違い、知らないフィールドもある → 409)', async () => {
     const { moduleId } = await addModule('rw2b')
     const { id } = await (await create(moduleId, { title: 'a', vals: {} })).json<Written>()
     const res = await update(id, { title: 'b', body: '', vals: { '999999': 'x' }, baseVersion: 2 })
     expect(res.status).toBe(409)
   })
-  it('RW3 知らないフィールド → 400 とフィールドの一覧(ほかのモジュールのフィールドも知らない扱い)', async () => {
+  it('RW4 知らないフィールド → 400 とフィールドの一覧(ほかのモジュールのフィールドも知らない扱い)', async () => {
     const { moduleId, fieldIds } = await addModule('rw3', ['memo'])
     const other = await addModule('rw3_other', ['memo'])
     const res = await create(moduleId, { title: 't', vals: { [String(other.fieldIds.memo)]: 'x' } })
@@ -44,24 +44,24 @@ describe('表 RW', () => {
     expect(body.detail.unknown).toEqual([String(other.fieldIds.memo)])
     expect(body.detail.fields.map((f) => [f.id, f.name])).toEqual([[fieldIds.memo, 'memo']])
   })
-  it('RW3 は RW4 より先(知らないフィールドと型に合わない値 → unknown_field)', async () => {
+  it('RW4 は RW5 より先(知らないフィールドと型に合わない値 → unknown_field)', async () => {
     const { moduleId, fieldIds } = await addModule('rw3b', ['memo'])
     const res = await create(moduleId, { title: 't', vals: { [String(fieldIds.memo)]: 1, '999999': 'x' } })
     expect((await res.json<{ error: string }>()).error).toBe('unknown_field')
   })
-  it('RW4 型に合わない値 → 400', async () => {
+  it('RW5 型に合わない値 → 400', async () => {
     const { moduleId, fieldIds } = await addModule('rw4', ['memo'])
     const res = await create(moduleId, { title: 't', vals: { [String(fieldIds.memo)]: 123 } })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'invalid_value', detail: { fieldIds: [String(fieldIds.memo)] } })
   })
-  it('RW4 長すぎる文字(10,000 字を超える)→ 400、ちょうど 10,000 字は通る', async () => {
+  it('RW5 長すぎる文字(10,000 字を超える)→ 400、ちょうど 10,000 字は通る', async () => {
     const { moduleId, fieldIds } = await addModule('rw4b', ['memo'])
     const k = String(fieldIds.memo)
     expect((await create(moduleId, { title: 't', vals: { [k]: 'a'.repeat(10_001) } })).status).toBe(400)
     expect((await create(moduleId, { title: 't', vals: { [k]: 'a'.repeat(10_000) } })).status).toBe(201)
   })
-  it('RW5 作る → 201・version 1・履歴 create(画面の入口と人)・null のキーは消す', async () => {
+  it('RW6 作る → 201・version 1・履歴 create(画面の入口と人)・null のキーは消す', async () => {
     const { moduleId, fieldIds } = await addModule('rw5', ['memo', 'note'])
     const res = await create(moduleId, { title: 'サウナ', body: '本文', vals: { [String(fieldIds.memo)]: 'あ', [String(fieldIds.note)]: null } })
     expect(res.status).toBe(201)
@@ -73,7 +73,7 @@ describe('表 RW', () => {
     expect(rev).toMatchObject({ version: 1, action: 'create', via: 'screen', client: null, email: 'alice@example.com' })
     expect(JSON.parse(String(rev?.snapshot))).toEqual({ title: 'サウナ', body: '本文', vals: { [String(fieldIds.memo)]: 'あ' }, notes: {}, tagIds: [], refs: [] })
   })
-  it('RW6 直す → 200・version + 1・履歴 update・vals は全部置き換える', async () => {
+  it('RW7 直す → 200・version + 1・履歴 update・vals は全部置き換える', async () => {
     const { moduleId, fieldIds } = await addModule('rw6', ['memo', 'note'])
     const [m, n] = [String(fieldIds.memo), String(fieldIds.note)]
     const { id } = await (await create(moduleId, { title: 'a', vals: { [m]: 'x', [n]: 'y' } })).json<Written>()
@@ -91,24 +91,25 @@ describe('表 RW', () => {
 })
 
 describe('入力の検査(基盤 §10)', () => {
-  it('RW0 知らないキーを断る', async () => {
+  it('RW1 知らないキーを断る', async () => {
     const { moduleId } = await addModule('strict')
     const res = await create(moduleId, { title: 't', vals: {}, extra: 1 })
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
   })
-  it('RW0 壊れた JSON は invalid_body', async () => {
+  it('RW1 壊れた JSON は invalid_body', async () => {
     const { moduleId } = await addModule('broken')
     const res = await request(`/api/modules/${moduleId}/records`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
   })
-  it('RW0 は RW1 より先(モジュールが無く、体のタイトルが空 → 400)', async () => {
+  it('RW1 は RW2 より先(モジュールが無く、体のタイトルが空 → 400)', async () => {
     const res = await create(999_999, { title: '', vals: {} })
     expect(res.status).toBe(400)
     expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
   })
-  it('RW1 パスの id が数でなければ、体の形より先に 404', async () => {
+  it('RW0 パスの id が数でなければ 404(GET も・体の形より先 = PUT の体が壊れていても)', async () => {
+    expect((await request('/api/records/abc')).status).toBe(404)
     expect((await request('/api/records/abc', json('PUT', { title: '' }))).status).toBe(404)
   })
   it('対応表に無いパスは 404', async () => {

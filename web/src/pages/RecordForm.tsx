@@ -36,8 +36,9 @@ function RecordForm({ moduleId, recordId, initial }: { moduleId: number; recordI
 
   const save = useMutation({
     mutationFn: () => {
+      // 起きない(定義を読めないときはフォームを出さない)
+      if (allFields === null) throw new Error('invariant: 定義を読めないときはフォームを出さない')
       // 廃止したフィールドは入力欄を出さないが、今の値はそのまま送る(廃止は値を消さない = データモデル §2 の 9)
-      if (allFields === null) throw new Error('定義を読めないときはフォームを出さない')
       const vals = valsFromInputs(
         allFields.map((f) => f.id),
         inputs,

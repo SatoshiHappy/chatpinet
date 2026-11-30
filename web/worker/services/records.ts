@@ -20,12 +20,12 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   let moduleId: number
   let current: { notes: string; version: number } | null = null
   if (target.kind === 'create') {
-    if (!t.first(moduleById(target.moduleId))) return t.refuse('not_found') // RW1
+    if (!t.first(moduleById(target.moduleId))) return t.refuse('not_found') // RW2
     moduleId = target.moduleId
   } else {
     const rec = t.first(recordById(target.recordId))
-    if (!rec || rec.deleted_at !== null) return t.refuse('not_found') // RW1
-    if (rec.version !== target.baseVersion) return t.refuse('version_conflict') // RW2
+    if (!rec || rec.deleted_at !== null) return t.refuse('not_found') // RW2
+    if (rec.version !== target.baseVersion) return t.refuse('version_conflict') // RW3
     moduleId = rec.module_id
     current = { notes: rec.notes, version: rec.version }
   }
@@ -34,7 +34,7 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   const byId = new Map(fields.map((f) => [String(f.id), f]))
   const unknown = Object.keys(input.vals).filter((k) => !byId.has(k))
   if (unknown.length > 0) {
-    // RW3(断りの値を作り、detail を足して返す。作った断りを返さずに ok を返すと包みが投げる)
+    // RW4(断りの値を作り、detail を足して返す。作った断りを返さずに ok を返すと包みが投げる)
     const r = t.refuse('unknown_field')
     return { ...r, detail: { unknown, fields: fields.map((f) => ({ id: f.id, name: f.name, label: f.label, type: f.type, archived: f.archived_at !== null })) } }
   }
@@ -47,11 +47,11 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
     else invalid.push(k)
   }
   if (invalid.length > 0) {
-    const r = t.refuse('invalid_value') // RW4
+    const r = t.refuse('invalid_value') // RW5
     return { ...r, detail: { fieldIds: invalid } }
   }
 
-  // RW5・RW6: 書く(record → 履歴 → 検索用の文字列を同じ tx で)
+  // RW6・RW7: 書く(record → 履歴 → 検索用の文字列を同じ tx で)
   const content = { title: input.title, body: input.body, vals: JSON.stringify(vals), notes: current?.notes ?? '{}' }
   let id: number
   let version: number

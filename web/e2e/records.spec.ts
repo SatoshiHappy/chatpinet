@@ -41,7 +41,7 @@ test('レコードを作る → 見る → 直す → 検索で見つかる', as
   await expect(page.getByRole('link', { name: `サウナしきじ ${suffix}` })).toBeVisible()
 })
 
-test('古い版で直すと断りを出す(表 RW の RW2)', async ({ page, request }) => {
+test('古い版で直すと断りを出す(表 RW の RW3)', async ({ page, request }) => {
   const suffix = Date.now().toString(36)
   const moduleId = await addModule(request, `e2e_c_${suffix}`, `競合 ${suffix}`, [])
   const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }

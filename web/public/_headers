@@ -1,0 +1,6 @@
+# 画面のファイルの応答の見出し(API の応答は Hono の secureHeaders が付ける)。外のオリジンから読むものは無い
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

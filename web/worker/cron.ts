@@ -1,5 +1,5 @@
 // 10 分おきの Cron(基盤 §8): 毎日の書き出しの時刻なら今の DO に書き出させる。imports/ に取り込みファイルがあれば、その名前の DO を起こして
-// 取り込ませる(復元の試し・切り替え。運用のために HTTP の受け口を足さない)。運用のバケットを読むのはこのファイルと worker/store.ts だけ(lint)
+// 取り込ませる(復元の試し・切り替え。運用のために HTTP の API を足さない)。運用のバケットを読むのはこのファイルと worker/store.ts だけ(lint)
 import { CURRENT_STORE, isDailyExportSlot, isWakeable } from './domain/store'
 import { storeStub } from './store'
 import type { Bindings } from './types'
