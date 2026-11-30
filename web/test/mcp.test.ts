@@ -36,7 +36,7 @@ describe('MCP', () => {
   it('ツールの一覧', async () => {
     const res = await rpc('tools/list', {})
     const { result } = await res.json<{ result: { tools: { name: string }[] } }>()
-    expect(result.tools.map((t) => t.name).sort()).toEqual(['create_record', 'get_record', 'list_modules', 'search_records'])
+    expect(result.tools.map((t) => t.name).sort()).toEqual(['add_field', 'create_module', 'create_record', 'get_record', 'list_modules', 'search_records'])
   })
   it('list_modules は名前で定義を返す', async () => {
     await addModule('mcp_list', ['area'])
@@ -63,6 +63,15 @@ describe('MCP', () => {
     expect(r.payload).toMatchObject({ error: 'unknown_field', unknown: ['price'], fields: [{ name: 'area' }] })
     const { modules } = (await callTool('list_modules', {})).payload as { modules: { name: string; fields: unknown[] }[] }
     expect(modules.find((m) => m.name === 'mcp_r9')?.fields).toHaveLength(1)
+  })
+  it('create_module → add_field → create_record(定義も AI から足せる。同じ名前は 409)', async () => {
+    expect((await callTool('create_module', { name: 'mcp_new', label: '新しい' })).isError).toBe(false)
+    expect((await callTool('add_field', { module: 'mcp_new', name: 'area', label: 'エリア' })).isError).toBe(false)
+    const dup = await callTool('add_field', { module: 'mcp_new', name: 'area', label: 'エリア' })
+    expect(dup.isError).toBe(true)
+    expect(dup.payload).toMatchObject({ status: 409, body: { error: 'duplicate_name' } })
+    const r = await callTool('create_record', { module: 'mcp_new', title: 't', values: { area: '上野' } })
+    expect(r.isError).toBe(false)
   })
   it('知らないモジュールはモジュールの一覧を返して断る', async () => {
     const r = await callTool('create_record', { module: 'nothing', title: 't' })

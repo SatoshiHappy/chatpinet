@@ -20,7 +20,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatpinetStore"] }],
   "vars": {
-    // Access のチームのドメインと、Worker に掛けた Access のアプリの AUD タグ(秘密ではない)。AUD はアプリを作ったときに入れる
+    // Access のチームのドメインと、Worker に掛けた Access のアプリの AUD タグ(秘密ではない。2026-11-30 に本番の値を入れた)
     "ACCESS_TEAM_DOMAIN": "https://example.cloudflareaccess.com",
     "ACCESS_AUD": "unset"
   },

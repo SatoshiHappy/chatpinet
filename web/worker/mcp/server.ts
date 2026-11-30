@@ -74,6 +74,35 @@ function buildServer(call: ReturnType<typeof caller>) {
   )
 
   server.registerTool(
+    'create_module',
+    {
+      description: 'モジュール(レコードの種類)を足す。先に list_modules で同じ意味のモジュールが無いかを確かめる。name は英小文字・数字・_(先頭は英小文字)。',
+      inputSchema: { name: z.string(), label: z.string().describe('画面に出す名前'), description: z.string().optional().describe('何を入れるモジュールか(AI への説明)') },
+    },
+    async ({ name, label, description }) => {
+      const r = await call(pathOf('POST /api/modules', {}), { method: 'POST', json: { name, label, description } })
+      return text(r, r.status >= 400)
+    },
+  )
+
+  server.registerTool(
+    'add_field',
+    {
+      description:
+        'モジュールにフィールド(項目)を足す。足す前に list_modules でそのモジュールのフィールドを読み、同じ意味のものがあれば足さずにそれを使う。今の型は text だけ。name は英小文字・数字・_。',
+      inputSchema: { module: z.string().describe('モジュールの name'), name: z.string(), label: z.string(), description: z.string().optional().describe('何を入れるか・単位(AI への説明)') },
+    },
+    async ({ module, name, label, description }) => {
+      const ms = await modules()
+      if (!Array.isArray(ms)) return text(ms, true)
+      const m = findModule(ms, module)
+      if (!isModule(m)) return m
+      const r = await call(pathOf('POST /api/modules/:moduleId/fields', { moduleId: m.id }), { method: 'POST', json: { name, label, description, type: 'text' } })
+      return text(r, r.status >= 400)
+    },
+  )
+
+  server.registerTool(
     'create_record',
     {
       description:
