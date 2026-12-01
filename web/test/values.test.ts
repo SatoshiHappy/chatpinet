@@ -99,7 +99,8 @@ describe('テーブル VL refs', () => {
     expect((await create(moduleId, { refs: { [f]: [t1] } })).status).toBe(201)
     expect((await get(src)).refs[0]?.deleted).toBe(true)
   })
-  it('VL15 関連(複数)は 0〜100 個で重ならなければ通す / VL16 ほかのモジュール・無い id・個数・重なりは断る', async () => {
+  // 指す先のレコードを 101 件作るので遅い(既定の 20 秒を超えうる)
+  it('VL15 関連(複数)は 0〜100 個で重ならなければ通す / VL16 ほかのモジュール・無い id・個数・重なりは断る', { timeout: 120_000 }, async () => {
     const { moduleId: target } = await addModule('vl_refm_t')
     const { moduleId: other } = await addModule('vl_refm_o')
     const { moduleId } = await addModule('vl_refm_s')
