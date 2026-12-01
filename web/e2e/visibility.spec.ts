@@ -66,7 +66,7 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   // メニューと検索に出ない(そのレコードも)
   await page.goto('/')
   await page.getByRole('button', { name: 'メニュー' }).click()
-  await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('navigation')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
   await expect(page.getByRole('link', { name: label })).toHaveCount(0)
   await page.getByRole('button', { name: '閉じる' }).click()
   await page.getByRole('searchbox', { name: '検索' }).fill(`廃止の中 ${suffix}`)
