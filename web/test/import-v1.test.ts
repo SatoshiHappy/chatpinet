@@ -153,7 +153,12 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     const res = await call(STORE, '/api/records/100')
     expect(res.status).toBe(200)
     const rec = await res.json<{ id: number; moduleId: number; title: string; body: string; vals: Record<string, unknown>; notes: Record<string, string>; tags: { id: number; name: string }[]; version: number; createdAt: string; updatedAt: string }>()
-    const novel = 1 // 選択肢の id は前のテストが API で確かめた(フィールドの id の順・選択肢の並びの順に 1 から)
+    const options = (await (await call(STORE, '/api/modules')).json<{ modules: { fields: { id: number; options: { id: number; label: string }[] }[] }[] }>()).modules
+      .flatMap((m) => m.fields)
+      .find((f) => f.id === 14)?.options
+    const optionId = (label: string) => options?.find((o) => o.label === label)?.id
+    const novel = optionId('小説')
+    expect(novel).toBeDefined()
     expect(rec).toMatchObject({ id: 100, moduleId: 3, title: '本その一', body: '北欧の話', version: 1, createdAt: '2026-08-30T00:00:00.000Z', updatedAt: '2026-09-01T03:34:56.789Z' })
     expect(rec.vals).toEqual({ '10': '著者 A', '11': 320, '12': 5, '13': 'yes', '14': novel, '15': '廃止したフィールドの値' })
     expect(rec.notes).toEqual({ '12': '二回目の方が良い' }) // 空の補足はキーを消す
@@ -161,7 +166,8 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       { id: 1, name: '名作' },
       { id: 2, name: '再読' },
     ])
-    const essay = 3
+    const essay = optionId('エッセイ')
+    expect(essay).toBeDefined()
     const second = await (await call(STORE, '/api/records/105')).json<{ vals: Record<string, unknown> }>()
     expect(second.vals).toEqual({ '14': essay }) // null は未記入
   })

@@ -2,12 +2,15 @@
 // DB に触れない純粋な関数で、スクリプト(index.mjs)と結合テスト(test/import-v1.test.ts)が同じものを使う。
 // v1 の値は全部、API と同じ検査(shared/field-types.ts の型の表と、契約の形)に通し、通らない値と、検査で値が変わる値(前後の空白など)は
 // 行を作らずに一覧で返す(呼び手は一覧が空でなければ取り込みファイルを作らない = §4「通らない値は止めて一覧を出す」)。
-// 移すときに変えるものは次だけ(どれも新しい方の API が書くときと同じ形にする):
-// - 名前 → id(モジュール・ブロック・フィールド・タグ。enum の値は選択肢の行の id。今の選択肢に無い値は廃止した選択肢の行 = §4)
+// 移すときに変えるもの・足すもの・捨てるもの(どれも新しい方の API が書くときと同じ形にする):
+// - 名前 → id(モジュール・ブロック・フィールド・タグ。enum の値は選択肢の行の id = §4)
+// - 選択肢の行: v1 の enum の { choices } と、レコードに残っていて今の選択肢に無い値(廃止した選択肢 = §4。archived_at は取り込みの時刻)。
+//   id はフィールドの id の順・並びの順に 1 から振り、created_at・updated_at はフィールドのもの。config は { multiple: false }(v1 は複数を選べない)
 // - 時刻は toISOString の形(新しい方はミリ秒まで持つので、v1 のマイクロ秒は切る)
-// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)
-// - config: v1 の enum の { choices } は選択肢の行にし、config は { multiple: false }(v1 は複数を選べない)。モジュールとフィールドの説明は空
-// - 捨てるもの: レコードの version(移した後は 1 = 履歴の import の 1 行)と持ち主(§3)
+// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空
+// - 履歴: レコードごとに version 1・import の 1 行(時刻は取り込みの時刻)。id はレコードの id の順に 1 から。レコードの version は 1 にする
+// - 捨てるもの: レコードの持ち主(§3)。保存条件は条件木の形が決まるまで移さず、件数だけ返す(引き継ぎ_4A)
+// 出力は v1 のファイルの行の並びによらない(レコードは id の順に見る)
 import { z } from 'zod'
 import { contracts, lineShapes } from '../../shared/contracts'
 import { revisionSnapshot } from '../../shared/contracts/snapshot'
@@ -189,7 +192,7 @@ export function convertV1(files: V1Files, now: string): Converted {
   }
 
   // ---- 選択肢: 今の選択肢を行にし、レコードに残っていて今の選択肢に無い文字は廃止した選択肢の行にする(§4。値を失わない) ----
-  const records = lines('records', v1Rows.records)
+  const records = lines('records', v1Rows.records).sort((a, b) => a.row.id - b.row.id) // 振る id をファイルの並びによらせない
   const extras = new Map<number, string[]>() // フィールドの id → 今の選択肢に無い値(出た順)
   for (const { row } of records) {
     const moduleId = moduleIds.get(row.module)
