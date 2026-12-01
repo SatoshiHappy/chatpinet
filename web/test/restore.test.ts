@@ -1,7 +1,7 @@
 // テーブル RS(レコードを戻す。データモデル §2.5)と履歴の一覧(§2 の 10・11)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addField, addModule, json, moduleDef, request, serveTestCerts } from './helpers'
-import { query } from './db'
+import { markDeleted, query } from './db'
 
 beforeEach(() => serveTestCerts())
 
@@ -21,14 +21,7 @@ const update = async (id: number, body: object) => {
 const restore = (id: number | string, body: unknown) => request(`/api/records/${id}/restore`, json('POST', body))
 const revisions = async (id: number) => (await request(`/api/records/${id}/revisions`)).json<Revisions>()
 
-/**
- * 消した状態を作る(DL4 と同じく deleted_at を入れて version を 1 上げる)。
- * 消す API(線 1B)と廃止の API(線 1A)が main に入る前なので、ここだけテーブルを直に書く。入ったら API に替える
- */
-async function markDeleted(recordId: number) {
-  await query("UPDATE record SET deleted_at = '2026-12-01T00:00:00.000Z', version = version + 1 WHERE id = ?", recordId)
-  return Number((await query('SELECT version FROM record WHERE id = ?', recordId))[0]?.version)
-}
+// 消す API(線 1B)・廃止の API(線 1A)が main に入る前なので、消す・廃止の状態だけテーブルを直に書く(入ったら API に替える)
 
 describe('テーブル RS', () => {
   it('RS0 パスの id が正の整数でない → 404', async () => {
@@ -134,7 +127,6 @@ describe('テーブル RS', () => {
     const [m, k, l] = [String(fieldIds.memo), String(kind), String(link)]
     const { id } = await create(moduleId, { title: 'a', vals: { [m]: 'x', [k]: optionA }, refs: { [l]: [t1.id] } })
     await update(id, { title: 'b', baseVersion: 1 })
-    // 廃止の API(線 1A)が main に入る前なので直に書く
     await query("UPDATE field_option SET archived_at = '2026-12-01T00:00:00.000Z' WHERE id = ?", optionA)
     await query("UPDATE field SET archived_at = '2026-12-01T00:00:00.000Z' WHERE id = ?", Number(fieldIds.memo))
     await markDeleted(t1.id)

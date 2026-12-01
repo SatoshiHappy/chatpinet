@@ -1,7 +1,7 @@
 // MCP(基盤 §5): 受け付けの判定(テーブル EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 import { addModule, request, serveTestCerts } from './helpers'
-import { query } from './db'
+import { markDeleted, query } from './db'
 
 let rpcId = 0
 beforeEach(() => serveTestCerts())
@@ -77,13 +77,16 @@ describe('MCP', () => {
     await addModule('mcp_rev', ['area'])
     const created = await callTool('create_record', { module: 'mcp_rev', title: 'はじめ', values: { area: '赤坂' } })
     const { id } = (created.payload as { body: { id: number } }).body
-    // 消す API(線 1B)が main に入る前なので直に消した状態を作る。入ったら API に替える
-    await query("UPDATE record SET deleted_at = '2026-12-01T00:00:00.000Z', version = 2 WHERE id = ?", id)
+    await markDeleted(id) // 消す API(線 1B)が main に入ったら API に替える
     expect((await callTool('get_record', { id })).isError).toBe(true)
 
     const list = await callTool('list_revisions', { id })
     expect(list.isError).toBe(false)
-    expect(list.payload).toMatchObject({ id, module: 'mcp_rev', version: 2, deleted: true, revisions: [{ version: 1, action: 'create', via: 'mcp', title: 'はじめ', values: { area: '赤坂' } }] })
+    expect(list.payload).toMatchObject({ id, module: 'mcp_rev', version: 2, deleted: true })
+    expect(list.payload.revisions).toMatchObject([
+      { version: 1, action: 'create', via: 'mcp', title: 'はじめ', values: { area: '赤坂' } },
+      { version: 2, action: 'delete', title: 'はじめ' },
+    ])
 
     const stale = await callTool('restore_record', { id, version: 1, baseVersion: 1 })
     expect(stale.isError).toBe(true)
