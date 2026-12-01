@@ -162,9 +162,19 @@ describe('テーブル VL notes とタグ', () => {
     }
     const fifty = Array.from({ length: 50 }, (_, i) => `y${i}`)
     expect((await create(moduleId, { tags: [...fifty, 'y0'] })).status).toBe(201) // 重ねを除けば 50 個
-    const r = await create(moduleId, { tags: [...fifty, 'y0', 'y50', 'a,b'] })
+    const r = await create(moduleId, { tags: [...fifty, 'y0', ' y50 ', 'a,b'] })
     expect(r.status).toBe(400)
-    expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: ['a,b', 'y50'] })
+    expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: ['a,b', ' y50 '] }) // 送った文字のまま
+  })
+  it('RW1 tags と refs の生の配列は 1,000 個まで(重ねを除く前)。1,001 個は invalid_body', async () => {
+    const { moduleId } = await addModule('rw1_raw')
+    const f = await addField(moduleId, { name: 'to', type: 'relation', config: { targetModuleId: moduleId, multiple: true } })
+    expect((await create(moduleId, { tags: Array.from({ length: 1_000 }, () => 'x') })).status).toBe(201)
+    const tooMany = await create(moduleId, { tags: Array.from({ length: 1_001 }, () => 'x') })
+    expect([tooMany.status, (await tooMany.json<{ error: string }>()).error]).toEqual([400, 'invalid_body'])
+    expect((await create(moduleId, { refs: { [f]: Array.from({ length: 1_000 }, () => 1) } })).status).toBe(400) // 形は通り、VL16 で断る
+    const refs = await create(moduleId, { refs: { [f]: Array.from({ length: 1_001 }, () => 1) } })
+    expect((await refs.json<{ error: string }>()).error).toBe('invalid_body')
   })
 })
 
@@ -207,5 +217,14 @@ describe('テーブル DF のうち共通の段の分(フィールドを作る)'
     expect(dup.status).toBe(409)
     const cfg = await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'c', label: 'c', type: 'enum' }))
     expect(cfg.status).toBe(400) // config が無い = 契約に合わない
+    // DF3 は DF4 より先(選択肢のラベルが重なり、ブロックも無い → 409)
+    const both = await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'd', label: 'd', type: 'enum', config: { multiple: false }, options: ['A', 'A'], blockId: 999_999 }))
+    expect(both.status).toBe(409)
+  })
+  it('VS3 モジュールのレコードの一覧は、一覧の列に出すための vals を含む', async () => {
+    const { moduleId, fieldIds } = await addModule('vs3_list', ['area'])
+    await create(moduleId, { vals: { [`${fieldIds.area}`]: '上野' } })
+    const { records } = await (await request(`/api/modules/${moduleId}/records`)).json<{ records: { vals: object }[] }>()
+    expect(records[0]?.vals).toEqual({ [`${fieldIds.area}`]: '上野' })
   })
 })

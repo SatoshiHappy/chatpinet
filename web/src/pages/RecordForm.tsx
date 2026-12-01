@@ -1,6 +1,6 @@
 // レコードを作る・直す(データモデル テーブル RW)。保存は応答を待ってから移る(断りは入力の上に出す)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Loading, Screen } from '../components/Shell'
 import { api, errorText } from '../lib/api'
@@ -8,22 +8,40 @@ import { useModule, useRecord } from '../lib/queries'
 import { splitVals, valsFromInputs } from '../lib/vals'
 import type { Res } from '../../shared/contracts'
 
+type Fields = Res<'GET /api/modules'>['modules'][number]['fields']
+
+/** このフォームが入力欄を持つ型(全部の型の入力欄は線 1B が作る) */
+const editableType = (type: string) => type === 'text'
+
 /**
- * inputs = 入力欄の値(型 text の分)。keep = このフォームがまだ入力欄を持たない値(text 以外の型の値・補足・タグ・関連)で、
- * 保存のときそのまま送り返す(PUT は全部を置き換えるので、送らないと消える)。全部の型の入力欄は線 1B が作る
+ * フォームを開いた時の内容(保存までこの 1 組を変えない。読み直しで定義やバージョンだけが新しくなると、
+ * 古い入力で人の変更を上書きしたり、入力欄の組が変わって値を消したりするため)。
+ * editing = 入力欄を出すフィールドの id。inputs = その値。keep = 入力欄の無い値(ほかの型・廃止したフィールド・補足・タグ・関連)で、
+ * 保存のときそのまま送り返す(PUT は全部を置き換えるので、送らないと消える)
  */
-type Initial = {
+type Opened = {
+  target: { kind: 'create'; moduleId: number } | { kind: 'update'; moduleId: number; recordId: number; baseVersion: number }
   title: string
   body: string
+  editing: number[]
   inputs: Record<string, string>
   keep: { vals: Record<string, unknown>; notes: Record<string, string>; tags: string[]; refs: Record<string, number[]> }
 }
-/** 作るか直すか(サーバーの書き方 = テーブル RW と同じ分け方) */
-type Target = { kind: 'create'; moduleId: number } | { kind: 'update'; moduleId: number; recordId: number; baseVersion: number }
+
+const editingIds = (fields: Fields) => fields.filter((f) => !f.archived && editableType(f.type)).map((f) => f.id)
 
 export function NewRecord() {
   const moduleId = Number(useParams().moduleId)
-  return <RecordForm target={{ kind: 'create', moduleId }} initial={{ title: '', body: '', inputs: {}, keep: { vals: {}, notes: {}, tags: [], refs: {} } }} />
+  return (
+    <WithFields moduleId={moduleId} back={`/m/${moduleId}`}>
+      {(fields) => (
+        <RecordForm
+          fields={fields}
+          opened={{ target: { kind: 'create', moduleId }, title: '', body: '', editing: editingIds(fields), inputs: {}, keep: { vals: {}, notes: {}, tags: [], refs: {} } }}
+        />
+      )}
+    </WithFields>
+  )
 }
 
 export function EditRecord() {
@@ -41,13 +59,36 @@ export function EditRecord() {
         <p className="error">読み込めませんでした。</p>
       </Screen>
     )
-  // 開いた時の内容とバージョンを 1 組で固定する(読み直しでバージョンだけ新しくなると、古い入力でほかの人の変更を上書きできてしまう)
-  return <EditRecordForm record={record.data} />
+  const r = record.data
+  return (
+    <WithFields moduleId={r.moduleId} back={`/r/${r.id}`}>
+      {(fields) => {
+        const { inputs, keep } = splitVals(fields, r.vals, editableType)
+        const refs: Record<string, number[]> = {}
+        for (const x of r.refs) (refs[x.fieldId] ??= []).push(x.recordId)
+        return (
+          // key: 別のレコードの直す画面へ移ったら、開いた時の内容を作り直す
+          <RecordForm
+            key={r.id}
+            fields={fields}
+            opened={{
+              target: { kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version },
+              title: r.title,
+              body: r.body,
+              editing: editingIds(fields),
+              inputs,
+              keep: { vals: keep, notes: r.notes, tags: r.tags.map((x) => x.name), refs },
+            }}
+          />
+        )
+      }}
+    </WithFields>
+  )
 }
 
-function EditRecordForm({ record }: { record: Res<'GET /api/records/:recordId'> }) {
-  const modules = useModule(record.moduleId)
-  const [opened] = useState(record)
+/** 定義を読めてからフォームを出す(読めないままフォームを出すと、保存で値を全部消しうる) */
+function WithFields({ moduleId, back, children }: { moduleId: number; back: string; children: (fields: Fields) => ReactNode }) {
+  const modules = useModule(moduleId)
   if (modules.isPending)
     return (
       <Screen title="">
@@ -57,46 +98,30 @@ function EditRecordForm({ record }: { record: Res<'GET /api/records/:recordId'> 
   const fields = modules.module?.fields
   if (!fields)
     return (
-      <Screen title="" back={`/r/${opened.id}`}>
+      <Screen title="" back={back}>
         <p className="error" role="alert">
           モジュールの定義を読み込めませんでした。開き直してください。
         </p>
       </Screen>
     )
-  const { inputs, keep } = splitVals(fields, opened.vals, (type) => type === 'text')
-  const refs: Record<string, number[]> = {}
-  for (const x of opened.refs) (refs[x.fieldId] ??= []).push(x.recordId)
-  return (
-    <RecordForm
-      target={{ kind: 'update', moduleId: opened.moduleId, recordId: opened.id, baseVersion: opened.version }}
-      initial={{ title: opened.title, body: opened.body, inputs, keep: { vals: keep, notes: opened.notes, tags: opened.tags.map((x) => x.name), refs } }}
-    />
-  )
+  return children(fields)
 }
 
-function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
-  const modules = useModule(target.moduleId)
+/** fields = 今の定義(ラベルを出すだけに使う)。opened は最初の 1 回だけを使う */
+function RecordForm({ fields, opened: openedProp }: { fields: Fields; opened: Opened }) {
+  const [opened] = useState(openedProp)
+  const { target } = opened
   const navigate = useNavigate()
   const client = useQueryClient()
-  const [title, setTitle] = useState(initial.title)
-  const [body, setBody] = useState(initial.body)
-  const [inputs, setInputs] = useState(initial.inputs)
-  // 定義を読めないままフォームを出さない(vals は全部を置き換えるので、フィールドの無いフォームで保存すると値が全部消える)
-  const allFields = modules.module?.fields ?? null
+  const [title, setTitle] = useState(opened.title)
+  const [body, setBody] = useState(opened.body)
+  const [inputs, setInputs] = useState(opened.inputs)
+  const byId = new Map(fields.map((f) => [f.id, f]))
 
   const save = useMutation({
     mutationFn: () => {
-      // 起きない(定義を読めないときはフォームを出さない)
-      if (allFields === null) throw new Error('invariant: 定義を読めないときはフォームを出さない')
-      // 廃止したフィールドは入力欄を出さないが、今の値はそのまま送る(廃止は値を消さない = データモデル §2 の 9)
-      const vals = {
-        ...initial.keep.vals,
-        ...valsFromInputs(
-          allFields.filter((f) => !f.archived && f.type === 'text').map((f) => f.id),
-          inputs,
-        ),
-      }
-      const { notes, tags, refs } = initial.keep
+      const vals = { ...opened.keep.vals, ...valsFromInputs(opened.editing, inputs) }
+      const { notes, tags, refs } = opened.keep
       return target.kind === 'create'
         ? api('POST /api/modules/:moduleId/records', { params: { moduleId: target.moduleId }, body: { title, body, vals, notes, tags, refs } })
         : api('PUT /api/records/:recordId', { params: { recordId: target.recordId }, body: { title, body, vals, notes, tags, refs, baseVersion: target.baseVersion } })
@@ -119,42 +144,32 @@ function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
 
   return (
     <Screen title={target.kind === 'create' ? '新しいレコード' : '直す'} back={target.kind === 'create' ? `/m/${target.moduleId}` : `/r/${target.recordId}`}>
-      {modules.isPending ? (
-        <Loading />
-      ) : allFields === null ? (
-        <p className="error" role="alert">
-          モジュールの定義を読み込めませんでした。開き直してください。
-        </p>
-      ) : (
-        <form onSubmit={onSubmit} aria-label="レコード">
-          {save.isError && (
-            <p className="error" role="alert">
-              {errorText(save.error)}
-            </p>
-          )}
-          <div className="field">
-            <label htmlFor="title">
-              タイトル <span aria-hidden="true">*</span>
-            </label>
-            <input id="title" name="title" required maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} enterKeyHint="next" />
+      <form onSubmit={onSubmit} aria-label="レコード">
+        {save.isError && (
+          <p className="error" role="alert">
+            {errorText(save.error)}
+          </p>
+        )}
+        <div className="field">
+          <label htmlFor="title">
+            タイトル <span aria-hidden="true">*</span>
+          </label>
+          <input id="title" name="title" required maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} enterKeyHint="next" />
+        </div>
+        {opened.editing.map((id) => (
+          <div className="field" key={id}>
+            <label htmlFor={`f${id}`}>{byId.get(id)?.label}</label>
+            <input id={`f${id}`} name={byId.get(id)?.name} value={inputs[String(id)] ?? ''} onChange={(e) => setInputs({ ...inputs, [String(id)]: e.target.value })} />
           </div>
-          {allFields
-            .filter((f) => !f.archived && f.type === 'text')
-            .map((f) => (
-            <div className="field" key={f.id}>
-              <label htmlFor={`f${f.id}`}>{f.label}</label>
-              <input id={`f${f.id}`} name={f.name} value={inputs[String(f.id)] ?? ''} onChange={(e) => setInputs({ ...inputs, [String(f.id)]: e.target.value })} />
-            </div>
-          ))}
-          <div className="field">
-            <label htmlFor="body">本文</label>
-            <textarea id="body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
-          </div>
-          <button type="submit" disabled={save.isPending}>
-            保存する
-          </button>
-        </form>
-      )}
+        ))}
+        <div className="field">
+          <label htmlFor="body">本文</label>
+          <textarea id="body" name="body" value={body} onChange={(e) => setBody(e.target.value)} />
+        </div>
+        <button type="submit" disabled={save.isPending}>
+          保存する
+        </button>
+      </form>
     </Screen>
   )
 }

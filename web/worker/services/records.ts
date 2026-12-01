@@ -89,7 +89,8 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   // VL20・VL21: 使えない名前と、重ねを除いた 51 個目以降の名前を断る
   const badTags = input.tags.filter((x) => tagName(x) === null)
   const tagNames = [...new Set(input.tags.map(tagName).filter((x) => x !== null))]
-  badTags.push(...tagNames.slice(TAGS_MAX))
+  const over = new Set(tagNames.slice(TAGS_MAX))
+  badTags.push(...input.tags.filter((x) => over.has(tagName(x) ?? ''))) // 送った文字のまま返す
   if (invalid.size > 0 || badTags.length > 0) return t.refuse('invalid_value', { fieldIds: [...invalid], tags: badTags })
 
   // RW6・RW7: 書く(record → タグと関連 → 履歴 → 検索用の文字列を同じ tx で)
