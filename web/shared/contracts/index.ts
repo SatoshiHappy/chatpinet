@@ -285,6 +285,9 @@ export const contracts = {
   'POST /api/saved-searches': { body: lineShapes.newSavedSearch, response: json(lineShapes.defined, 201) },
   'PATCH /api/saved-searches/:savedSearchId': { body: lineShapes.updateSavedSearch, response: json(lineShapes.defined) },
   'DELETE /api/saved-searches/:savedSearchId': { response: json(lineShapes.defined) },
+  // テーブル HD(線 2B)。誰でもどのユーザーの分でも書ける(要求 R4)
+  'GET /api/users': { response: json(lineShapes.users) },
+  'PUT /api/users/:userId/hidden-modules': { body: lineShapes.hiddenModules, response: json(lineShapes.defined) },
   'POST /mcp': { response: { kind: 'jsonRpc' } },
 } as const satisfies Record<string, Contract>
 

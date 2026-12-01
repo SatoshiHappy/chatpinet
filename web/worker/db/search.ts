@@ -1,7 +1,7 @@
 // 検索用の文字列(データモデル §2 の 13・基盤 §6)。record_search は record から作り直せる派生の物で、DO が起きるときに
 // 版(SEARCH_VERSION)が違えば作り直す(移行のファイルに置かない = 書き出しに入れず、取り込みの後にも作り直す)。
 import { z } from 'zod'
-import { normalizeText, TRIGRAM_MIN } from '../../shared/normalize'
+import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { read, write, type SqlValue, type TxDb } from './run'
 
 /** 正規化の規則(shared/normalize.ts)か表の定義を変えたら上げる */
@@ -41,19 +41,32 @@ export const searchValues = (title: string, body: string, tags: readonly string[
 const hit = z.strictObject({ id: z.number(), moduleId: z.number(), title: z.string(), updatedAt: z.string() })
 
 /**
- * 全文検索(消したレコードと廃止したモジュールのレコードを除く = テーブル VS の VS2・VS8。更新の新しい順・100 件まで)。語は正規化した後に句として囲む(OR・* を構文にしない)。
- * 3 文字未満は MATCH で当たらないので LIKE で探す(呼び手が q の長さで選ぶ = searchQuery)
+ * 全文検索(§2 の 13。語の間は AND・列の間は OR。消したレコードと廃止したモジュールのレコードを除く = テーブル VS の VS2・VS8。更新の新しい順・100 件まで)。
+ * 3 文字以上の語は MATCH の句をつないだ 1 つの式(句を並べると AND)、3 文字未満の語は LIKE の型の配列(json_each で全部の語が当たる行だけを残す)。
+ * ?3 = モジュール(null = 横断)・?4 = 非表示を除くユーザー(null = 除かない。横断で入口が画面のときだけ = VS9)。MATCH の語が無ければ LIKE だけの文を使う(呼び手 = searchQuery)
  */
-const MATCH_SQL = `SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id
-WHERE record_search MATCH ?1 AND r.deleted_at IS NULL AND m.archived_at IS NULL AND (?2 IS NULL OR r.module_id = ?2) ORDER BY r.updated_at DESC, r.id DESC LIMIT 100`
-const LIKE_SQL = `SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id
-WHERE (s.title LIKE ?1 ESCAPE '\\' OR s.body LIKE ?1 ESCAPE '\\' OR s.tags LIKE ?1 ESCAPE '\\') AND r.deleted_at IS NULL AND m.archived_at IS NULL AND (?2 IS NULL OR r.module_id = ?2)
+const TAIL = `AND NOT EXISTS (SELECT 1 FROM json_each(?2) j WHERE NOT (s.title LIKE j.value ESCAPE '\\' OR s.body LIKE j.value ESCAPE '\\' OR s.tags LIKE j.value ESCAPE '\\'))
+AND r.deleted_at IS NULL AND m.archived_at IS NULL AND (?3 IS NULL OR r.module_id = ?3)
+AND (?4 IS NULL OR r.module_id NOT IN (SELECT module_id FROM user_hidden_module WHERE user_id = ?4))
 ORDER BY r.updated_at DESC, r.id DESC LIMIT 100`
-const searchByMatch = read(MATCH_SQL, hit, (phrase: string, moduleId: number | null) => [phrase, moduleId])
-const searchByLike = read(LIKE_SQL, hit, (pattern: string, moduleId: number | null) => [pattern, moduleId])
+const HEAD = 'SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id'
+type Scope = { moduleId: number | null; hiddenFor: number | null }
+const searchByMatch = read(`${HEAD}\nWHERE record_search MATCH ?1 ${TAIL}`, hit, (match: string, likes: string, scope: Scope) => [match, likes, scope.moduleId, scope.hiddenFor])
+// LIKE だけの文の ?1 は常に null(束ねる値の番号を MATCH の文とそろえる)
+const searchByLike = read(`${HEAD}\nWHERE ?1 IS NULL ${TAIL}`, hit, (likes: string, scope: Scope) => [null, likes, scope.moduleId, scope.hiddenFor])
 
-export function searchQuery(q: string, moduleId: number | null) {
-  const n = normalizeText(q.trim())
-  if ([...n].length >= TRIGRAM_MIN) return searchByMatch(`"${n.replace(/"/g, '""')}"`, moduleId)
-  return searchByLike(`%${n.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, moduleId)
+/** 検索語を語に分け、MATCH の式(3 文字以上の語。無ければ null)と LIKE の型(3 文字未満の語)にする。句は " で囲み、OR・* を構文にしない */
+export function searchTerms(q: string): { match: string | null; likes: string[] } {
+  const terms = splitTerms(q)
+  const long = terms.filter((t) => [...t].length >= TRIGRAM_MIN)
+  const short = terms.filter((t) => [...t].length < TRIGRAM_MIN)
+  return {
+    match: long.length === 0 ? null : long.map((t) => `"${t.replace(/"/g, '""')}"`).join(' '),
+    likes: short.map((t) => `%${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`),
+  }
+}
+
+export function searchQuery(q: string, scope: Scope) {
+  const { match, likes } = searchTerms(q)
+  return match === null ? searchByLike(JSON.stringify(likes), scope) : searchByMatch(match, JSON.stringify(likes), scope)
 }
