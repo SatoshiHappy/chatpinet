@@ -3,7 +3,7 @@
 正本: `../docs/仕様/要求.md`・`../docs/設計/基盤.md`・`../docs/設計/データモデル.md`。内部設計の文書は書かない(`../docs/進め方.md` §4)。ここに置くのは、機械で守れない書き方の規約と、どの検査が何を止めるかの一覧だけ。
 
 ## 検査のコマンド(完了の前に全部走らせる)
-- `npm test` = 依存の向きの lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行の番号がテストに出るか)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)
+- `npm test` = 依存の向きの lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行の番号がテストに出るか)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)→ スクリプトのテスト(`scripts/**/*.test.ts`。Node で走らせる)
 - `npm run typecheck`(`tsc -b`)・`npm run lint`(`oxlint --deny-warnings`)
 - `npm run e2e`(Playwright の WebKit・390px。初回は `npm run dev:setup`。開発サーバーが動いていれば使う。別のポートは `DEV_PORT=5183`)
 
