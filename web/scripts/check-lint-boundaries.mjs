@@ -4,8 +4,9 @@
 import { execFileSync } from 'node:child_process'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('..', import.meta.url).pathname
+const root = fileURLToPath(new URL('..', import.meta.url))
 const NAME = '__lint_probe'
 
 /** [置き場, 文, 落ちるか, 規則(省くと no-restricted-imports)] */

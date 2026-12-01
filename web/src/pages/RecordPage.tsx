@@ -8,7 +8,7 @@ export function RecordPage() {
   const modules = useModule(record.data?.moduleId)
   if (record.isPending || modules.isPending)
     return (
-      <Screen title="">
+      <Screen title="" back="/">
         <Loading />
       </Screen>
     )

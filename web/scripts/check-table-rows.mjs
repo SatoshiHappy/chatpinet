@@ -1,11 +1,12 @@
 // デシジョン表の行の検査(npm test の 2 つ目のステップ): docs/設計/データモデル.md の表の行の番号(EN1・RW3 など)が、
 // テストの題(test/・e2e/ のファイルの中の文字)に少なくとも 1 回出るかを見る。表の各行をテストで少なくとも 1 回通すため。
-// 共通の段が表を足し、線がまだ作っていない行は、その線のテストのファイルに `it.todo('RS3 …')`・`test.fixme('VS4 …', …)` で置く
-// (落とさず、残りを数えて出す。線は todo をテストに替える = docs/進め方.md §1.1)
+// 共通の段が表を足し、線がまだ作っていない行は、その線のテストのファイルに it の todo か test の fixme(中身は空)で置く
+// (落とさず、残りを数えて出す。置いてよい番号は scripts/pending-rows.txt。線は todo をテストに替え、一覧から消す = docs/進め方.md §1.1)
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('..', import.meta.url).pathname
+const root = fileURLToPath(new URL('..', import.meta.url))
 const doc = readFileSync(join(root, '../docs/設計/データモデル.md'), 'utf8')
 const rows = [...doc.matchAll(/^\| ([A-Z]{2,3}\d+) \|/gm)].map((m) => m[1])
 if (rows.length === 0) throw new Error('表の行が見つからない(文書の形が変わった?)')

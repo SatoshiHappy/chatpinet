@@ -156,7 +156,7 @@ describe('テーブル VL notes とタグ', () => {
   it('VL21 空・カンマ・101 文字・51 個のタグは断り、断ったタグを detail で返す', async () => {
     const { moduleId } = await addModule('vl_tag_bad')
     for (const bad of ['  ', 'a,b', 'x'.repeat(101)]) {
-      const r = await create(moduleId, { tags: ['ok', bad] })
+      const r = await create(moduleId, { tags: ['ok', bad, bad] }) // 同じ文字は detail に 1 つ
       expect(r.status).toBe(400)
       expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: [bad] })
     }
@@ -164,7 +164,7 @@ describe('テーブル VL notes とタグ', () => {
     expect((await create(moduleId, { tags: [...fifty, 'y0'] })).status).toBe(201) // 重ねを除けば 50 個
     const r = await create(moduleId, { tags: [...fifty, 'y0', ' y50 ', ' y50 ', 'a,b'] })
     expect(r.status).toBe(400)
-    expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: ['a,b', ' y50 '] }) // 送った文字のまま
+    expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: [' y50 ', 'a,b'] }) // 送った文字のまま・送った順
   })
   it('RW1 tags と refs の生の配列は 1,000 個まで(重ねを除く前)。1,001 個は invalid_body', async () => {
     const { moduleId } = await addModule('rw1_raw')

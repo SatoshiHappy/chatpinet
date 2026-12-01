@@ -1,6 +1,6 @@
 # web/ の実装の規約
 
-正本: `../docs/仕様/要求.md`・`../docs/設計/基盤.md`・`../docs/設計/データモデル.md`。内部設計の文書は書かない(`../docs/進め方.md` §4)。ここに置くのは、機械で守れない書き方の規約だけ。
+正本: `../docs/仕様/要求.md`・`../docs/設計/基盤.md`・`../docs/設計/データモデル.md`。内部設計の文書は書かない(`../docs/進め方.md` §4)。ここに置くのは、機械で守れない書き方の規約と、どの検査が何を止めるかの一覧だけ。
 
 ## 検査のコマンド(完了の前に全部走らせる)
 - `npm test` = 抜け道の検査(`scripts/check-escapes.mjs`。lint・型の検査・テストを外す書き方を落とす)→ 依存の向きの lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行の番号がテストに出るか)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)
@@ -12,9 +12,9 @@
 |---|---|
 | 型・null の扱い・契約と呼び手の食い違い | `tsc -b`(画面は契約を型で読む) |
 | 置き場と依存の向き(SQL・DO・バケットに触れる所・画面が zod を値で読む) | oxlint の `no-restricted-*`(見本で自己証明 = `check-lint-boundaries.mjs`) |
-| 検査を黙って外す(disable・ts-ignore・skip・only・表の行でない todo) | `check-escapes.mjs` |
+| 検査を黙って外す(disable・ts-ignore・skip・only・fails・skipIf・まだの行の一覧に無い todo と fixme) | `check-escapes.mjs`(まだの行の一覧 = `scripts/pending-rows.txt`。減らすだけ) |
 | 業務の規則(デシジョン表の行) | Worker の結合テストで表の各行を通す。行の抜けは `check-table-rows.mjs` |
-| 契約の形の変えた後のバージョンの上げ忘れ・呼んでいない鍵 | `test/contracts.test.ts` |
+| 契約の形を変えた後のバージョンの上げ忘れ・呼んでいない鍵 | `test/contracts.test.ts` |
 | SQL の文の誤り | `test/statements.test.ts`(全部の文に EXPLAIN) |
 | 画面の振る舞い・値を黙って失う画面の流れ | E2E(WebKit 390px) |
 | 秘密の値 | gitleaks(コミットの前) |

@@ -51,14 +51,14 @@ export function EditRecord() {
   const record = useRecord(recordId)
   if (record.isPending)
     return (
-      <Screen title="">
+      <Screen title="" back={`/r/${recordId}`}>
         <Loading />
       </Screen>
     )
   // 読み直しの失敗(data は残る)では入力中のフォームを消さない
   if (record.data === undefined)
     return (
-      <Screen title="" back="/">
+      <Screen title="" back={`/r/${recordId}`}>
         <p className="error">読み込めませんでした。</p>
       </Screen>
     )
@@ -92,13 +92,17 @@ export function EditRecord() {
 /** 定義を読めてからフォームを出す(読めないままフォームを出すと、保存で値を全部消しうる) */
 function WithFields({ moduleId, back, children }: { moduleId: number; back: string; children: (fields: Fields) => ReactNode }) {
   const modules = useModule(moduleId)
+  // 一度フォームを出したら、読み直しで定義が消えても(モジュールの廃止など)最後の定義でフォームを出し続ける(入力を消さない)
+  const [shown, setShown] = useState<Fields | null>(null)
+  const live = modules.module?.fields
+  if (live && shown === null) setShown(live)
+  const fields = live ?? shown
   if (modules.isPending)
     return (
       <Screen title="" back={back}>
         <Loading />
       </Screen>
     )
-  const fields = modules.module?.fields
   if (!fields)
     return (
       <Screen title="" back={back}>
