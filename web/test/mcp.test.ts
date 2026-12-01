@@ -209,10 +209,10 @@ describe('定義のツール', () => {
     ])
   })
 
-  it('型に合わない引数(text の multiple・relation の targetModule 抜け)は invalid_arguments・同じ名前は duplicate_name', async () => {
+  it('型に合わない引数(text の multiple・text の options・relation の targetModule 抜け)は API の契約が断る(invalid_body)・同じ名前は duplicate_name', async () => {
     await ok('add_module', { name: 'mcp_def_bad', label: 'x' })
-    expect(await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'text', multiple: true })).toMatchObject({ error: 'invalid_arguments', detail: { arguments: ['multiple'] } })
-    expect(await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'relation' })).toMatchObject({ error: 'invalid_arguments', detail: { arguments: ['targetModule'] } })
+    for (const extra of [{ type: 'text', multiple: true }, { type: 'text', options: ['a'] }, { type: 'relation' }, { type: 'enum', targetModule: 'mcp_def_bad' }])
+      expect((await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', ...extra })).error, JSON.stringify(extra)).toBe('invalid_body')
     await ok('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'text' })
     const dup = await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'text' })
     expect(dup.error).toBe('duplicate_name')

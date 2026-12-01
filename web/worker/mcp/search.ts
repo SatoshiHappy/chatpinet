@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, TRISTATE_STATES, withinConditionLimits, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
 import { pathOf } from '../../shared/contracts/paths'
+import { tagName } from '../../shared/field-types'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
 import { Defs, okBody, toNames, type Field, type Mod } from './names'
 
@@ -54,7 +55,6 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
   const fields = new Map((m ? defs.activeFields(m) : []).map((f) => [f.name, f]))
   const unknownFields = new Set<string>()
   const badOptions = new Map<number, Field>()
-  const tagNames = new Set<string>()
   const fieldOf = (name: string): number | (typeof CONDITION_COMMON_ITEMS)[number] => {
     if ((CONDITION_COMMON_ITEMS as readonly string[]).includes(name)) return name as (typeof CONDITION_COMMON_ITEMS)[number]
     const f = fields.get(name)
@@ -67,8 +67,7 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
     if ('children' in n) return { op: n.op, children: n.children.map(walk) }
     if (!('field' in n)) {
       if (n.op === 'text') return n
-      const name = n.value.trim() // 書くときと同じく前後の空白を除く(shared/field-types.ts の tagName)
-      tagNames.add(name)
+      const name = tagName(n.value) ?? n.value // 書くときと同じ規則で直す(使えない名前はそのまま = 無いタグ)
       const node = { op: n.op, tagId: 0 }
       leaves.push({ node, name })
       return node
@@ -96,12 +95,15 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
   if (badOptions.size > 0) refuse('invalid_value', { fields: [...badOptions.values()].map((f) => defs.invalidField(f)), tags: [] }, 'options のラベルから選び直す')
   if (leaves.length > 0) {
     const tags = new Map(okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.name, t.id]))
-    const unknown = [...tagNames].filter((x) => !tags.has(x))
+    const unknown = [...new Set(leaves.map((l) => l.name))].filter((x) => !tags.has(x))
     if (unknown.length > 0) refuse('unknown_tag', { unknown }) // MN9
     for (const l of leaves) l.node.tagId = tags.get(l.name) as number
   }
   return { condition, sortField: sortId }
 }
+
+/** 条件木がタグの葉を持つか(タグの一覧を読むかを決める) */
+const hasTag = (n: ConditionNode): boolean => ('children' in n ? n.children.some(hasTag) : 'tagId' in n)
 
 /** id の条件木を名前に直す(保存条件の一覧)。廃止したフィールド・選択肢も名前で出す(保存した条件は有効のまま = §2 の 9) */
 function toNamedCondition(defs: Defs, tags: Map<number, string>, n: ConditionNode): unknown {
@@ -189,7 +191,8 @@ export function registerSearchTools(server: McpServer, call: Call) {
     tool(async () => {
       const defs = await Defs.load(call)
       const all = await savedSearches(defs)
-      const tags = new Map(okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.id, t.name]))
+      const usesTags = all.some((s) => hasTag(s.condition))
+      const tags = new Map(usesTags ? okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.id, t.name]) : [])
       return {
         savedSearches: all.map((s) => ({
           name: s.name,

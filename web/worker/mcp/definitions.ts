@@ -6,7 +6,7 @@ import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
 import { FIELD_TYPE_NAMES } from '../../shared/field-types'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
-import { Defs, okBody, similarFields, type Mod } from './names'
+import { Defs, okBody, similarFields, type Field, type Mod } from './names'
 
 const moduleArg = z.string().describe('モジュールの name')
 const fieldArg = z.string().describe('フィールドの name')
@@ -22,6 +22,12 @@ async function blockId(call: Call, defs: Defs, m: Mod, raw: string): Promise<num
 }
 
 export function registerDefinitionTools(server: McpServer, call: Call) {
+  /** 書いた後のフィールドを読み直して返す */
+  async function reloadField(f: Field) {
+    const after = await Defs.load(call)
+    return { field: after.describeField(after.fieldById(f.id) ?? f) }
+  }
+
   server.registerTool(
     'list_modules',
     {
@@ -97,18 +103,13 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       annotations: ADD,
     },
     tool(async ({ module, block, multiple, targetModule, options, ...field }) => {
-      const misplaced = [
-        ...(multiple !== undefined && field.type !== 'enum' && field.type !== 'relation' ? ['multiple'] : []),
-        ...(targetModule !== undefined && field.type !== 'relation' ? ['targetModule'] : []),
-        ...(options !== undefined && field.type !== 'enum' ? ['options'] : []),
-      ]
-      if (misplaced.length > 0) refuse('invalid_arguments', { arguments: misplaced, type: field.type }, 'この型では使えない引数を外す')
-      if (field.type === 'relation' && targetModule === undefined) refuse('invalid_arguments', { arguments: ['targetModule'], type: field.type }, 'relation は targetModule が要る')
       const defs = await Defs.load(call)
       const m = defs.module(module, { archived: true })
       const target = targetModule === undefined ? undefined : defs.module(targetModule, { archived: true })
       const similar = similarFields(defs, m, field.name, field.label)
-      const config = field.type === 'enum' ? { multiple: multiple ?? false } : target ? { targetModuleId: target.id, multiple: multiple ?? false } : undefined
+      // 型と引数の組み合わせ(text の multiple・relation の targetModule の抜けなど)は API の契約が断る(invalid_body。規則を写さない = 基盤 §9)
+      const hasConfig = field.type === 'enum' || field.type === 'relation' || multiple !== undefined || target !== undefined
+      const config = hasConfig ? { multiple: multiple ?? false, ...(target ? { targetModuleId: target.id } : {}) } : undefined
       const blockIdValue = block === undefined ? undefined : await blockId(call, defs, m, block)
       const created = okBody<Res<'POST /api/modules/:moduleId/fields'>>(
         defs,
@@ -151,8 +152,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       const f = defs.definedField(m, field)
       const blockIdValue = block === undefined || block === null ? block : await blockId(call, defs, m, block)
       okBody(defs, await call(pathOf('PATCH /api/fields/:fieldId', { fieldId: f.id }), { method: 'PATCH', json: { ...patch, blockId: blockIdValue } }))
-      const after = await Defs.load(call)
-      return { field: after.describeField(after.fieldById(f.id) ?? f) }
+      return reloadField(f)
     }),
   )
 
@@ -167,8 +167,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       const defs = await Defs.load(call)
       const f = defs.definedField(defs.module(module, { archived: true }), field)
       okBody(defs, await call(pathOf('POST /api/fields/:fieldId/options', { fieldId: f.id }), { method: 'POST', json: { label } }))
-      const after = await Defs.load(call)
-      return { field: after.describeField(after.fieldById(f.id) ?? f) }
+      return reloadField(f)
     }),
   )
 
@@ -192,8 +191,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       const o = f.options.find((x) => x.label === option)
       if (!o) refuse('unknown_option', { field: f.name, options: f.options.map((x) => ({ label: x.label, ...(x.archived ? { archived: true } : {}) })) }) // MN6
       okBody(defs, await call(pathOf('PATCH /api/options/:optionId', { optionId: o.id }), { method: 'PATCH', json: patch }))
-      const after = await Defs.load(call)
-      return { field: after.describeField(after.fieldById(f.id) ?? f) }
+      return reloadField(f)
     }),
   )
 }

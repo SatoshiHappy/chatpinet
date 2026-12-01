@@ -1,7 +1,7 @@
 // MCP のツールの土台: 画面の API を DO の中から同じ人で呼ぶ・ツールの応答と断りの形(データモデル §2.14)
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Context, Hono } from 'hono'
-import type { ErrorCode, McpOnlyErrorCode } from '../../shared/errors'
+import type { ErrorBody, ErrorCode, McpOnlyErrorCode } from '../../shared/errors'
 import { STORE_USER_HEADER, VIA_HEADER } from '../http/via'
 import type { AppEnv } from '../types'
 
@@ -31,7 +31,7 @@ export function caller(api: Hono<AppEnv>, c: Context<AppEnv>): Call {
 }
 
 /** MCP の断りのコード = API の誤りのコードと、MCP だけのコード(どちらも shared/errors.ts の目録) */
-export type McpErrorCode = ErrorCode | McpOnlyErrorCode
+type McpErrorCode = ErrorCode | McpOnlyErrorCode
 
 const textResult = (payload: unknown, isError: boolean): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(payload) }], isError })
 
@@ -62,7 +62,7 @@ export function tool<A>(fn: (args: A) => Promise<unknown>) {
 }
 
 /** API の誤りの応答の体 */
-export type ApiError = { error: ErrorCode; detail?: unknown }
+export type ApiError = ErrorBody
 export const isOk = (r: Reply) => r.status >= 200 && r.status < 300
 
 /** MCP の annotations(基盤 §10.1)。読む = readOnlyHint。足すだけ = destructiveHint: false。今の内容を置き換える・消す・廃止する = destructiveHint: true */

@@ -1,17 +1,17 @@
 // MCP の名前と API の id の行き来(データモデル §2.14・テーブル MN)。MCP は名前で受けて名前で返し、フィールドと選択肢の id を AI に見せない。
 // 候補(一覧・断りの detail)に出すのは有効なものだけ(廃止は候補から外す = テーブル VS)。定義を直すツールだけが廃止したものを名前で受ける(廃止をやめるため)
 import type { Res } from '../../shared/contracts'
-import type { InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
+import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
 import { normalizeText } from '../../shared/normalize'
 import { pathOf } from '../../shared/contracts/paths'
 import { isOk, refuse, type ApiError, type Call, type Reply } from './call'
 
-export type Modules = Res<'GET /api/modules'>['modules']
+type Modules = Res<'GET /api/modules'>['modules']
 export type Mod = Modules[number]
 export type Field = Mod['fields'][number]
 
 /** API の誤りの応答を、名前に直して断る(MN11) */
-export function refuseApi(defs: Defs | null, r: Reply): never {
+function refuseApi(defs: Defs | null, r: Reply): never {
   const body = r.body as ApiError
   refuse(body.error, defs === null ? body.detail : defs.namedDetail(body.error, body.detail), hintOf(body.error))
 }
@@ -35,9 +35,11 @@ const hintOf = (error: string) => HINTS[error]
 export class Defs {
   readonly modules: Modules
   private readonly fieldsById: Map<number, { field: Field; module: Mod }>
+  private readonly modulesById: Map<number, Mod>
 
   constructor(modules: Modules) {
     this.modules = modules
+    this.modulesById = new Map(modules.map((m) => [m.id, m]))
     this.fieldsById = new Map(modules.flatMap((m) => m.fields.map((f) => [f.id, { field: f, module: m }] as const)))
   }
 
@@ -46,7 +48,7 @@ export class Defs {
   }
 
   moduleById(id: number): Mod {
-    const m = this.modules.find((x) => x.id === id)
+    const m = this.modulesById.get(id)
     if (!m) throw new Error(`MCP: 定義に無いモジュールの id ${id}`)
     return m
   }
@@ -125,7 +127,7 @@ export class Defs {
       return { fields: d.fieldIds.map((k) => this.fieldById(k)).flatMap((f) => (f ? [this.invalidField(f)] : [])), tags: d.tags }
     }
     if (error === 'invalid_records') {
-      const d = detail as { records: { index: number; error: string; detail?: unknown }[] }
+      const d = detail as InvalidRecordsDetail
       return { records: d.records.map((r) => ({ index: r.index, error: r.error, ...(r.detail === undefined ? {} : { detail: this.namedDetail(r.error, r.detail) }) })) }
     }
     return detail
@@ -135,11 +137,11 @@ export class Defs {
 // ---- レコードの値(§2.14: 値は型ごとの JSON。enum = 選択肢のラベル・relation = 指す先のレコードの id) ----
 
 /** AI から受ける値。null = そのキーを消す */
-export type NamedValues = Record<string, unknown>
-export type NamedNotes = Record<string, string | null>
+type NamedValues = Record<string, unknown>
+type NamedNotes = Record<string, string | null>
 /** API の形に直した値(キーはフィールドの id) */
 export type IdContent = { vals: Record<string, unknown>; refs: Record<string, unknown[]>; notes: Record<string, unknown> }
-export type Converted = { ok: true; value: IdContent } | { ok: false; error: 'unknown_field' | 'invalid_value'; detail: unknown }
+type Converted = { ok: true; value: IdContent } | { ok: false; error: 'unknown_field' | 'invalid_value'; detail: unknown }
 
 /**
  * 名前の値を id の値に直す(レコードを書くツール)。断りの優先順: フィールド(MN3。無い・廃止 → 有効なフィールドの一覧)→ 選択肢(MN5。無い・廃止 → 有効なラベルの一覧)。

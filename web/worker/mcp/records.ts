@@ -159,8 +159,8 @@ export function registerRecordTools(server: McpServer, call: Call) {
       annotations: REPLACE,
     },
     tool(async ({ id, baseVersion: base }) => {
-      const defs = await Defs.load(call)
-      return okBody<Res<'DELETE /api/records/:recordId'>>(defs, await call(pathOf('DELETE /api/records/:recordId', { recordId: id }), { method: 'DELETE', json: { baseVersion: base } }))
+      // 断りは not_found・version_conflict だけ(名前に直す detail が無い)ので定義を読まない
+      return okBody<Res<'DELETE /api/records/:recordId'>>(null, await call(pathOf('DELETE /api/records/:recordId', { recordId: id }), { method: 'DELETE', json: { baseVersion: base } }))
     }),
   )
 
@@ -199,7 +199,8 @@ export function registerRecordTools(server: McpServer, call: Call) {
     tool(async ({ id }) => {
       const defs = await Defs.load(call)
       const list = okBody<Res<'GET /api/records/:recordId/revisions'>>(defs, await call(pathOf('GET /api/records/:recordId/revisions', { recordId: id })))
-      const tagNames = new Map(okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.id, t.name]))
+      const usesTags = list.revisions.some((x) => x.snapshot.tagIds.length > 0)
+      const tagNames = new Map(usesTags ? okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.id, t.name]) : [])
       const module = defs.moduleById(list.moduleId)
       // 履歴は廃止したフィールドの値も出す(戻すと戻る内容をそのまま見せる)
       const opts = { withArchived: true }
@@ -243,9 +244,9 @@ export function registerRecordTools(server: McpServer, call: Call) {
       annotations: REPLACE,
     },
     tool(async ({ id, version, baseVersion: base }) => {
-      const defs = await Defs.load(call)
+      // 断りは not_found・version_conflict だけ(名前に直す detail が無い)ので定義を読まない
       return okBody<Res<'POST /api/records/:recordId/restore'>>(
-        defs,
+        null,
         await call(pathOf('POST /api/records/:recordId/restore', { recordId: id }), { method: 'POST', json: { version, baseVersion: base } }),
       )
     }),
