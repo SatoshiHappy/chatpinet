@@ -20,7 +20,10 @@ const RULES = [
   ['lint を外す', /\b(?:oxlint|eslint)-disable/, 'lint の規則は外さない。規則が合わないなら .oxlintrc.json を直す(理由を書いて)'],
   ['型の検査を外す', /@ts-(?:ignore|nocheck|expect-error)/, '型の誤りは直す'],
   // どの名前の呼び出しでも(it・test・describe・suite・ctx・testInfo・test.extend の別名)、飛ばす・絞る・失敗を期待する修飾。分割代入の skip() も
-  ['テストを飛ばす', /\.(?:skip|only|skipIf|runIf|fails|fail|todo|fixme)\b\s*[(.]|(?<![.\w])skip\(\)/, 'テストを飛ばさない・絞らない'],
+  // (expect.fail・assert.fail は失敗させる確かめなので除く)
+  ['テストを飛ばす', /(?<!\b(?:expect|assert))\.(?:skip|only|skipIf|runIf|fails|fail|todo|fixme)\b\s*[(.]|(?<![.\w])skip\s*\(/, 'テストを飛ばさない・絞らない'],
+  // vitest のテストのオプション({ skip: true } など)
+  ['テストを飛ばす(オプション)', /\b(?:skip|only|todo|fails)\s*:\s*true\b/, 'テストを飛ばさない・絞らない'],
 ]
 
 /** まだの行の todo と fixme の正しい形(1 行で、題がまだの行の番号で始まり、fixme の中身は空) */
@@ -59,6 +62,11 @@ const SAMPLES = [
   ["suite.skip('x', () => {})", ['テストを飛ばす']],
   ["myTest.skip('x', async () => {})", ['テストを飛ばす']],
   ['const skipped = items.filter((x) => x.skipped)', []],
+  ["it('RW5 x', ({ skip }) => { skip('あとで') })", ['テストを飛ばす']],
+  ["it('RW5 x', { skip: true }, async () => {})", ['テストを飛ばす(オプション)']],
+  ["it('RW5 x', { fails: true }, async () => {})", ['テストを飛ばす(オプション)']],
+  ["expect.fail('ここに来ない')", []],
+  ['assert.fail()', []],
 ]
 for (const [text, want] of SAMPLES) {
   const got = escapes(text, rows)
@@ -69,29 +77,45 @@ const found = []
 
 // まだの行の一覧は減らすだけ: 線のブランチでは、main から分かれた所(merge-base)の一覧に無い番号を足せない。
 // main で足すのはオーケストレーター(共通の段)なので、main では見ない。origin/main が無い(clone する前の手元など)ときは見ないと書く
+// CI(環境変数 CI)では origin/main が無ければ落とす(CI は fetch-depth: 0 で main も取る = .github/workflows/ci.yml)
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
-let hasOrigin = true
-try {
-  git('rev-parse', '--verify', '--quiet', 'origin/main')
-} catch {
-  hasOrigin = false
+const tryGit = (...args) => {
+  try {
+    return git(...args)
+  } catch {
+    return null
+  }
 }
-if (branch === 'main') {
-  // 共通の段が足す
+const branch = tryGit('rev-parse', '--abbrev-ref', 'HEAD')
+const hasOrigin = tryGit('rev-parse', '--verify', '--quiet', 'origin/main') !== null
+if (branch === null) {
+  if (process.env.CI) throw new Error('抜け道の検査: git の作業木でない(CI では git の中で走らせる)')
+  console.log('抜け道の検査: git の作業木でないので、まだの行の一覧の増え方は見ない')
+} else if (branch === 'main') {
+  // 共通の段(オーケストレーター)が main で足す。線は main で作業しない(docs/進め方.md §1.1)
 } else if (!hasOrigin) {
+  if (process.env.CI) throw new Error('抜け道の検査: CI で origin/main が無い(checkout の fetch-depth を 0 にする)')
   console.log('抜け道の検査: origin/main が無いので、まだの行の一覧の増え方は見ない')
 } else {
-  const base = new Set(readPending(git('show', `${git('merge-base', 'HEAD', 'origin/main')}:web/${PENDING_FILE}`)))
-  for (const r of pending) if (!base.has(r)) found.push(`${PENDING_FILE}: ${r} を足した(まだの行は減らすだけ。足すのはオーケストレーターが main で行う)`)
+  const base = tryGit('merge-base', 'HEAD', 'origin/main')
+  if (base === null) throw new Error('抜け道の検査: main との分かれ目が見つからない(main に rebase する)')
+  const baseList = tryGit('show', `${base}:web/${PENDING_FILE}`)
+  if (baseList === null) throw new Error(`抜け道の検査: 分かれ目に ${PENDING_FILE} が無い(main に rebase する)`)
+  const baseRows = new Set(readPending(baseList))
+  for (const r of pending) if (!baseRows.has(r)) found.push(`${PENDING_FILE}: ${r} を足した(まだの行は減らすだけ。足すのはオーケストレーターが main で行う)`)
 }
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.wrangler', 'test-results', 'playwright-report'])
+/** どの深さでも除くフォルダー(依存・生成物)と、根の直下だけ除くフォルダー(test/ の下の同じ名前はテストとして走りうるので見る) */
+const SKIP_ANY = new Set(['node_modules', 'dist', '.wrangler'])
+const SKIP_ROOT = new Set(['test-results', 'playwright-report'])
 /** 生成したファイル(wrangler types が `eslint-disable` を書く) */
 const GENERATED = new Set(['worker-configuration.d.ts'])
 const files = readdirSync(root, { recursive: true })
   .map(String)
-  .filter((f) => !SKIP_DIRS.has(f.split(/[\\/]/)[0] ?? '')) // 根の直下だけ除く(test/ の下の同じ名前のフォルダーは見る)
+  .filter((f) => {
+    const parts = f.split(/[\\/]/)
+    return !parts.some((p) => SKIP_ANY.has(p)) && !SKIP_ROOT.has(parts[0] ?? '')
+  })
   .filter((f) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(f) && !GENERATED.has(f) && f !== join('scripts', 'check-escapes.mjs'))
 
 for (const f of files) {
@@ -101,7 +125,8 @@ for (const f of files) {
       for (const name of escapes(line)) found.push(`${f}:${i + 1} ${name}`)
     })
 }
-// テストを書いた行は一覧から消す(残すと、本物のテストを todo に戻せてしまう)
+// テストを書いた行は一覧から消す(残すと、本物のテストを todo に戻せてしまう)。行の一部(API の分だけ など)を書いたテストは、
+// 題の先頭に番号を置かず括弧の中に書く(一覧に残し、残りを書く線が題の先頭に番号を置く)
 const testText = files
   .filter((f) => /\.(?:test|spec)\.[jt]sx?$/.test(f))
   .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n'))

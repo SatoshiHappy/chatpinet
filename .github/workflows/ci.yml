@@ -24,6 +24,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # 抜け道の検査が main との分かれ目の「まだの行の一覧」と比べる(web/scripts/check-escapes.mjs)
+          fetch-depth: 0
       - uses: actions/checkout@v7
         with:
           repository: SatoshiHappy/chatpinet-docs
