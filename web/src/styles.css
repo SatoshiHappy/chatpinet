@@ -314,3 +314,14 @@ section > h2 {
 .drawer section + section {
   margin-block-start: 0.5rem;
 }
+/* ホームのウィジェット(線 2B) */
+.widgets {
+  margin-block-start: 1rem;
+}
+.widget > .hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+.widget > p:last-child {
+  margin-block-end: 0;
+}
