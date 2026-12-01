@@ -199,3 +199,18 @@ test('使えない値は、どのフィールドとタグかを出す(テーブ�
   await expect(page.getByRole('alert')).toContainText('使えないタグ: a,b')
   await expect(page.getByLabel('memo', { exact: true })).toHaveAttribute('aria-invalid', 'true')
 })
+
+test('削除: 開いた後にほかの人が消していれば、消されたと出して画面を残す(テーブル DL の DL2)', async ({ page, request }) => {
+  const suffix = Date.now().toString(36)
+  const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
+  const moduleId = await addModule(request, `e2e_dg_${suffix}`, `削除済み ${suffix}`, [])
+  const { id } = (await (await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: 'a', vals: {} } })).json()) as { id: number }
+  await page.goto(`/r/${id}`)
+  await expect(page.getByRole('heading', { name: 'a' })).toBeVisible()
+  expect((await request.delete(`/api/records/${id}`, { headers, data: { baseVersion: 1 } })).status()).toBe(200)
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: '削除' }).click()
+  await expect(page.getByRole('alert')).toContainText('見つかりません')
+  await page.waitForTimeout(2_000) // 読み直しが走るなら、その失敗で断りの文が消える
+  await expect(page.getByRole('alert')).toContainText('見つかりません')
+})

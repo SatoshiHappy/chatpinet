@@ -87,7 +87,8 @@ function ReferencedBy({ record }: { record: RecordDetail }) {
   const items = record.referencedBy.map((x) => {
     const m = all.find((y) => y.id === x.moduleId)
     const f = m?.fields.find((y) => y.id === x.fieldId)
-    return { ...x, where: [m?.label, f?.label].filter((v) => v !== undefined).join('・') }
+    const label = (d: { label: string; archived: boolean } | undefined) => (d === undefined ? undefined : d.archived ? `${d.label}(廃止)` : d.label)
+    return { ...x, where: [label(m), label(f)].filter((v) => v !== undefined).join('・') }
   })
   if (items.length === 0) return null
   return (
@@ -120,15 +121,19 @@ function Actions({ record }: { record: RecordDetail }) {
       const self = ['GET /api/records/:recordId', record.id]
       await Promise.all([
         client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== record.id }),
-        // 一覧と検索は今の画面に出ていないので、読み直しを待ってから移る(既定の読み直しは出ている読みだけ = 古い一覧で消したレコードを押せてしまう)
-        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records'], refetchType: 'all' }),
-        client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' }),
+        // 移る先のモジュールの一覧は今の画面に出ていないので、読み直しを待ってから移る(既定の読み直しは出ている読みだけ = 古い一覧で消したレコードを押せてしまう)。
+        // ほかの一覧と検索は古い印だけを付け、出すときに読み直す
+        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', record.moduleId], refetchType: 'all' }),
+        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records'] }),
+        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
       ])
       await navigate(`/m/${record.moduleId}`, { replace: true })
       client.removeQueries({ queryKey: self })
     },
-    // 断られたら今の内容を読み直す(バージョンが新しくなり、確かめてから消し直せる)
-    onError: () => client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] }),
+    // バージョンが違うと断られたら今の内容を読み直す(確かめてから消し直せる)。ほかの断り(404・通信の失敗)は読み直さず、断りの文を出したままにする
+    onError: (e) => {
+      if (e instanceof ApiError && e.body?.error === 'version_conflict') void client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
+    },
   })
   return (
     <>

@@ -64,7 +64,7 @@ function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number
       {(r) =>
         // URL のモジュールと元のレコードのモジュールが違えば作らない(URL と違うモジュールに黙って作らない)
         r.moduleId !== moduleId ? (
-          <Screen title="" back={`/m/${moduleId}`}>
+          <Screen title="複製" back={`/m/${moduleId}`}>
             <p className="error" role="alert">
               このモジュールのレコードではないので複製できません。
             </p>
@@ -164,9 +164,9 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
       // 書いたレコード・そのモジュールの一覧・検索と、関連の指す先(指される側の一覧)を読み直す(移った先の画面が古い内容を出さないよう待つ)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'] }),
-        // 一覧と検索は今の画面に出ていないので、読み直しを待つ(既定の読み直しは出ている読みだけ)
+        // そのモジュールの一覧は今の画面に出ていないので、読み直しを待つ(既定の読み直しは出ている読みだけ)。検索は古い印だけを付け、出すときに読み直す
         client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', target.moduleId], refetchType: 'all' }),
-        client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' }),
+        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
       ])
       void navigate(`/r/${written.id}`, { replace: true })
     },
