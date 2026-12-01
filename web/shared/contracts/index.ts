@@ -274,6 +274,13 @@ export const contracts = {
     query: z.strictObject({ q: searchTerms, moduleId: idParam.optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),
   },
+  // テーブル QS(線 2A)。moduleId を省くと横断
+  'POST /api/records/query': { body: lineShapes.query.body, response: json(lineShapes.query.response) },
+  // テーブル SS(線 2A)。自分の保存条件だけ
+  'GET /api/saved-searches': { response: json(lineShapes.savedSearches) },
+  'POST /api/saved-searches': { body: lineShapes.newSavedSearch, response: json(lineShapes.defined, 201) },
+  'PATCH /api/saved-searches/:savedSearchId': { body: lineShapes.updateSavedSearch, response: json(lineShapes.defined) },
+  'DELETE /api/saved-searches/:savedSearchId': { response: json(lineShapes.defined) },
   'POST /mcp': { response: { kind: 'jsonRpc' } },
 } as const satisfies Record<string, Contract>
 
