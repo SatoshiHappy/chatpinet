@@ -288,6 +288,10 @@ export const contracts = {
   // テーブル HD(線 2B)。誰でもどのユーザーの分でも書ける(要求 R4)
   'GET /api/users': { response: json(lineShapes.users) },
   'PUT /api/users/:userId/hidden-modules': { body: lineShapes.hiddenModules, response: json(lineShapes.defined) },
+  // テーブル BK(線 3A)。MCP の create_records が呼ぶ
+  'POST /api/modules/:moduleId/records/bulk': { body: lineShapes.bulk.body, response: json(lineShapes.bulk.response, 201) },
+  // 消したレコードを探す(線 3A。データモデル §2.14)。MCP の list_deleted_records が呼ぶ
+  'GET /api/deleted-records': { query: lineShapes.deletedRecords.query, response: json(lineShapes.deletedRecords.response) },
   'POST /mcp': { response: { kind: 'jsonRpc' } },
 } as const satisfies Record<string, Contract>
 
