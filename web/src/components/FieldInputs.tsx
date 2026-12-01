@@ -1,4 +1,4 @@
-// レコードのフォームの入力の部品(型ごとの入力欄・補足・タグ・関連)。値の形は src/lib/vals.ts、値の検査はサーバー(テーブル VL)
+// レコードのフォームの入力の部品(型ごとの入力欄・補足・タグ・関連)と、詳細の画面と共用の補足の見出し(NoteSummary)。値の形は src/lib/vals.ts、値の検査はサーバー(テーブル VL)
 import { useMemo, useState, type ReactNode } from 'react'
 import { MULTI_MAX, RATING_MAX, RATING_MIN, TRISTATE_VALUES } from '../../shared/field-types'
 import { useRecords } from '../lib/queries'
@@ -94,7 +94,7 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
 }
 
 /** 値の無い関連(描画のたびに同じ配列 = useMemo の依存が変わらない) */
-const NO_IDS: number[] = []
+const NO_IDS: readonly number[] = []
 const initialIds = (initial: FieldInput) => (Array.isArray(initial) ? initial : initial === '' ? [] : [Number(initial)])
 /** 候補に出す選択肢: 有効なもの と、開いた時に選んであった廃止したもの(テーブル VS の VS5・VS6) */
 const shownOptions = (field: Field, initial: FieldInput) => field.options.filter((o) => !o.archived || initialIds(initial).includes(o.id))

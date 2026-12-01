@@ -52,7 +52,7 @@ export function NewRecord() {
   const raw = useSearchParams()[0].get('copy')
   if (raw !== null) return <CopyRecord key={raw} moduleId={moduleId} recordId={Number(raw)} />
   return (
-    // key: 別のモジュールの作る画面・別のレコードの直す・複製の画面へ移ったら、開いた時の内容を作り直す(下の WithModule・RecordForm も作り直される)
+    // key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す(下の RecordForm も作り直される。直す・複製の画面は WithRecord・CopyRecord の key が同じ役)
     <WithModule key={moduleId} moduleId={moduleId} back={`/m/${moduleId}`}>
       {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId, copyOf: null }, mod, null)} />}
     </WithModule>
@@ -115,7 +115,7 @@ function WithRecord({ recordId, children }: { recordId: number; children: (r: Re
 function WithModule({ moduleId, back, children }: { moduleId: number; back: string; children: (mod: Module) => ReactNode }) {
   const modules = useModule(moduleId)
   // 一度フォームを出したら、読み直しで定義が消えても(モジュールの廃止など)開いた時の定義でフォームを出し続ける(入力を消さない)。
-  // 別のモジュール・レコードへ移ったら key で作り直す
+  // 別のモジュール・レコードへ移ったら、呼び手の key(NewRecord の WithModule・EditRecord の WithRecord・CopyRecord)で作り直す
   const [shown, setShown] = useState<Module | null>(null)
   const live = modules.module
   if (live && shown === null) setShown(live)

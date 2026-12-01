@@ -115,7 +115,7 @@ function Actions({ record }: { record: RecordDetail }) {
   const client = useQueryClient()
   /**
    * 消せた後(もう消されていた = DL2 も、消したいという結果は同じなので同じに扱う)は一覧へ移る。
-   * 移る先の一覧の読み直しを待つ(古い一覧で消したレコードを押せないよう)。消したレコードの読みは読み直さずに捨てる(読み直すと 404 を出すため)
+   * 移る先の一覧と、出ているレコードの読み(指していたレコード)の読み直しを待つ(古い一覧で消したレコードを押せないよう)。消したレコードの読みは読み直さずに捨てる(読み直すと 404 を出すため)
    */
   const gone = async () => {
     const { records, list } = refreshAfterWrite(client, record.moduleId, record.id)
