@@ -1,7 +1,7 @@
 // MCP(基盤 §5): 受け付けの判定(テーブル EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
 import { assert, beforeEach, describe, expect, it } from 'vitest'
-import { addModule, request, serveTestCerts } from './helpers'
-import { markDeleted, query } from './db'
+import { addModule, deleteRecord, request, serveTestCerts } from './helpers'
+import { query } from './db'
 
 let rpcId = 0
 beforeEach(() => serveTestCerts())
@@ -77,7 +77,7 @@ describe('MCP', () => {
     await addModule('mcp_rev', ['area'])
     const created = await callTool('create_record', { module: 'mcp_rev', title: 'はじめ', values: { area: '赤坂' } })
     const { id } = (created.payload as { body: { id: number } }).body
-    await markDeleted(id) // 消す API(線 1B)が main に入ったら API に替える
+    await deleteRecord(id)
     expect((await callTool('get_record', { id })).isError).toBe(true)
 
     const list = await callTool('list_revisions', { id })

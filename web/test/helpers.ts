@@ -117,3 +117,11 @@ export async function moduleDef(moduleId: number) {
   if (!m) throw new Error('moduleDef: 無い')
   return m
 }
+
+/** レコードを消す(API で。今の version を読んで渡す = テーブル DL の DL4)。消した後の version を返す */
+export async function deleteRecord(recordId: number) {
+  const { version } = await (await request(`/api/records/${recordId}`)).json<{ version: number }>()
+  const res = await request(`/api/records/${recordId}`, json('DELETE', { baseVersion: version }))
+  if (res.status !== 200) throw new Error(`deleteRecord: ${res.status} ${await res.text()}`)
+  return (await res.json<{ version: number }>()).version
+}

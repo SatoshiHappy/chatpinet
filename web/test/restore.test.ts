@@ -1,7 +1,6 @@
 // テーブル RS(レコードを戻す。データモデル §2.5)と履歴の一覧(§2 の 10・11)
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addField, addModule, json, moduleDef, request, serveTestCerts } from './helpers'
-import { markDeleted } from './db'
+import { addField, addModule, deleteRecord, json, moduleDef, request, serveTestCerts } from './helpers'
 import type { Res } from '../shared/contracts'
 
 beforeEach(() => serveTestCerts())
@@ -103,7 +102,7 @@ describe('テーブル RS', () => {
   it('RS5 消したレコードを戻す(履歴の一覧も読める)→ deleted_at を外し、一覧・詳細・検索に戻る', async () => {
     const { moduleId } = await addModule('rs5_deleted')
     const { id } = await create(moduleId, { title: 'けしたれこーど', vals: {} })
-    const base = await markDeleted(id)
+    const base = await deleteRecord(id)
     expect((await request(`/api/records/${id}`)).status).toBe(404)
     const list = await revisions(id)
     expect(list).toMatchObject({ recordId: id, moduleId, version: base, deleted: true })
@@ -129,7 +128,7 @@ describe('テーブル RS', () => {
     await update(id, { title: 'b', baseVersion: 1 })
     expect((await request(`/api/options/${optionA}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect((await request(`/api/fields/${fieldIds.memo}`, json('PATCH', { archived: true }))).status).toBe(200)
-    await markDeleted(t1.id)
+    await deleteRecord(t1.id)
 
     expect((await restore(id, { version: 1, baseVersion: 2 })).status).toBe(200)
     const rec = await (await request(`/api/records/${id}`)).json<{ vals: unknown; refs: unknown }>()
