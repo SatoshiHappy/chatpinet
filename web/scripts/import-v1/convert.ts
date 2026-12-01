@@ -10,7 +10,7 @@
 // - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空
 // - 履歴: レコードごとに version 1・import の 1 行(時刻は取り込みの時刻)。id はレコードの id の順に 1 から。レコードの version は 1 にする
 // - 捨てるもの: レコードの持ち主(§3)。保存条件は条件木の形が決まるまで移さず、件数だけ返す(引き継ぎ_4A)
-// 出力は v1 のファイルの行の並びによらない(レコードは id の順に見る)
+// レコードは id の順に見る(振る選択肢と履歴の id が records.jsonl の行の並びによらない)
 import { z } from 'zod'
 import { contracts, lineShapes } from '../../shared/contracts'
 import { revisionSnapshot } from '../../shared/contracts/snapshot'
@@ -193,7 +193,7 @@ export function convertV1(files: V1Files, now: string): Converted {
 
   // ---- 選択肢: 今の選択肢を行にし、レコードに残っていて今の選択肢に無い文字は廃止した選択肢の行にする(§4。値を失わない) ----
   const records = lines('records', v1Rows.records).sort((a, b) => a.row.id - b.row.id) // 振る id をファイルの並びによらせない
-  const extras = new Map<number, string[]>() // フィールドの id → 今の選択肢に無い値(出た順)
+  const extras = new Map<number, string[]>() // フィールドの id → 今の選択肢に無い値(レコードの id の順に出た順)
   for (const { row } of records) {
     const moduleId = moduleIds.get(row.module)
     if (moduleId === undefined) continue
