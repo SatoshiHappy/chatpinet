@@ -17,6 +17,7 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     setupFiles: ['./test/apply-migrations.ts'],
     // 結合テストは HTTP と DO の往復を何度も含む
-    testTimeout: 20_000,
+    // 並列の線が同じ PC で走ると遅くなる(負荷の高い時に 20 秒を超えた)
+    testTimeout: 60_000,
   },
 })
