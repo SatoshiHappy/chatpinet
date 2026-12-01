@@ -1,7 +1,6 @@
 // テーブル VS(見え方。データモデル §2.7)。VS1・VS2 の管理の画面とメニューは線 1A、VS3〜VS8 の詳細とフォームは線 1B。
-// 定義(フィールド・選択肢)は API で作る。廃止(VS4・VS6)と一覧の列は線 1A の API がまだ無いので、画面が読む GET /api/modules の応答を書き換えて作る
-// (サーバーは廃止したものも値の検査で実在として通す = データモデル §2 の 9 なので、保存の結果は本物と同じ)
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+// VS3〜VS8 の定義(フィールド・選択肢・廃止・一覧の列)は API で作る
+import { expect, test, type APIRequestContext } from '@playwright/test'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 import type { Res } from '../shared/contracts'
 
@@ -27,14 +26,10 @@ async function deleteRecord(request: APIRequestContext, id: number) {
   const { version } = await getRecord(request, id)
   expect((await request.delete(`/api/records/${id}`, { headers, data: { baseVersion: version } })).status()).toBe(200)
 }
-/** 画面が読む定義を書き換える(廃止・一覧の列を作る) */
-async function patchModule(page: Page, moduleId: number, edit: (m: Module) => void) {
-  await page.route('**/api/modules', async (route) => {
-    const res = await route.fetch()
-    const body = (await res.json()) as Res<'GET /api/modules'>
-    for (const m of body.modules) if (m.id === moduleId) edit(m)
-    await route.fulfill({ response: res, json: body })
-  })
+/** 定義を直す(廃止・一覧の列。テーブル DF) */
+async function patch(request: APIRequestContext, path: string, data: unknown) {
+  const res = await request.patch(path, { headers, data })
+  expect(res.status(), `${path} ${await res.text()}`).toBe(200)
 }
 const exact = { exact: true }
 
@@ -100,9 +95,8 @@ test('VS3 有効なフィールドは詳細とフォームに出る(全部の型
   await addField(request, moduleId, { name: 'water', label: '水風呂', type: 'tristate' })
   await addField(request, moduleId, { name: 'area', label: '地方', type: 'enum', config: { multiple: false }, options: ['関東', '東海'] })
   await addField(request, moduleId, { name: 'kinds', label: '種類', type: 'enum', config: { multiple: true }, options: ['ドライ', 'ミスト', '塩'] })
-  await patchModule(page, moduleId, (m) => {
-    for (const f of m.fields) if (f.id === price || f.id === memo) f.listOrder = f.id === price ? 1 : 0
-  })
+  await patch(request, `/api/fields/${memo}`, { listOrder: 0 })
+  await patch(request, `/api/fields/${price}`, { listOrder: 1 })
 
   await page.goto(`/m/${moduleId}/new`)
   await page.getByLabel('タイトル').fill('しきじ')
@@ -151,9 +145,7 @@ test('VS4 廃止したフィールドは詳細とフォームに出ず、保存�
   const live = await addField(request, moduleId, { name: 'live', label: '生きている', type: 'text' })
   const old = await addField(request, moduleId, { name: 'old', label: '古い項目', type: 'text' })
   const id = await addRecord(request, moduleId, { title: 'a', vals: { [live]: '今', [old]: '残る値' }, notes: { [old]: '残る補足' } })
-  await patchModule(page, moduleId, (m) => {
-    for (const f of m.fields) if (f.id === old) f.archived = true
-  })
+  await patch(request, `/api/fields/${old}`, { archived: true })
 
   await page.goto(`/r/${id}`)
   await expect(page.getByText('今', exact)).toBeVisible()
@@ -188,9 +180,7 @@ test('VS6 廃止した選択肢は、選んであるときだけ「廃止」と�
   const opts = (await moduleDef(request, moduleId)).fields.flatMap((f) => f.options)
   const opt = (label: string) => opts.find((o) => o.label === label)?.id ?? 0
   const id = await addRecord(request, moduleId, { title: 'a', vals: { [color]: opt('青'), [tags]: [opt('甲')] } })
-  await patchModule(page, moduleId, (m) => {
-    for (const f of m.fields) for (const o of f.options) if (['青', '緑', '甲', '乙'].includes(o.label)) o.archived = true
-  })
+  for (const label of ['青', '緑', '甲', '乙']) await patch(request, `/api/options/${opt(label)}`, { archived: true })
 
   await page.goto(`/r/${id}`)
   await expect(page.locator('main dl').getByText('青(廃止)', exact)).toBeVisible()
