@@ -14,6 +14,8 @@ import { blankImport, json, ORIGIN } from './helpers'
 const T0 = '2026-08-30T00:00:00Z'
 const T1 = '2026-09-01T12:34:56.789012+09:00'
 const NOW = '2026-12-01T00:00:00.000Z'
+/** v1 のユーザー名 → メール(スクリプトの --owner) */
+const OWNERS = { someone: 'someone@example.com' }
 const jsonl = (rows: object[]) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n'
 
 /** v1 の書き出しの見本(作った値。backup.py の _export_* と同じキー) */
@@ -62,7 +64,46 @@ function sample(): Record<keyof V1Files, object[]> {
       { id: 108, module: 'books', owner: 'someone', title: '消した本', body: '', tags: ['名作'], values: { genre: 'エッセイ' }, notes: {}, version: 2, deleted_at: T1, ...times },
       { id: 200, module: 'old_notes', owner: 'someone', title: 'メモ', body: '', tags: [], values: { kind: 'A' }, notes: {}, version: 1, deleted_at: null, ...times },
     ],
-    saved_searches: [{ id: 1, owner: 'someone', name: '名作', module: 'books', condition: {}, sort_field: 'updated_at', sort_direction: 'desc', show_on_home: true, home_count: 5, sort_order: 0, ...times }],
+    saved_searches: [
+      {
+        id: 1,
+        owner: 'someone',
+        name: '名作',
+        module: 'books',
+        condition: {
+          op: 'and',
+          children: [
+            { op: 'tag', value: '名作' },
+            { op: 'eq', field: 'genre', value: '小説' },
+            { op: 'gte', field: 'pages', value: 100 },
+            { op: 'state', field: 'owned', states: ['yes', 'blank'] },
+            { op: 'contains', field: 'title', value: '本' },
+          ],
+        },
+        sort_field: 'pages',
+        sort_direction: 'asc',
+        show_on_home: true,
+        home_count: 5,
+        sort_order: 0,
+        ...times,
+      },
+      // 横断(OR と否定)・home_count の上限
+      {
+        id: 2,
+        owner: 'someone',
+        name: '横断',
+        module: null,
+        condition: { op: 'or', children: [{ op: 'and', children: [{ op: 'text', value: '北欧' }] }, { op: 'and', children: [{ op: 'not_tag', value: '再読' }] }] },
+        sort_field: 'title',
+        sort_direction: 'desc',
+        show_on_home: false,
+        home_count: 50,
+        sort_order: 1,
+        ...times,
+      },
+      // 今の選択肢に無い値(漫画)→ 廃止した選択肢の行(レコードの値の後)
+      { id: 4, owner: 'someone', name: '漫画以外', module: 'books', condition: { op: 'and', children: [{ op: 'ne', field: 'genre', value: '漫画' }] }, sort_field: 'updated_at', sort_direction: 'desc', show_on_home: false, home_count: 3, sort_order: 2, ...times },
+    ],
   }
 }
 const filesOf = (s: Record<keyof V1Files, object[]>): V1Files =>
@@ -78,9 +119,9 @@ async function template(name: string): Promise<Snapshot> {
 }
 
 /** 取り込ませた DO の API を呼ぶ(Worker が確かめたメールを渡す道と同じヘッダー) */
-async function call(name: string, path: string, init: RequestInit = {}) {
+async function call(name: string, path: string, init: RequestInit = {}, as = 'alice@example.com') {
   const headers = new Headers(init.headers)
-  headers.set(STORE_USER_HEADER, 'alice@example.com')
+  headers.set(STORE_USER_HEADER, as)
   headers.set(CONTRACT_VERSION_HEADER, CONTRACT_VERSION)
   headers.set('origin', ORIGIN)
   return storeStub(env, name).fetch(new Request(`${ORIGIN}${path}`, { ...init, headers }))
@@ -94,9 +135,8 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     // レコードを id の逆の順に並べる(取り込みファイルは id の順に組む = ファイルの並びに頼らない)
     const s = sample()
     s.records.reverse()
-    const converted = convertV1(filesOf(s), NOW)
+    const converted = convertV1(filesOf(s), NOW, OWNERS)
     expect(converted.issues).toEqual([])
-    expect(converted.savedSearches).toBe(1)
     snap = await buildSnapshot(await template('main-70'), converted.tables, NOW)
     await env.OPS.put(`imports/${STORE}.json`, JSON.stringify(snap))
     await storeStub(env, STORE).exportNow() // 起きると取り込む
@@ -108,7 +148,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     expect(await queryIn(STORE, "SELECT value FROM _chatpinet_meta WHERE key = 'source'")).toEqual([{ value: 'v1' }])
   })
 
-  it('件数: 定義・タグ・レコード・履歴(保存条件と人は移さない)', async () => {
+  it('件数: 定義・タグ・レコード・履歴・保存条件・保存条件の持ち主', async () => {
     const count = async (table: string) => Number((await queryIn(STORE, `SELECT count(*) AS n FROM ${table}`))[0]?.n)
     expect({
       module: await count('module'),
@@ -120,7 +160,8 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       record_tag: await count('record_tag'),
       record_revision: await count('record_revision'),
       saved_search: await count('saved_search'),
-    }).toEqual({ module: 2, block: 2, field: 7, field_option: 4, tag: 3, record: 4, record_tag: 3, record_revision: 4, saved_search: 0 })
+      user: await count('user'),
+    }).toEqual({ module: 2, block: 2, field: 7, field_option: 5, tag: 3, record: 4, record_tag: 3, record_revision: 4, saved_search: 3, user: 1 })
   })
 
   it('モジュール・フィールド・選択肢: v1 の id を保ち、廃止を保ち、今の選択肢に無い値は廃止した選択肢になる', async () => {
@@ -146,7 +187,55 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       [1, '小説', false, 1],
       [2, '技術', false, 2],
       [3, 'エッセイ', true, 3],
+      [4, '漫画', true, 4],
     ])
+  })
+
+  it('保存条件: 持ち主のメールのユーザーに付き、名前は id に直り(enum は選択肢・タグは id・並びはフィールドの id)、そのまま探せる', async () => {
+    const res = await call(STORE, '/api/saved-searches', {}, 'someone@example.com')
+    expect(res.status).toBe(200)
+    const { savedSearches } = await res.json<{ savedSearches: { id: number; name: string; moduleId: number | null; condition: { op: string; children: unknown[] }; sortField: string | null; sortDirection: string; showOnHome: boolean; homeCount: number; sortOrder: number }[] }>()
+    expect(savedSearches).toEqual([
+      {
+        id: 1,
+        name: '名作',
+        moduleId: 3,
+        condition: {
+          op: 'and',
+          children: [
+            { op: 'tag', tagId: 1 },
+            { op: 'eq', field: 14, value: 1 },
+            { op: 'gte', field: 11, value: 100 },
+            { op: 'state', field: 13, states: ['yes', 'blank'] },
+            { op: 'contains', field: 'title', value: '本' },
+          ],
+        },
+        sortField: '11',
+        sortDirection: 'asc',
+        showOnHome: true,
+        homeCount: 5,
+        sortOrder: 0,
+      },
+      {
+        id: 2,
+        name: '横断',
+        moduleId: null,
+        condition: { op: 'or', children: [{ op: 'and', children: [{ op: 'text', value: '北欧' }] }, { op: 'and', children: [{ op: 'not_tag', tagId: 2 }] }] },
+        sortField: 'title',
+        sortDirection: 'desc',
+        showOnHome: false,
+        homeCount: 50,
+        sortOrder: 1,
+      },
+      { id: 4, name: '漫画以外', moduleId: 3, condition: { op: 'and', children: [{ op: 'ne', field: 14, value: 4 }] }, sortField: 'updated_at', sortDirection: 'desc', showOnHome: false, homeCount: 3, sortOrder: 2 },
+    ])
+    // ほかの人には出ない(保存条件はユーザーごと)
+    expect((await (await call(STORE, '/api/saved-searches')).json<{ savedSearches: unknown[] }>()).savedSearches).toEqual([])
+    // 移した条件でそのまま探せる(テーブル CD を通る)
+    const first = savedSearches[0]
+    const q = await call(STORE, '/api/records/query', json('POST', { moduleId: first?.moduleId, condition: first?.condition, sortField: first?.sortField, sortDirection: first?.sortDirection }), 'someone@example.com')
+    expect(q.status).toBe(200)
+    expect((await q.json<{ records: { id: number }[] }>()).records.map((r) => r.id)).toEqual([100])
   })
 
   it('レコード: 値は id のキー・選択肢は id・補足・タグ。version 1 で、時刻は同じ時刻を UTC の形で', async () => {
@@ -204,7 +293,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     expect(await queryIn(STORE, "SELECT name, seq FROM sqlite_sequence WHERE name IN ('module', 'block', 'field', 'field_option', 'tag', 'record_revision') ORDER BY name")).toEqual([
       { name: 'block', seq: 5 },
       { name: 'field', seq: 20 },
-      { name: 'field_option', seq: 4 },
+      { name: 'field_option', seq: 5 },
       { name: 'module', seq: 7 },
       { name: 'record_revision', seq: 6 },
       { name: 'tag', seq: 9 },
@@ -224,7 +313,7 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
     )
     const files = filesOf(s)
     files.blocks += '{ 壊れた JSON\n'
-    const { issues } = convertV1(files, NOW)
+    const { issues } = convertV1(files, NOW, OWNERS)
     expect(issues.map((i) => i.at)).toEqual([
       'modules.jsonl:3', // 名前の形・空のラベル
       'blocks.jsonl:3', // JSON でない
@@ -247,10 +336,49 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
     const names = Array.from({ length: 51 }, (_, i) => `t${i}`)
     s.tags.push(...names.map((name, i) => ({ id: 1000 + i, name, created_at: T0, updated_at: T0 })))
     s.records.push({ id: 400, module: 'books', owner: 'x', title: 't', body: '', tags: names, values: {}, notes: {}, version: 1, deleted_at: null, created_at: T0, updated_at: T0 })
-    expect(convertV1(filesOf(s), NOW).issues).toEqual([{ at: 'records.jsonl:5.tags', message: 'タグは 50 個まで(51 個)' }])
+    expect(convertV1(filesOf(s), NOW, OWNERS).issues).toEqual([{ at: 'records.jsonl:5.tags', message: 'タグは 50 個まで(51 個)' }])
     const fifty = sample()
     fifty.tags.push(...names.slice(0, 50).map((name, i) => ({ id: 1000 + i, name, created_at: T0, updated_at: T0 })))
     fifty.records.push({ id: 400, module: 'books', owner: 'x', title: 't', body: '', tags: names.slice(0, 50), values: {}, notes: {}, version: 1, deleted_at: null, created_at: T0, updated_at: T0 })
-    expect(convertV1(filesOf(fifty), NOW).issues).toEqual([])
+    expect(convertV1(filesOf(fifty), NOW, OWNERS).issues).toEqual([])
+  })
+
+  it('保存条件: 日付の葉・home_count 51 以上・持ち主のメールが無い・無いタグとフィールド・横断のフィールド・テーブル CD に通らない条件と並びは止める', () => {
+    const s = sample()
+    const base = { owner: 'someone', module: 'books', sort_field: 'updated_at', sort_direction: 'desc', show_on_home: false, home_count: 5, sort_order: 9, created_at: T0, updated_at: T0 }
+    const leaf = (l: object) => ({ op: 'and', children: [l] })
+    s.saved_searches.push(
+      { ...base, id: 10, name: '日付', condition: leaf({ op: 'gte', field: 'created_at', value: '2026-01-01T00:00:00Z' }) },
+      { ...base, id: 11, name: '多い', condition: leaf({ op: 'text', value: 'a' }), home_count: 51 },
+      { ...base, id: 12, name: '持ち主', owner: 'stranger', condition: leaf({ op: 'text', value: 'a' }) },
+      { ...base, id: 13, name: 'タグ', condition: leaf({ op: 'tag', value: '無いタグ' }) },
+      { ...base, id: 14, name: 'フィールド', condition: leaf({ op: 'eq', field: 'nope', value: 'a' }) },
+      { ...base, id: 15, name: '横断', module: null, condition: leaf({ op: 'eq', field: 'author', value: 'a' }) },
+      { ...base, id: 16, name: '演算子', condition: leaf({ op: 'contains', field: 'pages', value: '1' }) },
+      { ...base, id: 17, name: '並び', condition: leaf({ op: 'text', value: 'a' }), sort_field: 'owned' },
+    )
+    expect(convertV1(filesOf(s), NOW, OWNERS).issues.map((i) => i.at)).toEqual([
+      'saved_searches.jsonl:4.condition.children.0', // 日付の葉
+      'saved_searches.jsonl:5', // home_count 51(契約の形)
+      'saved_searches.jsonl:6.owner',
+      'saved_searches.jsonl:7.condition.children.0',
+      'saved_searches.jsonl:8.condition.children.0.field',
+      'saved_searches.jsonl:9.condition.children.0.field',
+      'saved_searches.jsonl:10.condition.children.0.op', // op_not_allowed(テーブル CD)
+      'saved_searches.jsonl:11.sortField', // 並べられない対象(テーブル CD)
+    ])
+  })
+
+  it('保存条件: 別の持ち主を同じメールにして名前が重なれば止める(SS3)', () => {
+    const s = sample()
+    s.saved_searches.push({ id: 20, owner: 'other', name: '名作', module: null, condition: { op: 'and', children: [] }, sort_field: 'updated_at', sort_direction: 'desc', show_on_home: false, home_count: 5, sort_order: 0, created_at: T0, updated_at: T0 })
+    expect(convertV1(filesOf(s), NOW, { ...OWNERS, other: 'someone@example.com' }).issues).toEqual([
+      { at: 'saved_searches.jsonl:4.name', message: 'someone@example.com の保存条件に同じ名前 名作 がある(--owner で同じメールにした持ち主どうしで重なる)' },
+    ])
+    expect(convertV1(filesOf(s), NOW, { ...OWNERS, other: 'other@example.com' }).issues).toEqual([])
+  })
+
+  it('保存条件: 持ち主のメールは小文字のメールの形', () => {
+    expect(convertV1(filesOf(sample()), NOW, { someone: 'Someone@Example.com' }).issues.map((i) => i.at)).toEqual(['saved_searches.jsonl:1.owner', 'saved_searches.jsonl:2.owner', 'saved_searches.jsonl:3.owner'])
   })
 })

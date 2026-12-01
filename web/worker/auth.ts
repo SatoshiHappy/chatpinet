@@ -6,7 +6,7 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jos
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 import { nowIso } from '../shared/dates'
 import { transactOk, type StoreDb } from './db/run'
-import { insertUser, userByEmail } from './db/users'
+import { insertUser, nameOf, userByEmail } from './db/users'
 import { errorResponse } from './http/define'
 import { STORE_USER_HEADER, VIA_HEADER } from './http/via'
 import type { AppEnv } from './types'
@@ -54,9 +54,6 @@ export async function verifiedEmail(token: string | undefined, teamDomain: strin
 }
 
 const csrfCheck = csrf()
-
-/** 新しい人の名前(メールの @ の前) */
-const nameOf = (email: string) => email.split('@')[0] || email
 
 /** EN4: Hono の csrf(体が form の形の状態を変える要求の Origin を見る)を通るか。外れると csrf は HTTPException の 403 を投げる */
 async function passesCsrf(c: Context<AppEnv>): Promise<boolean> {

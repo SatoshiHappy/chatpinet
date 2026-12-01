@@ -9,10 +9,15 @@
 // - 時刻は toISOString の形(新しい方はミリ秒まで持つので、v1 のマイクロ秒は切る)
 // - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空
 // - 履歴: レコードごとに version 1・import の 1 行(時刻は取り込みの時刻)。id はレコードの id の順に 1 から。レコードの version は 1 にする
-// - 捨てるもの: レコードの持ち主(§3)。保存条件は条件木の形が決まるまで移さず、件数だけ返す(引き継ぎ_4A)
+// - 保存条件: 条件木と sort_field の名前を id に直し(enum の値は選択肢の id・タグは id)、API と同じ形(lineShapes.newSavedSearch)とテーブル CD
+//   (worker/services/condition.ts の conditionIssues)を通す。日付の葉と home_count 51 以上は止める(§4)。持ち主は v1 のユーザー名 → メール
+//   (owners。スクリプトの --owner)で user の行を作って付ける(メールはリポジトリに書かない)
+// - 捨てるもの: レコードの持ち主(§3)
 // レコードは id の順に見る(振る選択肢と履歴の id が records.jsonl の行の並びによらない)
 import { z } from 'zod'
 import { contracts, lineShapes } from '../../shared/contracts'
+import { nameOf } from '../../worker/db/users'
+import { conditionIssues, type ConditionField } from '../../worker/services/condition'
 import { revisionSnapshot } from '../../shared/contracts/snapshot'
 import { NOTE_MAX, TAG_NAME_MAX, TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
 
@@ -25,8 +30,10 @@ export type Row = Record<string, string | number | null>
 /** 表の名前 → 行(列の名前 → 値) */
 export type TableRows = Record<string, Row[]>
 export type Issue = { at: string; message: string }
-/** issues が空のときだけ tables を使う。保存条件は条件木の形が決まるまで移さず、件数だけ返す(引き継ぎ_4A) */
-export type Converted = { tables: TableRows; issues: Issue[]; savedSearches: number }
+/** issues が空のときだけ tables を使う */
+export type Converted = { tables: TableRows; issues: Issue[] }
+/** v1 のユーザー名 → 新しい方のメール(保存条件の持ち主) */
+export type Owners = Readonly<Record<string, string>>
 
 // ---- v1 の行の形(backup.py の _export_* と同じキー) ----
 const v1Id = z.number().int().positive()
@@ -64,8 +71,25 @@ const v1Rows = {
     created_at: at,
     updated_at: at,
   }),
-  saved_searches: z.record(z.string(), z.unknown()),
+  saved_searches: z.strictObject({
+    id: v1Id,
+    owner: z.string(),
+    name: z.string(),
+    module: z.string().nullable(),
+    condition: z.unknown(),
+    sort_field: z.string(),
+    sort_direction: z.enum(['asc', 'desc']),
+    show_on_home: z.boolean(),
+    home_count: int,
+    sort_order: int,
+    created_at: at,
+    updated_at: at,
+  }),
 }
+/** v1 の条件木の葉のうち、フィールドを指すもの(v1 の condition.py) */
+const V1_FIELD_OPS = new Set(['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'not_contains', 'state'])
+/** 新しい方のメール(user の CHECK と同じく小文字) */
+const email = z.string().regex(/^[^\s@]+@[^\s@]+$/).refine((e) => e === e.toLowerCase(), '小文字で書く')
 /** v1 の config(v1 の field_types.py: enum = { choices }・ほかは空) */
 const v1EnumConfig = z.strictObject({ choices: z.array(z.string()).min(1) })
 const v1EmptyConfig = z.strictObject({})
@@ -77,7 +101,7 @@ const recordBody = contracts['POST /api/modules/:moduleId/records'].body
 
 type FieldInfo = { id: number; moduleId: number; type: string; config: FieldConfig; choices: string[] }
 
-export function convertV1(files: V1Files, now: string): Converted {
+export function convertV1(files: V1Files, now: string, owners: Owners = {}): Converted {
   const issues: Issue[] = []
   const fail = (where: string, message: string): false => (issues.push({ at: where, message }), false)
   const bad = (where: string, message: string): null => (fail(where, message), null)
@@ -114,7 +138,18 @@ export function convertV1(files: V1Files, now: string): Converted {
   }
 
   const rows = (): Row[] => []
-  const tables = { module: rows(), block: rows(), field: rows(), field_option: rows(), tag: rows(), record: rows(), record_tag: rows(), record_revision: rows() } satisfies TableRows
+  const tables = {
+    module: rows(),
+    block: rows(),
+    field: rows(),
+    field_option: rows(),
+    tag: rows(),
+    record: rows(),
+    record_tag: rows(),
+    record_revision: rows(),
+    user: rows(),
+    saved_search: rows(),
+  } satisfies TableRows
 
   // ---- モジュール ----
   const moduleIds = new Map<string, number>()
@@ -205,6 +240,19 @@ export function convertV1(files: V1Files, now: string): Converted {
       extras.set(f.id, list)
     }
   }
+  // 保存条件の enum の一致・一致しないの値も、今の選択肢に無ければ廃止した選択肢にする(§4。レコードの値の後に足す)
+  const savedSearches = lines('saved_searches', v1Rows.saved_searches).sort((a, b) => a.row.id - b.row.id)
+  for (const { row } of savedSearches) {
+    const moduleId = row.module === null ? undefined : moduleIds.get(row.module)
+    if (moduleId === undefined) continue
+    for (const leaf of v1Leaves(row.condition)) {
+      const f = typeof leaf.field === 'string' ? fields.get(key(moduleId, leaf.field)) : undefined
+      if (f?.type !== 'enum' || (leaf.op !== 'eq' && leaf.op !== 'ne') || typeof leaf.value !== 'string' || f.choices.includes(leaf.value)) continue
+      const list = extras.get(f.id) ?? []
+      if (!list.includes(leaf.value)) list.push(leaf.value)
+      extras.set(f.id, list)
+    }
+  }
   const optionIds = new Map<number, Map<string, number>>() // フィールドの id → ラベル → 選択肢の id
   const optionIdSets = new Map<number, ReadonlySet<number>>() // フィールドの id → 選択肢の id(値の検査に渡す)
   let nextOption = 1
@@ -281,5 +329,102 @@ export function convertV1(files: V1Files, now: string): Converted {
     })
   }
 
-  return { tables, issues, savedSearches: lines('saved_searches', v1Rows.saved_searches).length }
+  // ---- 保存条件(名前を id に直し、API と同じ形とテーブル CD を通す = §4) ----
+  const fieldsById = new Map<number, ConditionField & { moduleId: number }>()
+  for (const f of fields.values()) fieldsById.set(f.id, { moduleId: f.moduleId, type: f.type, optionIds: optionIdSets.get(f.id) ?? new Set() })
+  const allTagIds = new Set(tagIds.values())
+  const userIds = new Map<string, number>() // メール → user の id
+  const namesOfUser = new Set<string>() // メール + 名前(テーブル SS の SS3 = 同じユーザーの中で名前が重ならない。v1 の別の持ち主を同じメールにしたときに重なりうる)
+  for (const { where, row } of savedSearches) {
+    const ownerEmail = owners[row.owner]
+    const okOwner = ownerEmail === undefined ? fail(`${where}.owner`, `持ち主 ${row.owner} のメールが無い(--owner ${row.owner}=<メール> で渡す)`) : passes(email, ownerEmail, `${where}.owner`)
+    const moduleId = row.module === null ? null : moduleOf(row.module, `${where}.module`)
+    if (row.module !== null && moduleId === null) continue
+    const condition = toNewCondition(row.condition, moduleId, `${where}.condition`)
+    const sortField = toNewSortField(row.sort_field, moduleId, `${where}.sort_field`)
+    const created = iso(row.created_at, `${where}.created_at`)
+    const updated = iso(row.updated_at, `${where}.updated_at`)
+    if (condition === null || sortField === null || !okOwner || ownerEmail === undefined || !created || !updated) continue
+    const body = { name: row.name, moduleId, condition, sortField, sortDirection: row.sort_direction, showOnHome: row.show_on_home, homeCount: row.home_count, sortOrder: row.sort_order }
+    if (!passes(lineShapes.newSavedSearch, body, where)) continue
+    const parsed = lineShapes.newSavedSearch.parse(body) // 上の passes で通った形(値は変わらない)
+    const fieldsOfModule = new Map([...fieldsById].filter(([, f]) => f.moduleId === moduleId))
+    const cd = conditionIssues(parsed.condition, sortField, { fields: fieldsOfModule, tagIds: allTagIds })
+    if (cd.length > 0) {
+      for (const i of cd) fail(`${where}.${i.path}`, `条件木の検査(テーブル CD)に通らない: ${i.reason}`)
+      continue
+    }
+    const nameKey = `${ownerEmail}\u0000${parsed.name}`
+    if (namesOfUser.has(nameKey)) {
+      fail(`${where}.name`, `${ownerEmail} の保存条件に同じ名前 ${parsed.name} がある(--owner で同じメールにした持ち主どうしで重なる)`)
+      continue
+    }
+    namesOfUser.add(nameKey)
+    let userId = userIds.get(ownerEmail)
+    if (userId === undefined) {
+      userId = userIds.size + 1
+      userIds.set(ownerEmail, userId)
+      tables.user.push({ id: userId, email: ownerEmail, name: nameOf(ownerEmail), created_at: now, updated_at: now })
+    }
+    tables.saved_search.push({
+      id: row.id,
+      user_id: userId,
+      name: parsed.name,
+      module_id: moduleId,
+      condition: JSON.stringify(condition),
+      sort_field: sortField,
+      sort_direction: row.sort_direction,
+      show_on_home: row.show_on_home ? 1 : 0,
+      home_count: row.home_count,
+      sort_order: row.sort_order,
+      created_at: created,
+      updated_at: updated,
+    })
+  }
+
+  /** v1 の条件木(名前)→ 新しい方の条件木(id)。直せない葉は一覧に出して null。形の誤りは後の検査(契約の形)が出す */
+  function toNewCondition(node: unknown, moduleId: number | null, where: string): unknown {
+    let ok = true
+    const walk = (n: unknown, path: string): unknown => {
+      if (typeof n !== 'object' || n === null) return n
+      const o = n as Record<string, unknown>
+      if (Array.isArray(o.children)) return { ...o, children: o.children.map((c, i) => walk(c, `${path}.children.${i}`)) }
+      if (o.op === 'tag' || o.op === 'not_tag') {
+        const id = typeof o.value === 'string' ? tagIds.get(o.value) : undefined
+        if (id === undefined) return (ok = fail(path, `タグ ${String(o.value)} が tags.jsonl に無い(か通らなかった)`))
+        const { value: _value, ...rest } = o
+        return { ...rest, tagId: id }
+      }
+      if (typeof o.op !== 'string' || !V1_FIELD_OPS.has(o.op) || typeof o.field !== 'string') return n
+      // 日付の葉は止める(v1 は UTC の時刻、新しい方は日本時間の日で比べ、同じ値で結果が変わる = §4)
+      if (o.field === 'created_at' || o.field === 'updated_at') return (ok = fail(path, '日付の葉は移さない(移し方を利用者に聞く = データモデル §4)'))
+      if (o.field === 'title' || o.field === 'body') return n
+      const f = moduleId === null ? undefined : fields.get(key(moduleId, o.field))
+      if (!f) return (ok = fail(`${path}.field`, `フィールド ${o.field} が${moduleId === null ? '横断の保存条件では使えない' : 'そのモジュールに無い(か通らなかった)'}`))
+      if (f.type === 'enum' && typeof o.value === 'string') {
+        const optionId = optionIds.get(f.id)?.get(o.value)
+        if (optionId === undefined) return (ok = fail(`${path}.value`, `選択肢 ${o.value} が無い`))
+        return { ...o, field: f.id, value: optionId }
+      }
+      return { ...o, field: f.id }
+    }
+    const out = walk(node, where)
+    return ok ? out : null
+  }
+  /** v1 の sort_field(共通項目か、フィールドの名前)→ 新しい方(共通項目か、フィールドの id の 10 進の文字) */
+  function toNewSortField(v: string, moduleId: number | null, where: string): string | null {
+    if (v === 'title' || v === 'created_at' || v === 'updated_at') return v
+    const f = moduleId === null ? undefined : fields.get(key(moduleId, v))
+    return f ? String(f.id) : bad(where, `並びのフィールド ${v} が${moduleId === null ? '横断の保存条件では使えない' : 'そのモジュールに無い(か通らなかった)'}`)
+  }
+
+  return { tables, issues }
+}
+
+/** v1 の条件木の葉(フィールドを指すもの。形が崩れた所は飛ばす = 後の検査が出す) */
+function v1Leaves(node: unknown): { op: unknown; field: unknown; value: unknown }[] {
+  if (typeof node !== 'object' || node === null) return []
+  const o = node as Record<string, unknown>
+  if (Array.isArray(o.children)) return o.children.flatMap(v1Leaves)
+  return [{ op: o.op, field: o.field, value: o.value }]
 }

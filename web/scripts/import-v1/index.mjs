@@ -1,13 +1,15 @@
 // v1 の書き出し → 新しい方の取り込みファイル(データモデル §4・基盤 §3・§8)。切り替え(線 4C。docs/進め方.md §3)で走らせる。
 //
 // 走らせ方(web/ で):
-//   npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)>
+//   npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)> [--owner <v1 のユーザー名>=<メール>]...
 //   - v1 の書き出しのフォルダー = v1 の `manage.py chatpinet_export` が書いた 6 つの JSONL(modules・blocks・fields・tags・records・saved_searches)。
 //     相対のパスは、コマンドを打ったフォルダーから読む(node で直に走らせたときは今のフォルダーから)
 //   - 書く先は決まった置き場の `<DO の名前>.json`(IMPORT_DIR = 絶対のパスか、既定の ~/backups/chatpinet/imports = リポジトリに入れない。kakeibo の backup の置き場と同じ形)。
 //     運用のバケットの `imports/<DO の名前>.json` に置くのは切り替えの手順。前からある同じ名前のファイルは新しいファイルに置き換える(リンクならリンクを置き換え、先は書かない)
 //   - 値が新しい方の検査に通らなければ、一覧を出してファイルを書かずに終わる(終了の番号 1)。直し方を決めて、v1 を直してから書き出し直す
-//   - 通れば、DO と同じ取り込みで手元の SQLite に入れて確かめてから書き、表ごとの行の数を出す。保存条件はまだ移さない(件数だけ出す = 引き継ぎ_4A)
+//   - --owner = 保存条件の持ち主(v1 のユーザー名)を新しい方のメール(Access でログインするメール・小文字)に対応させる。保存条件の持ち主の全員に要る(無ければ一覧に出して止める)。
+//     メールは打つだけで、リポジトリに書かない(取り込みファイルの user の行に入る)
+//   - 通れば、DO と同じ取り込みで手元の SQLite に入れて確かめてから書き、表ごとの行の数を出す
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -22,9 +24,26 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const load = async (path) => (await runnerImport(join(root, path), { configFile: false, root, logLevel: 'error' })).module
 
 const { importFileFromV1, storeNumber, V1_FILES } = await load('scripts/import-v1/local.ts')
-const [dirArg, name] = process.argv.slice(2)
-if (!dirArg || !name || storeNumber(name) === null) {
-  console.error('使い方: npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)>')
+const USAGE = '使い方: npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)> [--owner <v1 のユーザー名>=<メール>]...'
+const args = process.argv.slice(2)
+const positional = []
+/** v1 のユーザー名 → メール */
+const owners = {}
+for (let i = 0; i < args.length; i++) {
+  if (args[i] !== '--owner') {
+    positional.push(args[i])
+    continue
+  }
+  const m = (args[++i] ?? '').match(/^([^=]+)=(.+)$/)
+  if (!m) {
+    console.error(USAGE)
+    process.exit(2)
+  }
+  owners[m[1]] = m[2]
+}
+const [dirArg, name] = positional
+if (!dirArg || !name || positional.length > 2 || storeNumber(name) === null) {
+  console.error(USAGE)
   process.exit(2)
 }
 // npm run は web/ で走らせるので、npm から走らせたときは打ったフォルダー(INIT_CWD)から読む
@@ -39,7 +58,7 @@ if (!isAbsolute(outDir)) {
 
 const files = Object.fromEntries(V1_FILES.map((f) => [f, readFileSync(join(dir, `${f}.jsonl`), 'utf8')]))
 const now = new Date().toISOString()
-const { converted, snapshot, counts } = await importFileFromV1(files, now)
+const { converted, snapshot, counts } = await importFileFromV1(files, now, owners)
 
 if (snapshot === null) {
   console.error(`新しい方の検査に通らない値が ${converted.issues.length} 件(取り込みファイルは書いていない):`)
@@ -59,5 +78,4 @@ if (snapshot === null) {
   }
   console.log(`取り込みファイルを書いた: ${out}(指紋 ${snapshot.head.fingerprint.slice(0, 12)})`)
   for (const [table, n] of Object.entries(counts)) console.log(`  ${table}\t${n} 行`)
-  console.log(`  (移していない)保存条件\t${converted.savedSearches} 件`)
 }

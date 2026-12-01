@@ -19,7 +19,7 @@ function run(args: string[], env: Record<string, string>) {
 }
 
 /** v1 の書き出しの小さな見本をフォルダーに置く */
-function writeV1(dir: string, title: string) {
+function writeV1(dir: string, title: string, savedSearches: object[] = []) {
   mkdirSync(dir, { recursive: true })
   const files: Record<string, object[]> = {
     modules: [{ id: 1, name: 'books', label: '本', category: '', sort_order: 1, archived_at: null, ...t }],
@@ -27,7 +27,7 @@ function writeV1(dir: string, title: string) {
     fields: [],
     tags: [],
     records: [{ id: 1, module: 'books', owner: 'x', title, body: '', tags: [], values: {}, notes: {}, version: 1, deleted_at: null, ...t }],
-    saved_searches: [],
+    saved_searches: savedSearches,
   }
   for (const [name, rows] of Object.entries(files)) writeFileSync(join(dir, `${name}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n'))
 }
@@ -36,6 +36,9 @@ beforeAll(() => {
   base = mkdtempSync(join(tmpdir(), 'chatpinet-import-v1-'))
   writeV1(join(base, 'v1'), '本')
   writeV1(join(base, 'v1-bad'), ' 前後の空白 ')
+  writeV1(join(base, 'v1-saved'), '本', [
+    { id: 1, owner: 'x', name: '全部', module: 'books', condition: { op: 'and', children: [] }, sort_field: 'updated_at', sort_direction: 'desc', show_on_home: true, home_count: 5, sort_order: 0, ...t },
+  ])
 })
 afterAll(() => rmSync(base, { recursive: true, force: true }))
 
@@ -92,6 +95,22 @@ describe('import:v1 のスクリプト', () => {
       expect(r.stderr).toContain('使い方')
     }
     expect(() => readdirSync(outDir)).toThrow() // 置き場も作らない
+  })
+
+  it('--owner で保存条件の持ち主のメールを渡す(無ければ一覧を出して書かない・形が違えば使い方を出す)', () => {
+    const outDir = join(base, 'out-owner')
+    const missing = run([join(base, 'v1-saved'), 'main-8'], { IMPORT_DIR: outDir })
+    expect(missing.status).toBe(1)
+    expect(missing.stderr).toContain('--owner x=<メール>')
+    for (const bad of [['--owner'], ['--owner', 'x'], ['--owner', '=a@example.com']]) {
+      const r = run([join(base, 'v1-saved'), 'main-8', ...bad], { IMPORT_DIR: outDir })
+      expect(r.status, bad.join(' ')).toBe(2)
+      expect(r.stderr).toContain('使い方')
+    }
+    const r = run([join(base, 'v1-saved'), '--owner', 'x=x@example.com', 'main-8'], { IMPORT_DIR: outDir })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stdout).toMatch(/saved_search\t1 行/)
+    expect(r.stdout).toMatch(/user\t1 行/)
   })
 
   it('値が検査に通らなければ一覧を出して書かない(番号 1)', () => {

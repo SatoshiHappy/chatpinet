@@ -6,7 +6,7 @@ import { MIGRATIONS } from '../../worker/db/migration-files'
 import { checkBind, isThenable, type SqlRow, type SqlValue, type TxDb } from '../../worker/db/run'
 import { importSnapshot, readSnapshot, type Snapshot } from '../../worker/db/store'
 import { isPrefix } from '../../worker/domain/store'
-import { convertV1, type Converted, type V1Files } from './convert'
+import { convertV1, type Converted, type Owners, type V1Files } from './convert'
 import { buildSnapshot } from './snapshot'
 
 // スクリプト(index.mjs)は、このファイルだけを読む(Vite の runnerImport を 1 回にする)
@@ -99,8 +99,8 @@ export function checkLocally(snap: Snapshot, now: string): Record<string, number
 }
 
 /** v1 の書き出し → 取り込みファイル。値が通らなければ snapshot は null(issues に一覧) */
-export async function importFileFromV1(files: V1Files, now: string): Promise<{ converted: Converted; snapshot: Snapshot | null; counts: Record<string, number> }> {
-  const converted = convertV1(files, now)
+export async function importFileFromV1(files: V1Files, now: string, owners: Owners = {}): Promise<{ converted: Converted; snapshot: Snapshot | null; counts: Record<string, number> }> {
+  const converted = convertV1(files, now, owners)
   if (converted.issues.length > 0) return { converted, snapshot: null, counts: {} }
   const snapshot = await buildSnapshot(localTemplate(now), converted.tables, now)
   return { converted, snapshot, counts: checkLocally(snapshot, now) }
