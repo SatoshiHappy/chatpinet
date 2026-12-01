@@ -36,7 +36,7 @@ describe('MCP', () => {
   it('ツールの一覧', async () => {
     const res = await rpc('tools/list', {})
     const { result } = await res.json<{ result: { tools: { name: string }[] } }>()
-    expect(result.tools.map((t) => t.name).sort()).toEqual(['add_field', 'create_module', 'create_record', 'get_record', 'list_modules', 'search_records'])
+    expect(result.tools.map((t) => t.name).sort()).toEqual(['add_field', 'create_module', 'create_record', 'get_record', 'list_modules', 'list_revisions', 'restore_record', 'search_records'])
   })
   it('list_modules は名前で定義を返す', async () => {
     await addModule('mcp_list', ['area'])
@@ -72,6 +72,34 @@ describe('MCP', () => {
     expect(dup.payload).toMatchObject({ status: 409, body: { error: 'duplicate_name' } })
     const r = await callTool('create_record', { module: 'mcp_new', title: 't', values: { area: '上野' } })
     expect(r.isError).toBe(false)
+  })
+  it('list_revisions → restore_record(消したレコードも読めて戻せる。値は名前で返す。履歴の入口は mcp。版が違えば断る)', async () => {
+    await addModule('mcp_rev', ['area'])
+    const created = await callTool('create_record', { module: 'mcp_rev', title: 'はじめ', values: { area: '赤坂' } })
+    const { id } = (created.payload as { body: { id: number } }).body
+    // 消す API(線 1B)が main に入る前なので直に消した状態を作る。入ったら API に替える
+    await query("UPDATE record SET deleted_at = '2026-12-01T00:00:00.000Z', version = 2 WHERE id = ?", id)
+    expect((await callTool('get_record', { id })).isError).toBe(true)
+
+    const list = await callTool('list_revisions', { id })
+    expect(list.isError).toBe(false)
+    expect(list.payload).toMatchObject({ id, module: 'mcp_rev', version: 2, deleted: true, revisions: [{ version: 1, action: 'create', via: 'mcp', title: 'はじめ', values: { area: '赤坂' } }] })
+
+    const stale = await callTool('restore_record', { id, version: 1, baseVersion: 1 })
+    expect(stale.isError).toBe(true)
+    expect(stale.payload).toMatchObject({ status: 409, body: { error: 'version_conflict' } })
+    const restored = await callTool('restore_record', { id, version: 1, baseVersion: 2 })
+    expect(restored.isError).toBe(false)
+    expect(restored.payload).toMatchObject({ status: 200, body: { id, version: 3 } })
+    expect((await callTool('get_record', { id })).payload).toMatchObject({ title: 'はじめ', values: { area: '赤坂' }, version: 3 })
+    const after = await callTool('list_revisions', { id })
+    expect(after.payload).toMatchObject({ deleted: false })
+    expect((after.payload.revisions as { action: string; via: string }[]).at(-1)).toMatchObject({ action: 'restore', via: 'mcp' })
+  })
+  it('list_revisions は無いレコードで断る', async () => {
+    const r = await callTool('list_revisions', { id: 999_999 })
+    expect(r.isError).toBe(true)
+    expect(r.payload).toMatchObject({ status: 404 })
   })
   it('知らないモジュールはモジュールの一覧を返して断る', async () => {
     const r = await callTool('create_record', { module: 'nothing', title: 't' })

@@ -50,6 +50,8 @@ describe('契約', () => {
     await request(`/api/records/${id}`)
     await request(`/api/records/${id}`, json('PUT', { title: 'かきく', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 }))
     await request(`/api/search?q=${encodeURIComponent('かきく')}`)
+    await request(`/api/records/${id}/revisions`)
+    await request(`/api/records/${id}/restore`, json('POST', { version: 1, baseVersion: 2 }))
     const jsonKeys = (Object.keys(contracts) as ContractKey[]).filter((k) => contracts[k].response.kind === 'json')
     expect(jsonKeys.filter((k) => !calledContracts.has(k))).toEqual([])
   })

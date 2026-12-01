@@ -1,15 +1,11 @@
 import { nowIso } from '../../shared/dates'
 import { route } from '../http/define'
+import { actorOf } from '../http/via'
 import { moduleById } from '../db/modules'
 import { recordById, recordsOfModule, referrersOf, refTargetsOf, tagsOf } from '../db/records'
 import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
 import { writeRecord } from '../services/records'
-import type { Context } from 'hono'
-import type { Actor, AppEnv } from '../types'
-
-/** 書き込みの入口(MCP の中の呼び出しは via = mcp。AI の名前はまだ取れない = null。スライス 0 で確かめる) */
-const actorOf = (c: Context<AppEnv>): Actor => ({ userId: c.get('user').id, via: c.get('via'), client: null })
 
 const listItem = (r: { id: number; module_id: number; title: string; vals: string; updated_at: string }) => ({
   id: r.id,

@@ -169,6 +169,65 @@ function buildServer(call: ReturnType<typeof caller>) {
       return text({ id: rec.id, module, title: rec.title, body: rec.body, values, version: rec.version, updatedAt: rec.updatedAt }, false)
     },
   )
+
+  server.registerTool(
+    'list_revisions',
+    {
+      description:
+        'レコードの変更の履歴(古い順。各版の内容の全体)。消したレコードも読める(get_record が not_found を返したレコードは、ここで deleted を確かめる)。戻すときは、戻したい版の version と、応答の version(今の版)を restore_record に渡す。',
+      inputSchema: { id: z.number().int().positive().describe('レコードの id') },
+      annotations: read,
+    },
+    async ({ id }) => {
+      const r = await call(pathOf('GET /api/records/:recordId/revisions', { recordId: id }))
+      if (r.status !== 200) return text(r, true)
+      const list = r.body as Res<'GET /api/records/:recordId/revisions'>
+      const ms = await modules()
+      if (!Array.isArray(ms)) return text(ms, true)
+      const mod = ms.find((x) => x.id === list.moduleId)
+      const names = new Map((mod?.fields ?? []).map((f) => [String(f.id), f.name]))
+      const byName = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [names.get(k) ?? k, v]))
+      return text(
+        {
+          id: list.recordId,
+          module: mod?.name,
+          version: list.version,
+          deleted: list.deleted,
+          revisions: list.revisions.map((x) => ({
+            version: x.version,
+            action: x.action,
+            via: x.via,
+            client: x.client,
+            createdAt: x.createdAt,
+            title: x.snapshot.title,
+            body: x.snapshot.body,
+            values: byName(x.snapshot.vals),
+            notes: byName(x.snapshot.notes),
+            tagIds: x.snapshot.tagIds,
+            refs: x.snapshot.refs.map((ref) => ({ field: names.get(String(ref.fieldId)) ?? ref.fieldId, recordId: ref.targetRecordId })),
+          })),
+        },
+        false,
+      )
+    },
+  )
+
+  server.registerTool(
+    'restore_record',
+    {
+      description:
+        'レコードを履歴のある版の内容(タイトル・本文・値・補足・タグ・関連)に戻す。消したレコードも戻せる。戻すのも新しい版になる(履歴は消えない)。先に list_revisions を読み、version = 戻したい版、baseVersion = list_revisions の応答の version(今の版)を渡す。今の版が変わっていれば version_conflict で断る。',
+      inputSchema: {
+        id: z.number().int().positive().describe('レコードの id'),
+        version: z.number().int().positive().describe('戻したい版'),
+        baseVersion: z.number().int().positive().describe('今の版(list_revisions の version)'),
+      },
+    },
+    async ({ id, version, baseVersion }) => {
+      const r = await call(pathOf('POST /api/records/:recordId/restore', { recordId: id }), { method: 'POST', json: { version, baseVersion } })
+      return text(r, r.status >= 400)
+    },
+  )
   return server
 }
 

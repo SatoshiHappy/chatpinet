@@ -172,6 +172,9 @@ export const contracts = {
     body: z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: z.number().int().positive() }),
     response: json(written),
   },
+  // テーブル RS(線 1C)。消したレコードでも読める
+  'GET /api/records/:recordId/revisions': { response: json(lineShapes.revisions) },
+  'POST /api/records/:recordId/restore': { body: lineShapes.restoreRecord, response: json(lineShapes.written) },
   'GET /api/search': {
     query: z.strictObject({ q: z.string().trim().min(1).max(200), moduleId: z.string().regex(/^[1-9]\d*$/).optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),
