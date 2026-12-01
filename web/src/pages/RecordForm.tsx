@@ -5,7 +5,8 @@ import { useNavigate, useParams } from 'react-router'
 import { Loading, Screen } from '../components/Shell'
 import { api, errorText } from '../lib/api'
 import { useModule, useRecord } from '../lib/queries'
-import { valsFromInputs } from '../lib/vals'
+import { splitVals, valsFromInputs } from '../lib/vals'
+import type { Res } from '../../shared/contracts'
 
 /**
  * inputs = 入力欄の値(型 text の分)。keep = このフォームがまだ入力欄を持たない値(text 以外の型の値・補足・タグ・関連)で、
@@ -40,13 +41,36 @@ export function EditRecord() {
         <p className="error">読み込めませんでした。</p>
       </Screen>
     )
-  const r = record.data
-  const inputs = Object.fromEntries(Object.entries(r.vals).filter((e): e is [string, string] => typeof e[1] === 'string'))
+  // 開いた時の内容とバージョンを 1 組で固定する(読み直しでバージョンだけ新しくなると、古い入力でほかの人の変更を上書きできてしまう)
+  return <EditRecordForm record={record.data} />
+}
+
+function EditRecordForm({ record }: { record: Res<'GET /api/records/:recordId'> }) {
+  const modules = useModule(record.moduleId)
+  const [opened] = useState(record)
+  if (modules.isPending)
+    return (
+      <Screen title="">
+        <Loading />
+      </Screen>
+    )
+  const fields = modules.module?.fields
+  if (!fields)
+    return (
+      <Screen title="" back={`/r/${opened.id}`}>
+        <p className="error" role="alert">
+          モジュールの定義を読み込めませんでした。開き直してください。
+        </p>
+      </Screen>
+    )
+  const { inputs, keep } = splitVals(fields, opened.vals, (type) => type === 'text')
   const refs: Record<string, number[]> = {}
-  for (const x of r.refs) (refs[x.fieldId] ??= []).push(x.recordId)
-  const keep = { vals: Object.fromEntries(Object.entries(r.vals).filter(([, v]) => typeof v !== 'string')), notes: r.notes, tags: r.tags.map((x) => x.name), refs }
+  for (const x of opened.refs) (refs[x.fieldId] ??= []).push(x.recordId)
   return (
-    <RecordForm target={{ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }} initial={{ title: r.title, body: r.body, inputs, keep }} />
+    <RecordForm
+      target={{ kind: 'update', moduleId: opened.moduleId, recordId: opened.id, baseVersion: opened.version }}
+      initial={{ title: opened.title, body: opened.body, inputs, keep: { vals: keep, notes: opened.notes, tags: opened.tags.map((x) => x.name), refs } }}
+    />
   )
 }
 
@@ -68,7 +92,7 @@ function RecordForm({ target, initial }: { target: Target; initial: Initial }) {
       const vals = {
         ...initial.keep.vals,
         ...valsFromInputs(
-          allFields.filter((f) => f.type === 'text').map((f) => f.id),
+          allFields.filter((f) => !f.archived && f.type === 'text').map((f) => f.id),
           inputs,
         ),
       }

@@ -35,18 +35,19 @@ describe('テーブル VL vals', () => {
     expect(await tryValue(moduleId, memo, 'あ'.repeat(10_000))).toBe('ok')
     expect(await tryValue(moduleId, memo, 'あ'.repeat(10_001))).toBe('invalid')
     expect(await tryValue(moduleId, memo, 1)).toBe('invalid')
+    expect(await tryValue(moduleId, memo, [])).toBe('invalid') // 空の配列でキーを消すのは複数の enum だけ
   })
   it('VL3 integer は JSON の整数を通す / VL4 小数・文字列・真偽値・範囲の外は断る', async () => {
     const { moduleId } = await addModule('vl_int')
     const f = await addField(moduleId, { name: 'n', type: 'integer' })
-    for (const v of [0, -3, Number.MAX_SAFE_INTEGER]) expect(await tryValue(moduleId, f, v), String(v)).toBe('ok')
-    for (const v of [1.5, '3', true, Number.MAX_SAFE_INTEGER + 1]) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
+    for (const v of [0, -3, Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER]) expect(await tryValue(moduleId, f, v), String(v)).toBe('ok')
+    for (const v of [1.5, '3', true, {}, Number.MAX_SAFE_INTEGER + 1, -Number.MAX_SAFE_INTEGER - 1]) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
   })
   it('VL5 rating は 1〜5 を通す / VL6 0・6・小数・文字列は断る', async () => {
     const { moduleId } = await addModule('vl_rating')
     const f = await addField(moduleId, { name: 'r', type: 'rating' })
     for (const v of [1, 5]) expect(await tryValue(moduleId, f, v), String(v)).toBe('ok')
-    for (const v of [0, 6, 2.5, '3']) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
+    for (const v of [0, 6, -1, 2.5, '3', true]) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
   })
   it('VL7 tristate は yes・no・unknown を通す / VL8 ほかは断る', async () => {
     const { moduleId } = await addModule('vl_tri')
@@ -62,7 +63,7 @@ describe('テーブル VL vals', () => {
     const a = must(def.fields.find((y) => y.id === f)?.options[0], '選択肢 A')
     const x = must(def.fields.find((y) => y.id === g)?.options[0], '選択肢 X')
     expect(await tryValue(moduleId, f, a.id)).toBe('ok')
-    for (const v of [[a.id], x.id, 999_999, 'A']) expect(await tryValue(moduleId, f, v), JSON.stringify(v)).toBe('invalid')
+    for (const v of [[a.id], [], x.id, 999_999, 'A']) expect(await tryValue(moduleId, f, v), JSON.stringify(v)).toBe('invalid')
   })
   it('VL11 enum(複数)は選択肢の id の配列を通し、空の配列はキーを消す / VL12 配列でない・重なり・101 個・ほかの選択肢は断る', async () => {
     const { moduleId } = await addModule('vl_multi')
@@ -77,7 +78,7 @@ describe('テーブル VL vals', () => {
   it('VL13 relation のフィールドに vals で値を入れると断る', async () => {
     const { moduleId } = await addModule('vl_relv')
     const f = await addField(moduleId, { name: 'link', type: 'relation', config: { targetModuleId: moduleId, multiple: false } })
-    expect(await tryValue(moduleId, f, 1)).toBe('invalid')
+    for (const v of [1, null, []]) expect(await tryValue(moduleId, f, v), JSON.stringify(v)).toBe('invalid') // 置き場の検査は空より先
   })
 })
 
@@ -104,16 +105,17 @@ describe('テーブル VL refs', () => {
     const { moduleId } = await addModule('vl_refm_s')
     const many = await addField(moduleId, { name: 'many', type: 'relation', config: { targetModuleId: target, multiple: true } })
     const one = await addField(moduleId, { name: 'one', type: 'relation', config: { targetModuleId: target, multiple: false } })
-    const t1 = (await (await create(target, {})).json<{ id: number }>()).id
-    const t2 = (await (await create(target, {})).json<{ id: number }>()).id
+    const targets: number[] = []
+    for (let i = 0; i < 101; i++) targets.push((await (await create(target, {})).json<{ id: number }>()).id)
+    const [t1, t2] = [must(targets[0], '1'), must(targets[1], '2')]
     const o1 = (await (await create(other, {})).json<{ id: number }>()).id
-    expect((await create(moduleId, { refs: { [many]: [t1, t2] } })).status).toBe(201)
+    expect((await create(moduleId, { refs: { [many]: targets.slice(0, 100) } })).status).toBe(201) // 100 個(境界)
     for (const [fid, v] of [
       [many, [o1]],
       [many, [999_999]],
       [many, [t1, t1]],
       [one, [t1, t2]],
-      [many, Array.from({ length: 101 }, (_, i) => i + 1)],
+      [many, targets], // 101 個(全部指す先のモジュールのレコード)
     ] as const) {
       const r = await create(moduleId, { refs: { [fid]: v } })
       expect(r.status, JSON.stringify(v).slice(0, 30)).toBe(400)
@@ -159,8 +161,10 @@ describe('テーブル VL notes とタグ', () => {
       expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: [bad] })
     }
     const fifty = Array.from({ length: 50 }, (_, i) => `y${i}`)
-    expect((await create(moduleId, { tags: fifty })).status).toBe(201)
-    expect((await create(moduleId, { tags: [...fifty, 'y50'] })).status).toBe(400)
+    expect((await create(moduleId, { tags: [...fifty, 'y0'] })).status).toBe(201) // 重ねを除けば 50 個
+    const r = await create(moduleId, { tags: [...fifty, 'y0', 'y50', 'a,b'] })
+    expect(r.status).toBe(400)
+    expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: ['a,b', 'y50'] })
   })
 })
 

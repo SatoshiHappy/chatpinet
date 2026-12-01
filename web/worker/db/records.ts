@@ -13,13 +13,13 @@ const recordRow = z.strictObject({
   created_at: z.string(),
   updated_at: z.string(),
 })
-const summaryRow = z.strictObject({ id: z.number(), module_id: z.number(), title: z.string(), updated_at: z.string() })
+const listRow = z.strictObject({ id: z.number(), module_id: z.number(), title: z.string(), vals: z.string(), updated_at: z.string() })
 
 export const recordById = read('SELECT id, module_id, title, body, vals, notes, version, deleted_at, created_at, updated_at FROM record WHERE id = ?', recordRow, (id: number) => [id])
 /** 一覧(消したレコードを除く・更新の新しい順)。絞り込みと並び替えはスライス 2 */
 export const recordsOfModule = read(
-  'SELECT id, module_id, title, updated_at FROM record WHERE module_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC',
-  summaryRow,
+  'SELECT id, module_id, title, vals, updated_at FROM record WHERE module_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC',
+  listRow,
   (moduleId: number) => [moduleId],
 )
 export const tagsOf = read(

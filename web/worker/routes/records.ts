@@ -11,13 +11,19 @@ import type { Actor, AppEnv } from '../types'
 /** 書き込みの入口(MCP の中の呼び出しは via = mcp。AI の名前はまだ取れない = null。スライス 0 で確かめる) */
 const actorOf = (c: Context<AppEnv>): Actor => ({ userId: c.get('user').id, via: c.get('via'), client: null })
 
-const summary = (r: { id: number; module_id: number; title: string; updated_at: string }) => ({ id: r.id, moduleId: r.module_id, title: r.title, updatedAt: r.updated_at })
+const listItem = (r: { id: number; module_id: number; title: string; vals: string; updated_at: string }) => ({
+  id: r.id,
+  moduleId: r.module_id,
+  title: r.title,
+  vals: JSON.parse(r.vals) as Record<string, unknown>,
+  updatedAt: r.updated_at,
+})
 
 export const recordRoutes = [
   route('GET /api/modules/:moduleId/records', (c, { params }) =>
     transact(c.get('db'), (t) => {
       if (!t.first(moduleById(params.moduleId))) return t.refuse('not_found')
-      return ok({ records: t.all(recordsOfModule(params.moduleId)).map(summary) })
+      return ok({ records: t.all(recordsOfModule(params.moduleId)).map(listItem) })
     }),
   ),
 

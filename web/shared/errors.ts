@@ -15,3 +15,8 @@ export const ERROR_STATUS = {
 
 export type ErrorCode = keyof typeof ERROR_STATUS
 export type ErrorBody = { error: ErrorCode; detail?: unknown }
+
+/** unknown_field の detail(テーブル RW の RW4)。fields = そのモジュールのフィールドの全部(GET /api/modules と同じ形。廃止を含む) */
+export type UnknownFieldDetail = { unknown: string[]; fields: unknown[] }
+/** invalid_value の detail(テーブル RW の RW5)。fieldIds = 合わなかったフィールドの id(10 進の文字)、tags = 断ったタグ(送った文字のまま) */
+export type InvalidValueDetail = { fieldIds: string[]; tags: string[] }

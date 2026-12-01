@@ -1,6 +1,7 @@
 // レコードを書く(作る・直す。データモデル §2 の 6・7・10・12・13 と テーブル RW・VL)。呼び手の tx の中で呼ぶ同期の関数。
 // 消す(テーブル DL = 線 1B)と戻す(テーブル RS = 線 1C)も、書いた後の仕事は finishWrite を通す(履歴と検索用の文字列を 1 か所に保つ)
 import { must } from '../../shared/must'
+import { revisionSnapshot } from '../../shared/contracts/snapshot'
 import { isEmptyValue, tagName, TAGS_MAX, validNote, validRefList, validValue } from '../../shared/field-types'
 import { ok, type Tx, type TxResult } from '../db/run'
 import { fieldsOfModule, moduleById, optionsOfModule } from '../db/modules'
@@ -63,10 +64,12 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   const invalid = new Set<string>()
   const vals: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(input.vals)) {
-    if (isEmptyValue(v)) continue // 未記入はキーを消す(§2 の 6)
+    // 置き場 → 空 → 型 の順(relation は空でも vals に置けない = VL13)
     const f = must(byId.get(k), 'RW4 で確かめた')
-    const optionIds = new Set((options.get(f.id) ?? []).map((o) => o.id))
-    if (validValue(f.type, configOf(f), v, { optionIds })) vals[k] = v
+    const config = configOf(f)
+    if (f.type === 'relation') invalid.add(k)
+    else if (isEmptyValue(f.type, config, v)) continue // 未記入はキーを消す(§2 の 6)
+    else if (validValue(f.type, config, v, { optionIds: new Set((options.get(f.id) ?? []).map((o) => o.id)) })) vals[k] = v
     else invalid.add(k)
   }
   const notes: Record<string, string> = {}
@@ -83,9 +86,10 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
     if (f.type !== 'relation' || !validRefList(v, config) || !v.every((id) => t.first(recordModuleOf(id))?.module_id === config.targetModuleId)) invalid.add(k)
     else for (const id of v) refs.push([f.id, id])
   }
-  const tagNames = [...new Set(input.tags.map(tagName))]
+  // VL20・VL21: 使えない名前と、重ねを除いた 51 個目以降の名前を断る
   const badTags = input.tags.filter((x) => tagName(x) === null)
-  if (tagNames.length > TAGS_MAX) badTags.push(...input.tags.slice(TAGS_MAX)) // VL21
+  const tagNames = [...new Set(input.tags.map(tagName).filter((x) => x !== null))]
+  badTags.push(...tagNames.slice(TAGS_MAX))
   if (invalid.size > 0 || badTags.length > 0) return t.refuse('invalid_value', { fieldIds: [...invalid], tags: badTags })
 
   // RW6・RW7: 書く(record → タグと関連 → 履歴 → 検索用の文字列を同じ tx で)
@@ -99,7 +103,7 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
     id = target.recordId
     t.run(updateRecord(id, content, version, now))
   }
-  const tagIds = (tagNames as string[]).map((name) => t.first(tagByName(name))?.id ?? t.run(insertTag(name, now))[0].lastRowId)
+  const tagIds = tagNames.map((name) => t.first(tagByName(name))?.id ?? t.run(insertTag(name, now))[0].lastRowId)
   replaceRelations(t, id, tagIds, refs)
   finishWrite(t, id, version, target.kind, actor, now)
   return ok({ id, version })
@@ -120,7 +124,9 @@ export function finishWrite(t: Tx, recordId: number, version: number, action: Re
   const rec = must(t.first(recordById(recordId)), '書き終えたレコード')
   const tags = t.all(tagsOf(recordId))
   const refs = t.all(refsOf(recordId)).map((r) => ({ fieldId: r.field_id, targetRecordId: r.target_record_id }))
-  const snapshot = JSON.stringify({ title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as unknown, notes: JSON.parse(rec.notes) as unknown, tagIds: tags.map((x) => x.id), refs })
+  const snapshot = JSON.stringify(
+    revisionSnapshot.parse({ title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as unknown, notes: JSON.parse(rec.notes) as unknown, tagIds: tags.map((x) => x.id), refs }),
+  )
   t.run(
     insertRevision({ recordId, version, action, snapshot, userId: actor.userId, via: actor.via, client: actor.client }, now),
     deleteSearch(recordId),

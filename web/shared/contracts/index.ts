@@ -1,7 +1,8 @@
 // API と画面の契約の対応表(基盤 §10)。鍵は「メソッド + パス」(パスの中の値は :名前 で、どれも正の整数の id)。
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
-import { COMMON_ITEM_NAMES, MULTI_MAX, TAGS_MAX } from '../field-types'
+import { COMMON_ITEM_NAMES, MULTI_MAX } from '../field-types'
+import { revisionSnapshot } from './snapshot'
 
 const id = z.number().int().positive()
 const iso = z.string()
@@ -14,10 +15,12 @@ const fieldIdKey = z.string().regex(/^[1-9]\d{0,15}$/)
 const vals = z.record(fieldIdKey, z.unknown())
 /** 補足: キーはフィールドの id。値の検査はテーブル VL(VL18・VL19) */
 const notes = z.record(fieldIdKey, z.unknown())
+/** 体の中の生の配列の上限(テーブル RW の RW1。重ねを除いた後の個数はテーブル VL が見る) */
+const RAW_LIST_MAX = 1_000
 /** タグの名前(VL20・VL21 は書き込みの処理が見る) */
-const tags = z.array(z.string()).max(TAGS_MAX * 2)
+const tags = z.array(z.string()).max(RAW_LIST_MAX)
 /** 関連: キーは relation のフィールドの id、値は指す先のレコードの id の配列(全部を置き換える。VL14〜VL17) */
-const refs = z.record(fieldIdKey, z.array(z.unknown()).max(MULTI_MAX * 2))
+const refs = z.record(fieldIdKey, z.array(z.unknown()).max(RAW_LIST_MAX))
 const title = z.string().trim().min(1).max(500)
 const body = z.string().max(100_000)
 
@@ -63,6 +66,8 @@ const moduleRow = z.strictObject({
   fields: z.array(fieldRow),
 })
 const recordSummary = z.strictObject({ id, moduleId: id, title: z.string(), updatedAt: iso })
+/** モジュールのレコードの一覧の 1 行(一覧の列 = list_order のあるフィールドの値を出すため vals を含む = テーブル VS の VS3) */
+const recordListItem = recordSummary.extend({ vals: z.record(z.string(), z.unknown()) })
 const recordDetail = z.strictObject({
   id,
   moduleId: id,
@@ -80,6 +85,60 @@ const recordDetail = z.strictObject({
   updatedAt: iso,
 })
 const written = z.strictObject({ id, version: z.number().int() })
+const version = z.number().int().positive()
+
+/**
+ * 並列の線が足す鍵の体と応答の形(docs/進め方.md §1.1。共通の段が形を決め、線が鍵と実装を足す。
+ * 全部の鍵を呼ぶ契約のテストがあるので、実装の無い鍵は先に置かない)。直すは省いたキーを変えない。null は「無し」にする
+ */
+export const lineShapes = {
+  /** 線 1A(テーブル DF)。PATCH /api/modules/:moduleId → 200 { id } */
+  updateModule: z.strictObject({ name: name.optional(), label: label.optional(), description: description.optional(), category: z.string().max(100).optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
+  /** 線 1A。POST /api/modules/:moduleId/blocks → 201 { id } */
+  newBlock: z.strictObject({ name: label }),
+  /** 線 1A。PATCH /api/blocks/:blockId → 200 { id } */
+  updateBlock: z.strictObject({ name: label.optional(), sortOrder: z.number().int().optional() }),
+  /** 線 1A。PATCH /api/fields/:fieldId → 200 { id }。blockId: null = ブロックの外へ。listOrder: null = 一覧の列から外す。型と config は変えない(§2 の 8) */
+  updateField: z.strictObject({
+    name: fieldName.optional(),
+    label: label.optional(),
+    description: description.optional(),
+    blockId: id.nullable().optional(),
+    sortOrder: z.number().int().optional(),
+    listOrder: z.number().int().nullable().optional(),
+    archived: z.boolean().optional(),
+  }),
+  /** 線 1A。POST /api/fields/:fieldId/options → 201 { id }(enum のフィールドだけ = DF4) */
+  newOption: z.strictObject({ label }),
+  /** 線 1A。PATCH /api/options/:optionId → 200 { id } */
+  updateOption: z.strictObject({ label: label.optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
+  /** 線 1B(テーブル DL)。DELETE /api/records/:recordId → 200 written */
+  deleteRecord: z.strictObject({ baseVersion: version }),
+  /** 線 1C(テーブル RS)。GET /api/records/:recordId/revisions の応答(消したレコードでも読める。version = 今のバージョン = 戻すときの baseVersion) */
+  revisions: z.strictObject({
+    recordId: id,
+    moduleId: id,
+    version,
+    deleted: z.boolean(),
+    revisions: z.array(
+      z.strictObject({
+        version,
+        action: z.enum(['create', 'update', 'delete', 'restore', 'import']),
+        snapshot: revisionSnapshot,
+        userId: id.nullable(),
+        via: z.enum(['screen', 'mcp', 'import']),
+        client: z.string().nullable(),
+        createdAt: iso,
+      }),
+    ),
+  }),
+  /** 線 1C。POST /api/records/:recordId/restore → 200 written(version = 戻す先の履歴のバージョン) */
+  restoreRecord: z.strictObject({ version, baseVersion: version }),
+  /** 書き込みの成功の応答(作る・直す・消す・戻す) */
+  written,
+  /** 定義を作る・直すの成功の応答 */
+  defined: z.strictObject({ id }),
+}
 
 /** 成功の応答の種類。json = 体を schema に通す / jsonRpc = 形は MCP の SDK が決める */
 type ResponseSpec = { kind: 'json'; schema: z.ZodType; status: 200 | 201 } | { kind: 'jsonRpc' }
@@ -101,7 +160,7 @@ export const contracts = {
     body: newField,
     response: json(z.strictObject({ id }), 201),
   },
-  'GET /api/modules/:moduleId/records': { response: json(z.strictObject({ records: z.array(recordSummary) })) },
+  'GET /api/modules/:moduleId/records': { response: json(z.strictObject({ records: z.array(recordListItem) })) },
   'POST /api/modules/:moduleId/records': {
     // notes・tags・refs は省ける(空)。テーブル RW・VL
     body: z.strictObject({ title, body: body.optional(), vals, notes: notes.optional(), tags: tags.optional(), refs: refs.optional() }),

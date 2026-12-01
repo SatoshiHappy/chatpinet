@@ -73,3 +73,27 @@ test('定義を読めないときは直す画面にフォームを出さない(�
   const rec = (await (await request.get(`/api/records/${id}`, { headers })).json()) as { vals: Record<string, string> }
   expect(rec.vals).toEqual({ [String(fieldId)]: '残る' })
 })
+
+test('直す画面で保存しても、入力欄の無い値(tristate・補足・タグ・関連)を消さない', async ({ page, request }) => {
+  const suffix = Date.now().toString(36)
+  const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
+  const moduleId = await addModule(request, `e2e_k_${suffix}`, `残す ${suffix}`, ['memo'])
+  const tri = (await (await request.post(`/api/modules/${moduleId}/fields`, { headers, data: { name: 'ok', label: 'ok', type: 'tristate' } })).json()) as { id: number }
+  const rel = (await (await request.post(`/api/modules/${moduleId}/fields`, { headers, data: { name: 'to', label: 'to', type: 'relation', config: { targetModuleId: moduleId, multiple: false } } })).json()) as { id: number }
+  const target = (await (await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: '先', vals: {} } })).json()) as { id: number }
+  const created = await request.post(`/api/modules/${moduleId}/records`, {
+    headers,
+    data: { title: 'a', vals: { [tri.id]: 'yes' }, notes: { [tri.id]: '出所' }, tags: ['t'], refs: { [rel.id]: [target.id] } },
+  })
+  const { id } = (await created.json()) as { id: number }
+
+  await page.goto(`/r/${id}/edit`)
+  await page.getByLabel('タイトル').fill('b')
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByRole('heading', { name: 'b' })).toBeVisible()
+  const after = (await (await request.get(`/api/records/${id}`, { headers })).json()) as { vals: object; notes: object; tags: { name: string }[]; refs: { recordId: number }[] }
+  expect(after.vals).toEqual({ [tri.id]: 'yes' })
+  expect(after.notes).toEqual({ [tri.id]: '出所' })
+  expect(after.tags.map((t) => t.name)).toEqual(['t'])
+  expect(after.refs.map((r) => r.recordId)).toEqual([target.id])
+})

@@ -42,11 +42,11 @@ export const moduleRoutes = [
     transact(c.get('db'), (t) => {
       if (!t.first(moduleById(params.moduleId))) return t.refuse('not_found') // DF2
       if (t.all(fieldsOfModule(params.moduleId)).some((f) => f.name === body.name)) return t.refuse('duplicate_name') // DF3
+      const labels = body.type === 'enum' ? (body.options ?? []) : []
+      if (new Set(labels).size !== labels.length) return t.refuse('duplicate_name') // DF3(選択肢のラベル)
       // DF4: 置くブロックはそのモジュールのもの。関連の指す先のモジュールは在る(廃止を含む)
       if (body.blockId !== undefined && t.first(blockById(body.blockId))?.module_id !== params.moduleId) return t.refuse('invalid_value')
       if (body.type === 'relation' && !t.first(moduleById(body.config.targetModuleId))) return t.refuse('invalid_value')
-      const labels = body.type === 'enum' ? (body.options ?? []) : []
-      if (new Set(labels).size !== labels.length) return t.refuse('duplicate_name') // DF3(選択肢のラベル)
       const now = nowIso()
       const [meta] = t.run(
         insertField(
