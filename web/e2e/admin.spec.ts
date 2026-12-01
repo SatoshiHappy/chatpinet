@@ -58,6 +58,12 @@ test('画面からモジュール・ブロック・フィールド・選択肢�
   await page.getByRole('form', { name: '選択肢 青' }).getByRole('button', { name: '廃止' }).click()
   await expect(page.getByRole('form', { name: '選択肢 青' }).getByRole('button', { name: '戻す' })).toBeVisible()
 
+  // フィールドを廃止して戻す
+  await page.getByRole('button', { name: 'フィールドを廃止する' }).click()
+  await expect(page.getByRole('button', { name: '廃止を戻す' })).toBeVisible()
+  await page.getByRole('button', { name: '廃止を戻す' }).click()
+  await expect(page.getByRole('button', { name: 'フィールドを廃止する' })).toBeVisible()
+
   // 重なる名前は断りを出す
   await page.getByLabel('名前(英小文字・数字・_)').fill('memo')
   await page.getByRole('button', { name: '保存する' }).click()
@@ -74,7 +80,7 @@ test('画面からモジュール・ブロック・フィールド・選択肢�
   ])
 })
 
-test('直す画面を開いている間にフィールドの廃止を戻しても、text の値が消えない(共通の段の修正方針 #21)', async ({ page, context, request }) => {
+test('直す画面を開いている間にフィールドの廃止を戻しても、text の値が消えない(共通の段の修正方針 #21)', async ({ page, request }) => {
   const suffix = Date.now().toString(36)
   const { id: moduleId } = (await (await request.post('/api/modules', { headers, data: { name: `adm21_${suffix}`, label: `戻す ${suffix}` } })).json()) as { id: number }
   const { id: memo } = (await (await request.post(`/api/modules/${moduleId}/fields`, { headers, data: { name: 'memo', label: 'メモ', type: 'text' } })).json()) as { id: number }
@@ -86,12 +92,8 @@ test('直す画面を開いている間にフィールドの廃止を戻して�
   await expect(page.getByLabel('タイトル')).toHaveValue('a')
   await expect(page.getByLabel('メモ')).toHaveCount(0)
 
-  // 別のタブの管理の画面で廃止を戻す
-  const admin = await context.newPage()
-  await admin.goto(`/admin/f/${memo}`)
-  await admin.getByRole('button', { name: '廃止を戻す' }).click()
-  await expect(admin.getByRole('button', { name: 'フィールドを廃止する' })).toBeVisible()
-  await admin.close()
+  // 開いている間に、ほかの所(管理の画面・AI)で廃止を戻す
+  expect((await request.patch(`/api/fields/${memo}`, { headers, data: { archived: false } })).status()).toBe(200)
 
   // 直す画面に戻ると定義を読み直す(TanStack Query の画面に戻ったときの読み直し)。読み直した後に保存する
   const refetched = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/modules' && r.request().method() === 'GET')
