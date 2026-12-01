@@ -16,7 +16,8 @@ test('レコードを作る → 見る → 直す → 検索で見つかる', as
   const moduleId = await addModule(request, `e2e_${suffix}`, `サウナ ${suffix}`, ['area'])
 
   await page.goto('/')
-  await page.getByRole('link', { name: `サウナ ${suffix}` }).click()
+  await page.getByRole('button', { name: 'メニュー' }).click()
+  await page.getByRole('dialog', { name: 'モジュール' }).getByRole('link', { name: `サウナ ${suffix}` }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
   await page.getByRole('link', { name: '新しく作る' }).click()
   await page.getByLabel('タイトル').fill(`しきじ ${suffix}`)
