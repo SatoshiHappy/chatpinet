@@ -42,6 +42,9 @@ test('VS9 設定で外したモジュールは、メニューと全体の検索�
   const suffix = unique()
   const label = `外す ${suffix}`
   const moduleId = await addModule(request, label)
+  // 読み込めたことを確かめる見本(外さないモジュール)
+  const control = `残す見本 ${suffix}`
+  await addModule(request, control)
   await post(request, `/api/modules/${moduleId}/records`, { title: `外すの中 ${suffix}`, vals: {} })
 
   // 歯車のメニューから設定を開き、自分の分で外す
@@ -65,6 +68,7 @@ test('VS9 設定で外したモジュールは、メニューと全体の検索�
   await page.goto('/')
   const menu = await openMenu(page)
   await expect(menu.getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
+  await expect(menu.getByRole('link', { name: control })).toBeVisible()
   await expect(menu.getByRole('link', { name: label })).toHaveCount(0)
   await menu.getByRole('button', { name: '閉じる' }).click()
   // 全体の検索に出ない
