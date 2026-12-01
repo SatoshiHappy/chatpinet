@@ -162,7 +162,7 @@ describe('テーブル VL notes とタグ', () => {
     }
     const fifty = Array.from({ length: 50 }, (_, i) => `y${i}`)
     expect((await create(moduleId, { tags: [...fifty, 'y0'] })).status).toBe(201) // 重ねを除けば 50 個
-    const r = await create(moduleId, { tags: [...fifty, 'y0', ' y50 ', 'a,b'] })
+    const r = await create(moduleId, { tags: [...fifty, 'y0', ' y50 ', ' y50 ', 'a,b'] })
     expect(r.status).toBe(400)
     expect((await r.json<{ detail: Detail }>()).detail).toEqual({ fieldIds: [], tags: ['a,b', ' y50 '] }) // 送った文字のまま
   })
@@ -172,9 +172,10 @@ describe('テーブル VL notes とタグ', () => {
     expect((await create(moduleId, { tags: Array.from({ length: 1_000 }, () => 'x') })).status).toBe(201)
     const tooMany = await create(moduleId, { tags: Array.from({ length: 1_001 }, () => 'x') })
     expect([tooMany.status, (await tooMany.json<{ error: string }>()).error]).toEqual([400, 'invalid_body'])
-    expect((await create(moduleId, { refs: { [f]: Array.from({ length: 1_000 }, () => 1) } })).status).toBe(400) // 形は通り、VL16 で断る
+    const thousand = await create(moduleId, { refs: { [f]: Array.from({ length: 1_000 }, () => 1) } })
+    expect([thousand.status, (await thousand.json<{ error: string }>()).error]).toEqual([400, 'invalid_value']) // 形は通り、VL16 で断る
     const refs = await create(moduleId, { refs: { [f]: Array.from({ length: 1_001 }, () => 1) } })
-    expect((await refs.json<{ error: string }>()).error).toBe('invalid_body')
+    expect([refs.status, (await refs.json<{ error: string }>()).error]).toEqual([400, 'invalid_body'])
   })
 })
 

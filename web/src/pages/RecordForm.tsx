@@ -35,7 +35,9 @@ export function NewRecord() {
   return (
     <WithFields moduleId={moduleId} back={`/m/${moduleId}`}>
       {(fields) => (
+        // key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す
         <RecordForm
+          key={moduleId}
           fields={fields}
           opened={{ target: { kind: 'create', moduleId }, title: '', body: '', editing: editingIds(fields), inputs: {}, keep: { vals: {}, notes: {}, tags: [], refs: {} } }}
         />
@@ -53,7 +55,8 @@ export function EditRecord() {
         <Loading />
       </Screen>
     )
-  if (record.isError)
+  // 読み直しの失敗(data は残る)では入力中のフォームを消さない
+  if (record.data === undefined)
     return (
       <Screen title="" back="/">
         <p className="error">読み込めませんでした。</p>
@@ -91,7 +94,7 @@ function WithFields({ moduleId, back, children }: { moduleId: number; back: stri
   const modules = useModule(moduleId)
   if (modules.isPending)
     return (
-      <Screen title="">
+      <Screen title="" back={back}>
         <Loading />
       </Screen>
     )

@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
-    "test": "node scripts/check-lint-boundaries.mjs && node scripts/check-table-rows.mjs && vitest run && vitest run -c vitest.web.config.ts",
+    "test": "node scripts/check-escapes.mjs && node scripts/check-lint-boundaries.mjs && node scripts/check-table-rows.mjs && vitest run && vitest run -c vitest.web.config.ts",
     "typecheck": "tsc -b",
     "e2e": "playwright test",
     "cf-typegen": "wrangler types",

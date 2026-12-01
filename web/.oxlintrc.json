@@ -9,11 +9,12 @@
     "react/rules-of-hooks": "error",
     "typescript/no-non-null-assertion": "error",
     "react/only-export-components": [
-      "warn",
+      "error",
       {
         "allowConstantExport": true
       }
-    ]
+    ],
+    "typescript/no-explicit-any": "error"
   },
   "overrides": [
     {
