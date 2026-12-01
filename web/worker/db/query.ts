@@ -4,21 +4,22 @@ import { z } from 'zod'
 import { read } from './run'
 
 const idRow = z.strictObject({ id: z.number() })
+/** id の並びを 1 行の JSON の配列で返す(数千の行を 1 行ずつ読んで schema に通すと CPU の時間が嵩むため = 基盤 §12) */
+const idsRow = z.strictObject({ ids: z.string() })
 
 /**
  * 母集団(テーブル QS の QS4・QS5)の id を並びの順で返す。moduleId = null は横断(廃止したモジュールを除き、hiddenFor のユーザーが非表示にしたモジュールも除く)。
- * 並びの鍵: sortKey = title・created_at・updated_at か 'field'(sortPath = vals の JSON のパス)。未記入は向きによらず後ろ・同じ値は id の降順(§2.8)
+ * 並びのキー: sortKey = title・created_at・updated_at か 'field'(sortPath = vals の JSON のパス)。未記入は向きによらず後ろ・同じ値は id の降順(§2.8)
  */
 export const populationIds = read(
-  `SELECT id FROM (
+  `SELECT json_group_array(id ORDER BY k IS NULL, CASE WHEN ?5 = 'asc' THEN k END ASC, CASE WHEN ?5 = 'desc' THEN k END DESC, id DESC) AS ids FROM (
   SELECT r.id, CASE ?3 WHEN 'title' THEN r.title WHEN 'created_at' THEN r.created_at WHEN 'updated_at' THEN r.updated_at ELSE json_extract(r.vals, ?4) END AS k
   FROM record r JOIN module m ON m.id = r.module_id
   WHERE r.deleted_at IS NULL
     AND ((?1 IS NOT NULL AND r.module_id = ?1)
       OR (?1 IS NULL AND m.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM user_hidden_module h WHERE h.user_id = ?2 AND h.module_id = r.module_id)))
-)
-ORDER BY k IS NULL, CASE WHEN ?5 = 'asc' THEN k END ASC, CASE WHEN ?5 = 'desc' THEN k END DESC, id DESC`,
-  idRow,
+)`,
+  idsRow,
   (q: { moduleId: number | null; hiddenFor: number | null; sortKey: string; sortPath: string | null; direction: 'asc' | 'desc' }) => [
     q.moduleId,
     q.hiddenFor,
@@ -34,47 +35,47 @@ const SCOPE = 'r.deleted_at IS NULL AND (?1 IS NULL OR r.module_id = ?1)'
 
 /** フィールドの一致(text・integer・rating・enum)。json_each はスカラーなら 1 行・配列なら要素ごと(enum の multiple は「選んだ中にある」= OT7) */
 export const fieldEqIds = read(
-  `SELECT r.id FROM record r WHERE ${SCOPE} AND EXISTS (SELECT 1 FROM json_each(r.vals, ?2) WHERE value = ?3)`,
-  idRow,
+  `SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND EXISTS (SELECT 1 FROM json_each(r.vals, ?2) WHERE value = ?3)`,
+  idsRow,
   (moduleId: number | null, path: string, value: string | number) => [moduleId, path, value],
 )
 /** フィールドの大小(integer・rating)。未記入は NULL で当たらない */
 export const fieldCompareIds = read(
-  `SELECT r.id FROM record r WHERE ${SCOPE} AND CASE ?3 WHEN 'gt' THEN json_extract(r.vals, ?2) > ?4 WHEN 'lt' THEN json_extract(r.vals, ?2) < ?4
+  `SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND CASE ?3 WHEN 'gt' THEN json_extract(r.vals, ?2) > ?4 WHEN 'lt' THEN json_extract(r.vals, ?2) < ?4
   WHEN 'gte' THEN json_extract(r.vals, ?2) >= ?4 WHEN 'lte' THEN json_extract(r.vals, ?2) <= ?4 END`,
-  idRow,
+  idsRow,
   (moduleId: number | null, path: string, op: 'gt' | 'lt' | 'gte' | 'lte', value: number) => [moduleId, path, op, value],
 )
 /** 三値の状態(blank = キーが無い) */
 export const fieldStateIds = read(
-  `SELECT r.id FROM record r WHERE ${SCOPE} AND (json_extract(r.vals, ?2) IN (SELECT value FROM json_each(?3)) OR (?4 = 1 AND json_type(r.vals, ?2) IS NULL))`,
-  idRow,
+  `SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND (json_extract(r.vals, ?2) IN (SELECT value FROM json_each(?3)) OR (?4 = 1 AND json_type(r.vals, ?2) IS NULL))`,
+  idsRow,
   (moduleId: number | null, path: string, states: string[], blank: boolean) => [moduleId, path, JSON.stringify(states), blank ? 1 : 0],
 )
 /** text のフィールドの値(含むの判定は正規化してから呼び手が見る = §2 の 13) */
 export const fieldTextValues = read(
-  `SELECT r.id, json_extract(r.vals, ?2) AS v FROM record r WHERE ${SCOPE} AND json_type(r.vals, ?2) = 'text'`,
-  z.strictObject({ id: z.number(), v: z.string() }),
+  `SELECT json_group_array(json_array(r.id, json_extract(r.vals, ?2))) AS pairs FROM record r WHERE ${SCOPE} AND json_type(r.vals, ?2) = 'text'`,
+  z.strictObject({ pairs: z.string() }),
   (moduleId: number | null, path: string) => [moduleId, path],
 )
 /** タイトルの一致(正規化しない完全一致) */
-export const titleEqIds = read(`SELECT r.id FROM record r WHERE ${SCOPE} AND r.title = ?2`, idRow, (moduleId: number | null, value: string) => [moduleId, value])
+export const titleEqIds = read(`SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND r.title = ?2`, idsRow, (moduleId: number | null, value: string) => [moduleId, value])
 /** 作った・直した日時の比べ(bound = UTC の ISO 8601。'gte' = 以上・'lt' = より前) */
 export const dateCompareIds = read(
-  `SELECT r.id FROM record r WHERE ${SCOPE} AND CASE ?3 WHEN 'gte' THEN (CASE ?2 WHEN 'created_at' THEN r.created_at ELSE r.updated_at END) >= ?4
+  `SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND CASE ?3 WHEN 'gte' THEN (CASE ?2 WHEN 'created_at' THEN r.created_at ELSE r.updated_at END) >= ?4
   ELSE (CASE ?2 WHEN 'created_at' THEN r.created_at ELSE r.updated_at END) < ?4 END`,
-  idRow,
+  idsRow,
   (moduleId: number | null, column: 'created_at' | 'updated_at', op: 'gte' | 'lt', bound: string) => [moduleId, column, op, bound],
 )
 /** タグが付いている */
-export const taggedIds = read('SELECT record_id AS id FROM record_tag WHERE tag_id = ?', idRow, (tagId: number) => [tagId])
+export const taggedIds = read('SELECT json_group_array(record_id) AS ids FROM record_tag WHERE tag_id = ?', idsRow, (tagId: number) => [tagId])
 /** 1 語が検索用の文字列に当たる(3 文字以上 = MATCH。expr は句を囲んだ式で、列を絞るときは `title : "語"`) */
-export const termMatchIds = read('SELECT rowid AS id FROM record_search WHERE record_search MATCH ?', idRow, (expr: string) => [expr])
+export const termMatchIds = read('SELECT json_group_array(rowid) AS ids FROM record_search WHERE record_search MATCH ?', idsRow, (expr: string) => [expr])
 /** 1 語が検索用の文字列に当たる(3 文字未満 = LIKE。column = all はタイトル・本文・タグのどれか) */
 export const termLikeIds = read(
-  `SELECT rowid AS id FROM record_search s WHERE (?2 IN ('all', 'title') AND s.title LIKE ?1 ESCAPE '\\')
+  `SELECT json_group_array(rowid) AS ids FROM record_search s WHERE (?2 IN ('all', 'title') AND s.title LIKE ?1 ESCAPE '\\')
   OR (?2 IN ('all', 'body') AND s.body LIKE ?1 ESCAPE '\\') OR (?2 = 'all' AND s.tags LIKE ?1 ESCAPE '\\')`,
-  idRow,
+  idsRow,
   (pattern: string, column: 'all' | 'title' | 'body') => [pattern, column],
 )
 

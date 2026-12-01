@@ -47,7 +47,7 @@ const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number']
 const FIELD_TARGET: Record<string, Target> = { text: 'text', integer: 'number', rating: 'number', tristate: 'tristate', enum: 'enum' }
 const fieldTarget = (type: string): Target => FIELD_TARGET[type] ?? 'none'
 
-/** YYYY-MM-DD の実在する日か */
+/** YYYY-MM-DD の実在する日か(0 から 99 の年は Date.UTC が 1900 年代に読むので外れる) */
 export function isDay(s: string): boolean {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return false
@@ -163,7 +163,7 @@ function termIds(t: Tx, term: string, column: 'all' | 'title' | 'body'): Set<num
     [...term].length >= TRIGRAM_MIN
       ? t.all(termMatchIds(`${column === 'all' ? '' : `${column} : `}"${term.replace(/"/g, '""')}"`))
       : t.all(termLikeIds(`%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, column))
-  return new Set(rows.map((r) => r.id))
+  return ids(rows)
 }
 
 /** 語の全部が当たる(語の間は AND) */
@@ -177,7 +177,9 @@ function allTermsIds(t: Tx, value: string, column: 'all' | 'title' | 'body'): Se
 }
 
 const intersect = (a: ReadonlySet<number>, b: ReadonlySet<number>) => new Set([...a].filter((x) => b.has(x)))
-const ids = (rows: { id: number }[]) => new Set(rows.map((r) => r.id))
+/** 葉の文の結果(1 行の JSON の id の配列)を集合に */
+const idList = (rows: { ids: string }[]) => JSON.parse(rows[0]?.ids ?? '[]') as number[]
+const ids = (rows: { ids: string }[]) => new Set(idList(rows))
 
 /** 肯定の葉に当たるレコードの id(母集団の外を含みうる。積は呼び手が取る) */
 function positiveIds(t: Tx, leaf: Leaf, moduleId: number | null): Set<number> {
@@ -202,14 +204,14 @@ function positiveIds(t: Tx, leaf: Leaf, moduleId: number | null): Set<number> {
     case 'not_contains': {
       if (leaf.field === 'title' || leaf.field === 'body') return allTermsIds(t, leaf.value, leaf.field)
       const terms = splitTerms(leaf.value)
-      const rows = t.all(fieldTextValues(moduleId, valsPath(leaf.field as number)))
+      const pairs = JSON.parse(t.all(fieldTextValues(moduleId, valsPath(leaf.field as number)))[0]?.pairs ?? '[]') as [number, string][]
       return new Set(
-        rows
-          .filter((r) => {
-            const v = normalizeText(r.v)
+        pairs
+          .filter(([, raw]) => {
+            const v = normalizeText(raw)
             return terms.every((term) => v.includes(term))
           })
-          .map((r) => r.id),
+          .map(([id]) => id),
       )
     }
     case 'eq':
@@ -239,8 +241,8 @@ const NEGATIONS: readonly Op[] = ['ne', 'not_contains', 'not_tag']
 export function runQuery(t: Tx, plan: QueryPlan): number[] {
   const sortField = plan.sortField ?? 'updated_at'
   const common = sortField === 'title' || sortField === 'created_at' || sortField === 'updated_at'
-  const ordered = t
-    .all(
+  const ordered = idList(
+    t.all(
       populationIds({
         moduleId: plan.moduleId,
         hiddenFor: plan.hiddenFor,
@@ -248,8 +250,8 @@ export function runQuery(t: Tx, plan: QueryPlan): number[] {
         sortPath: common ? null : valsPath(Number(sortField)),
         direction: plan.sortDirection,
       }),
-    )
-    .map((r) => r.id)
+    ),
+  )
   const population = new Set(ordered)
   const evaluate = (n: ConditionNode): Set<number> => {
     if ('children' in n) {

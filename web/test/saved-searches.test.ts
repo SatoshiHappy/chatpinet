@@ -126,6 +126,10 @@ describe('テーブル SS', () => {
     expect((await patch(a, { sortField: String(fieldIds.memo), sortDirection: 'asc' })).status).toBe(200)
     expect((await patch(a, { moduleId: null, condition: and(), sortField: 'title' })).status).toBe(200)
     expect((await list()).find((s) => s.id === a)).toMatchObject({ moduleId: null, condition: and(), sortField: 'title', sortDirection: 'asc' })
+    // homeCount の両端(1・50)
+    await created({ name: 'ss6_home1', condition: and(), homeCount: 1 })
+    expect((await patch(b, { homeCount: 50 })).status).toBe(200)
+    expect((await list()).find((s) => s.id === b)?.homeCount).toBe(50)
     // 廃止したモジュールの保存条件も作れる
     expect((await request(`/api/modules/${moduleId}`, json('PATCH', { archived: true }))).status).toBe(200)
     await created({ name: 'ss6_archived', moduleId, condition })

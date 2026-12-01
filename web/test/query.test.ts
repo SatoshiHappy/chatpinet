@@ -1,7 +1,11 @@
 // テーブル OT・CD・QS(条件木と条件で探す。データモデル §2.8〜§2.11)
+import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { STORE_USER_HEADER, VIA_HEADER } from '../worker/http/via'
+import { CURRENT_STORE } from '../worker/domain/store'
+import { storeStub } from '../worker/store'
 import { query as sql } from './db'
-import { addField, addModule, deleteRecord, json, moduleDef, request, serveTestCerts } from './helpers'
+import { addField, addModule, deleteRecord, json, moduleDef, ORIGIN, request, serveTestCerts } from './helpers'
 
 beforeEach(() => serveTestCerts())
 
@@ -94,7 +98,7 @@ describe('テーブル OT', () => {
     const { moduleId } = await addModule('ot3')
     const a = await create(moduleId, { title: 'a' })
     const b = await create(moduleId, { title: 'b' })
-    // 作った日時は API で決められないので直に置く(日本時間 12-01 23:59:59.999 と 12-02 00:00)
+    // 作った日時は API で決められないので直に置く(準備は API で = web/CLAUDE.md の例外。日本時間 12-01 23:59:59.999 と 12-02 00:00)
     await sql('UPDATE record SET created_at = ?, updated_at = ? WHERE id = ?', '2026-12-01T14:59:59.999Z', '2026-12-01T14:59:59.999Z', a)
     await sql('UPDATE record SET created_at = ?, updated_at = ? WHERE id = ?', '2026-12-01T15:00:00.000Z', '2026-12-01T15:00:00.000Z', b)
     const day = async (field: string, op: string, value: string) => sorted(await hits({ moduleId, condition: and({ op, field, value }) }))
@@ -255,6 +259,7 @@ describe('テーブル CD', () => {
       { op: 'eq', field: fx.f.kind, value: 'a' },
       { op: 'gte', field: 'created_at', value: '2026-1-01' },
       { op: 'gte', field: 'created_at', value: '2026-02-30' },
+      { op: 'gte', field: 'created_at', value: '0050-01-01' },
       { op: 'gte', field: 'created_at', value: 20260101 },
       { op: 'eq', field: fx.f.price, value: '10' },
       { op: 'eq', field: fx.f.memo, value: 10 },
@@ -269,6 +274,10 @@ describe('テーブル CD', () => {
     expect((await request(`/api/fields/${fx.f.memo}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect(sorted(await hits({ moduleId: fx.moduleId, condition: and({ op: 'eq', field: fx.f.kind, value: fx.o.a }) }))).toEqual([fx.r.r1])
     expect(sorted(await hits({ moduleId: fx.moduleId, condition: and({ op: 'eq', field: fx.f.memo, value: 'abc' }) }))).toEqual([fx.r.r2])
+    // 書ける日の両端(9999-12-31 の次の日の 0 時は日本時間なので 9999-12-31T15:00Z = 4 桁の年の文字のまま比べられる)
+    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gt', field: 'created_at', value: '9999-12-31' }) })).toEqual([])
+    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'lte', field: 'updated_at', value: '9999-12-31' }) })).toHaveLength(4)
+    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gte', field: 'created_at', value: '0100-01-01' }) })).toHaveLength(4)
     for (const sortField of ['title', 'created_at', 'updated_at', String(fx.f.memo), String(fx.f.price), String(fx.f.star)])
       expect((await post({ moduleId: fx.moduleId, condition: and(), sortField })).status).toBe(200)
   })
@@ -319,7 +328,7 @@ describe('テーブル QS', () => {
     expect(await hits({ moduleId: fx.moduleId, condition: and(), sortField: String(fx.f.price), sortDirection: 'desc' })).toEqual([r3, r2, r1, r4])
     expect(await hits({ moduleId: fx.moduleId, condition: and(), sortField: String(fx.f.memo), sortDirection: 'asc' })).toEqual([r2, r1, r4, r3])
     expect(await hits({ moduleId: fx.moduleId, condition: and(), sortField: 'title', sortDirection: 'asc' })).toEqual([r2, r3, r4, r1])
-    // 同じ値は id の降順(作った日時を全部同じにして見る)
+    // 同じ値は id の降順(作った日時を全部同じにして見る。日時は API で決められないので直に置く = web/CLAUDE.md の例外)
     await sql('UPDATE record SET created_at = ? WHERE module_id = ?', '2026-01-01T00:00:00.000Z', fx.moduleId)
     expect(await hits({ moduleId: fx.moduleId, condition: and(), sortField: 'created_at', sortDirection: 'asc' })).toEqual([r4, r3, r2, r1])
     // 続き(limit・offset)と total
@@ -329,6 +338,9 @@ describe('テーブル QS', () => {
     expect(p1.total).toBe(4)
     expect(p1.records.map((r) => r.id)).toEqual([r4, r3, r2])
     expect(p2.records.map((r) => r.id)).toEqual([r1])
+    // limit の両端(1・200)と offset 0
+    expect(await hits({ moduleId: fx.moduleId, condition: and(), limit: 1, offset: 0 })).toEqual([r4])
+    expect(await hits({ moduleId: fx.moduleId, condition: and(), limit: 200 })).toEqual([r4, r3, r2, r1])
     // 応答の 1 行(一覧の列の値 vals を含む)
     expect(p2.records[0]).toMatchObject({ id: r1, moduleId: fx.moduleId, title: 'サウナ東京', vals: { [fx.f.price]: 9 } })
     // OR と否定の組み合わせ(母集団 = このモジュール)
@@ -351,10 +363,20 @@ describe('テーブル QS', () => {
     expect((await request(`/api/modules/${archived.moduleId}`, json('PATCH', { archived: true }))).status).toBe(200)
     const word = and({ op: 'text', value: 'qs5 横断の語' })
     expect(sorted(await hits({ condition: word }))).toEqual([a, h])
-    // 非表示を書く API は線 2B なので、行を直に置く
+    // 非表示を書く API(線 2B)がまだ無いので、行を直に置く(準備は API で = web/CLAUDE.md の例外。2B が入ったら API に替える)
     const me = await (await request('/api/me')).json<{ id: number }>()
     await sql('INSERT INTO user_hidden_module (user_id, module_id) VALUES (?, ?)', me.id, hidden.moduleId)
     expect(await hits({ condition: word })).toEqual([a])
+    // 入口が MCP(中から API を呼ぶ = via ヘッダー。Worker は外からのものを消すので、DO に直に送る)なら非表示を除かない
+    const viaMcp = await storeStub(env, CURRENT_STORE).fetch(
+      new Request(`${ORIGIN}/api/records/query`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: ORIGIN, [STORE_USER_HEADER]: 'alice@example.com', [VIA_HEADER]: 'mcp' },
+        body: JSON.stringify({ condition: word }),
+      }),
+    )
+    expect(viaMcp.status).toBe(200)
+    expect(sorted((await viaMcp.json<{ records: Hit[] }>()).records.map((r) => r.id))).toEqual([a, h])
     // ほかのユーザーの非表示は効かない
     const bob = await request('/api/records/query', { ...json('POST', { condition: word }), as: 'bob@example.com' })
     expect(sorted((await bob.json<{ records: Hit[] }>()).records.map((r) => r.id))).toEqual([a, h])
