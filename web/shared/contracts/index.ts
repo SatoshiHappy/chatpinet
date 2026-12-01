@@ -160,6 +160,13 @@ export const contracts = {
     body: newField,
     response: json(z.strictObject({ id }), 201),
   },
+  // 定義を直す・ブロックと選択肢を足す(テーブル DF。線 1A。形は lineShapes)
+  'PATCH /api/modules/:moduleId': { body: lineShapes.updateModule, response: json(lineShapes.defined) },
+  'POST /api/modules/:moduleId/blocks': { body: lineShapes.newBlock, response: json(lineShapes.defined, 201) },
+  'PATCH /api/blocks/:blockId': { body: lineShapes.updateBlock, response: json(lineShapes.defined) },
+  'PATCH /api/fields/:fieldId': { body: lineShapes.updateField, response: json(lineShapes.defined) },
+  'POST /api/fields/:fieldId/options': { body: lineShapes.newOption, response: json(lineShapes.defined, 201) },
+  'PATCH /api/options/:optionId': { body: lineShapes.updateOption, response: json(lineShapes.defined) },
   'GET /api/modules/:moduleId/records': { response: json(z.strictObject({ records: z.array(recordListItem) })) },
   'POST /api/modules/:moduleId/records': {
     // notes・tags・refs は省ける(空)。テーブル RW・VL

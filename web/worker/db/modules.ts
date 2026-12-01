@@ -68,3 +68,51 @@ export const insertOption = write(
   'INSERT INTO field_option (field_id, label, sort_order, created_at, updated_at) VALUES (?1, ?2, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM field_option WHERE field_id = ?1), ?3, ?3)',
   (fieldId: number, label: string, now: string) => [fieldId, label, now],
 )
+
+// ---- 定義を直す・ブロックと選択肢を足す(テーブル DF。線 1A)。直すは呼び手が行を読んで変える列を重ね、全部の列を書く ----
+
+export const updateModule = write(
+  'UPDATE module SET name = ?, label = ?, description = ?, category = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  (v: { id: number; name: string; label: string; description: string; category: string; sort_order: number; archived_at: string | null }, now: string) => [
+    v.name,
+    v.label,
+    v.description,
+    v.category,
+    v.sort_order,
+    v.archived_at,
+    now,
+    v.id,
+  ],
+)
+
+export const blocksOfModule = read('SELECT id, module_id, name, sort_order FROM block WHERE module_id = ? ORDER BY sort_order, id', blockRow, (moduleId: number) => [moduleId])
+/** ブロックを足す(並びは足した順) */
+export const insertBlock = write(
+  'INSERT INTO block (module_id, name, sort_order, created_at, updated_at) VALUES (?1, ?2, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM block WHERE module_id = ?1), ?3, ?3)',
+  (moduleId: number, name: string, now: string) => [moduleId, name, now],
+)
+export const updateBlock = write('UPDATE block SET name = ?, sort_order = ?, updated_at = ? WHERE id = ?', (v: { id: number; name: string; sort_order: number }, now: string) => [
+  v.name,
+  v.sort_order,
+  now,
+  v.id,
+])
+
+export const fieldById = read(`SELECT ${FIELD_COLS} FROM field WHERE id = ?`, fieldRow, (id: number) => [id])
+/** 型と config は書かない(変えられない定義 = データモデル §2 の 8) */
+export const updateField = write(
+  'UPDATE field SET name = ?, label = ?, description = ?, block_id = ?, sort_order = ?, list_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  (
+    v: { id: number; name: string; label: string; description: string; block_id: number | null; sort_order: number; list_order: number | null; archived_at: string | null },
+    now: string,
+  ) => [v.name, v.label, v.description, v.block_id, v.sort_order, v.list_order, v.archived_at, now, v.id],
+)
+
+export const optionById = read('SELECT id, field_id, label, sort_order, archived_at FROM field_option WHERE id = ?', optionRow, (id: number) => [id])
+export const optionsOfField = read('SELECT id, field_id, label, sort_order, archived_at FROM field_option WHERE field_id = ? ORDER BY sort_order, id', optionRow, (fieldId: number) => [
+  fieldId,
+])
+export const updateOption = write(
+  'UPDATE field_option SET label = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  (v: { id: number; label: string; sort_order: number; archived_at: string | null }, now: string) => [v.label, v.sort_order, v.archived_at, now, v.id],
+)

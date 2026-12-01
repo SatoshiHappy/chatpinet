@@ -1,7 +1,28 @@
-// モジュールとフィールドの定義(テーブル DF。スライス 1 の共通の段は読む・モジュールを足す・フィールドを足すまで。直す・廃止・並び替え・ブロックと選択肢の API = 線 1A)
+// モジュール・ブロック・フィールド・選択肢の定義(テーブル DF)。結果の優先順は表の列の左から: パスの id と体(worker/http/define.ts)→ 対象 → 名前 → 指す先
 import { nowIso } from '../../shared/dates'
 import { route } from '../http/define'
-import { allBlocks, allFields, allModules, allOptions, blockById, fieldsOfModule, insertField, insertModule, insertOption, moduleById, moduleByName } from '../db/modules'
+import {
+  allBlocks,
+  allFields,
+  allModules,
+  allOptions,
+  blockById,
+  blocksOfModule,
+  fieldById,
+  fieldsOfModule,
+  insertBlock,
+  insertField,
+  insertModule,
+  insertOption,
+  moduleById,
+  moduleByName,
+  optionById,
+  optionsOfField,
+  updateBlock,
+  updateField,
+  updateModule,
+  updateOption,
+} from '../db/modules'
 import { ok, transact, transactOk } from '../db/run'
 import { fieldView, optionsByField } from '../services/fields'
 
@@ -59,4 +80,101 @@ export const moduleRoutes = [
       return ok({ id: meta.lastRowId })
     }),
   ),
+
+  // 直すは省いたキーを変えない。名前の重なりは自分を除いて見る(DF3)
+  route('PATCH /api/modules/:moduleId', (c, { params, body }) =>
+    transact(c.get('db'), (t) => {
+      const m = t.first(moduleById(params.moduleId))
+      if (!m) return t.refuse('not_found') // DF2
+      if (body.name !== undefined && (t.first(moduleByName(body.name))?.id ?? m.id) !== m.id) return t.refuse('duplicate_name') // DF3
+      const now = nowIso()
+      t.run(
+        updateModule(
+          {
+            id: m.id,
+            name: body.name ?? m.name,
+            label: body.label ?? m.label,
+            description: body.description ?? m.description,
+            category: body.category ?? m.category,
+            sort_order: body.sortOrder ?? m.sort_order,
+            archived_at: nextArchivedAt(m.archived_at, body.archived, now),
+          },
+          now,
+        ),
+      )
+      return ok({ id: m.id }) // DF5
+    }),
+  ),
+
+  route('POST /api/modules/:moduleId/blocks', (c, { params, body }) =>
+    transact(c.get('db'), (t) => {
+      if (!t.first(moduleById(params.moduleId))) return t.refuse('not_found') // DF2
+      if (t.all(blocksOfModule(params.moduleId)).some((b) => b.name === body.name)) return t.refuse('duplicate_name') // DF3
+      const [meta] = t.run(insertBlock(params.moduleId, body.name, nowIso()))
+      return ok({ id: meta.lastRowId }) // DF5
+    }),
+  ),
+
+  route('PATCH /api/blocks/:blockId', (c, { params, body }) =>
+    transact(c.get('db'), (t) => {
+      const b = t.first(blockById(params.blockId))
+      if (!b) return t.refuse('not_found') // DF2
+      if (body.name !== undefined && t.all(blocksOfModule(b.module_id)).some((x) => x.id !== b.id && x.name === body.name)) return t.refuse('duplicate_name') // DF3
+      t.run(updateBlock({ id: b.id, name: body.name ?? b.name, sort_order: body.sortOrder ?? b.sort_order }, nowIso()))
+      return ok({ id: b.id }) // DF5
+    }),
+  ),
+
+  // 型と config は契約に無い(変えられない定義 = データモデル §2 の 8。送れば DF1)
+  route('PATCH /api/fields/:fieldId', (c, { params, body }) =>
+    transact(c.get('db'), (t) => {
+      const f = t.first(fieldById(params.fieldId))
+      if (!f) return t.refuse('not_found') // DF2
+      if (body.name !== undefined && t.all(fieldsOfModule(f.module_id)).some((x) => x.id !== f.id && x.name === body.name)) return t.refuse('duplicate_name') // DF3
+      // DF4: 置くブロックはそのモジュールのもの(null = ブロックの外)
+      if (body.blockId != null && t.first(blockById(body.blockId))?.module_id !== f.module_id) return t.refuse('invalid_value')
+      const now = nowIso()
+      t.run(
+        updateField(
+          {
+            id: f.id,
+            name: body.name ?? f.name,
+            label: body.label ?? f.label,
+            description: body.description ?? f.description,
+            block_id: body.blockId === undefined ? f.block_id : body.blockId,
+            sort_order: body.sortOrder ?? f.sort_order,
+            list_order: body.listOrder === undefined ? f.list_order : body.listOrder,
+            archived_at: nextArchivedAt(f.archived_at, body.archived, now),
+          },
+          now,
+        ),
+      )
+      return ok({ id: f.id }) // DF5
+    }),
+  ),
+
+  route('POST /api/fields/:fieldId/options', (c, { params, body }) =>
+    transact(c.get('db'), (t) => {
+      const f = t.first(fieldById(params.fieldId))
+      if (!f) return t.refuse('not_found') // DF2
+      if (t.all(optionsOfField(f.id)).some((o) => o.label === body.label)) return t.refuse('duplicate_name') // DF3
+      if (f.type !== 'enum') return t.refuse('invalid_value') // DF4(選択肢を足せるのは enum だけ)
+      const [meta] = t.run(insertOption(f.id, body.label, nowIso()))
+      return ok({ id: meta.lastRowId }) // DF5
+    }),
+  ),
+
+  route('PATCH /api/options/:optionId', (c, { params, body }) =>
+    transact(c.get('db'), (t) => {
+      const o = t.first(optionById(params.optionId))
+      if (!o) return t.refuse('not_found') // DF2
+      if (body.label !== undefined && t.all(optionsOfField(o.field_id)).some((x) => x.id !== o.id && x.label === body.label)) return t.refuse('duplicate_name') // DF3
+      const now = nowIso()
+      t.run(updateOption({ id: o.id, label: body.label ?? o.label, sort_order: body.sortOrder ?? o.sort_order, archived_at: nextArchivedAt(o.archived_at, body.archived, now) }, now))
+      return ok({ id: o.id }) // DF5
+    }),
+  ),
 ]
+
+/** 廃止の列の次の値: true = 廃止(もう廃止なら時刻を変えない)・false = 戻す・省いた = そのまま。値とレコードには触れない(テーブル DF) */
+const nextArchivedAt = (current: string | null, archived: boolean | undefined, now: string) => (archived === undefined ? current : archived ? (current ?? now) : null)

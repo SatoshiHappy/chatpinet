@@ -19,8 +19,9 @@ export function Home() {
       ) : modules.isError ? (
         <p className="error">読み込めませんでした。</p>
       ) : modules.data.modules.length === 0 ? (
-        <p className="empty">モジュールがまだありません(AI から作れます)。</p>
+        <p className="empty">モジュールがまだありません(管理の画面か AI から作れます)。</p>
       ) : (
+        // 廃止したモジュールはメニューに出さない(テーブル VS の VS2。管理の画面には出す)
         <ul className="list" aria-label="モジュール">
           {modules.data.modules
             .filter((m) => !m.archived)
@@ -31,6 +32,9 @@ export function Home() {
             ))}
         </ul>
       )}
+      <p>
+        <Link to="/admin">モジュールとフィールドの管理</Link>
+      </p>
     </Screen>
   )
 }
