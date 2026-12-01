@@ -10,7 +10,8 @@ export async function buildSnapshot(template: Snapshot, rows: TableRows, exporte
   for (const name of Object.keys(rows)) if (!known.has(name)) throw new Error(`型紙に無い表: ${name}`)
   const tables = template.tables.map((t) => {
     if (t.rows.length > 0) throw new Error(`型紙の表 ${t.name} に行がある(空の DB の書き出しを渡す)`)
-    const list = rows[t.name] ?? []
+    // id を持つ表は id の順に並べる(取り込みは rowid の順に読み戻して照らす = importSnapshot。v1 のファイルの並びに頼らない)
+    const list = [...(rows[t.name] ?? [])].sort((a, b) => (typeof a.id === 'number' && typeof b.id === 'number' ? a.id - b.id : 0))
     return {
       name: t.name,
       columns: t.columns,

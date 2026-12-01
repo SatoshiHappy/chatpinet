@@ -91,7 +91,10 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
   let snap: Snapshot
 
   beforeAll(async () => {
-    const converted = convertV1(filesOf(sample()), NOW)
+    // レコードを id の逆の順に並べる(取り込みファイルは id の順に組む = ファイルの並びに頼らない)
+    const s = sample()
+    s.records.reverse()
+    const converted = convertV1(filesOf(s), NOW)
     expect(converted.issues).toEqual([])
     expect(converted.savedSearches).toBe(1)
     snap = await buildSnapshot(await template('main-70'), converted.tables, NOW)
@@ -123,7 +126,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
   it('モジュール・フィールド・選択肢: v1 の id を保ち、廃止を保ち、今の選択肢に無い値は廃止した選択肢になる', async () => {
     const res = await call(STORE, '/api/modules')
     expect(res.status).toBe(200)
-    const { modules } = await res.json<{ modules: { id: number; name: string; archived: boolean; fields: { id: number; name: string; type: string; config: object; archived: boolean; blockId: number | null; options: { label: string; archived: boolean; sortOrder: number }[] }[] }[] }>()
+    const { modules } = await res.json<{ modules: { id: number; name: string; archived: boolean; fields: { id: number; name: string; type: string; config: object; archived: boolean; blockId: number | null; options: { id: number; label: string; archived: boolean; sortOrder: number }[] }[] }[] }>()
     expect(modules.map((m) => [m.id, m.name, m.archived])).toEqual([
       [3, 'books', false],
       [7, 'old_notes', true],
@@ -139,10 +142,10 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     ])
     const genre = books?.fields.find((f) => f.name === 'genre')
     expect(genre?.config).toEqual({ multiple: false })
-    expect(genre?.options.map((o) => [o.label, o.archived, o.sortOrder])).toEqual([
-      ['小説', false, 1],
-      ['技術', false, 2],
-      ['エッセイ', true, 3],
+    expect(genre?.options.map((o) => [o.id, o.label, o.archived, o.sortOrder])).toEqual([
+      [1, '小説', false, 1],
+      [2, '技術', false, 2],
+      [3, 'エッセイ', true, 3],
     ])
   })
 
@@ -150,7 +153,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     const res = await call(STORE, '/api/records/100')
     expect(res.status).toBe(200)
     const rec = await res.json<{ id: number; moduleId: number; title: string; body: string; vals: Record<string, unknown>; notes: Record<string, string>; tags: { id: number; name: string }[]; version: number; createdAt: string; updatedAt: string }>()
-    const novel = Number((await queryIn(STORE, "SELECT id FROM field_option WHERE field_id = 14 AND label = '小説'"))[0]?.id)
+    const novel = 1 // 選択肢の id は前のテストが API で確かめた(フィールドの id の順・選択肢の並びの順に 1 から)
     expect(rec).toMatchObject({ id: 100, moduleId: 3, title: '本その一', body: '北欧の話', version: 1, createdAt: '2026-08-30T00:00:00.000Z', updatedAt: '2026-09-01T03:34:56.789Z' })
     expect(rec.vals).toEqual({ '10': '著者 A', '11': 320, '12': 5, '13': 'yes', '14': novel, '15': '廃止したフィールドの値' })
     expect(rec.notes).toEqual({ '12': '二回目の方が良い' }) // 空の補足はキーを消す
@@ -158,7 +161,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       { id: 1, name: '名作' },
       { id: 2, name: '再読' },
     ])
-    const essay = Number((await queryIn(STORE, "SELECT id FROM field_option WHERE field_id = 14 AND label = 'エッセイ'"))[0]?.id)
+    const essay = 3
     const second = await (await call(STORE, '/api/records/105')).json<{ vals: Record<string, unknown> }>()
     expect(second.vals).toEqual({ '14': essay }) // null は未記入
   })
@@ -233,7 +236,7 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
     ])
   })
 
-  it('タグは 50 個まで(51 個で止める)', () => {
+  it('VL20・VL21 タグは 50 個まで(51 個で止める)', () => {
     const s = sample()
     const names = Array.from({ length: 51 }, (_, i) => `t${i}`)
     s.tags.push(...names.map((name, i) => ({ id: 1000 + i, name, created_at: T0, updated_at: T0 })))

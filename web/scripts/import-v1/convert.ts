@@ -1,12 +1,17 @@
 // v1(運用中の Django 版)の書き出し(JSONL 6 つ。v1 の chatpinet/backup.py の export_to_dir)を、新しい方の表の行に変える(データモデル §4)。
 // DB に触れない純粋な関数で、スクリプト(index.mjs)と結合テスト(test/import-v1.test.ts)が同じものを使う。
-// 規則は 1 つ: v1 の値は全部、API と同じ検査(shared/field-types.ts の型の表と、契約の形)に通し、通らない値と、検査で値が変わる値(前後の空白など)は
-// 行を作らずに一覧で返す(呼び手は一覧が空でなければ取り込みファイルを作らない = §4「通らない値は止めて一覧を出す」)。変えるのは、名前 → id と、
-// 時刻の書き方(同じ時刻を toISOString の形に)だけ
+// v1 の値は全部、API と同じ検査(shared/field-types.ts の型の表と、契約の形)に通し、通らない値と、検査で値が変わる値(前後の空白など)は
+// 行を作らずに一覧で返す(呼び手は一覧が空でなければ取り込みファイルを作らない = §4「通らない値は止めて一覧を出す」)。
+// 移すときに変えるものは次だけ(どれも新しい方の API が書くときと同じ形にする):
+// - 名前 → id(モジュール・ブロック・フィールド・タグ。enum の値は選択肢の行の id。今の選択肢に無い値は廃止した選択肢の行 = §4)
+// - 時刻は toISOString の形(新しい方はミリ秒まで持つので、v1 のマイクロ秒は切る)
+// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)
+// - config: v1 の enum の { choices } は選択肢の行にし、config は { multiple: false }(v1 は複数を選べない)。モジュールとフィールドの説明は空
+// - 捨てるもの: レコードの version(移した後は 1 = 履歴の import の 1 行)と持ち主(§3)
 import { z } from 'zod'
 import { contracts, lineShapes } from '../../shared/contracts'
 import { revisionSnapshot } from '../../shared/contracts/snapshot'
-import { isFieldType, TAGS_MAX, tagName, validNote, validValue, type FieldConfig } from '../../shared/field-types'
+import { TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
 
 export const V1_FILES = ['modules', 'blocks', 'fields', 'tags', 'records', 'saved_searches'] as const
 export type V1FileName = (typeof V1_FILES)[number]
@@ -62,8 +67,8 @@ const v1Rows = {
 const v1EnumConfig = z.strictObject({ choices: z.array(z.string()).min(1) })
 const v1EmptyConfig = z.strictObject({})
 
-/** 新しい方の型のうち v1 にあるもの(relation は v1 に無い) */
-const V1_TYPES = new Set(['text', 'integer', 'rating', 'tristate', 'enum'])
+/** v1 の型(どれも新しい方の型の表にある。relation は v1 に無い) */
+const V1_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum'] satisfies FieldType[])
 
 const recordBody = contracts['POST /api/modules/:moduleId/records'].body
 
@@ -143,7 +148,7 @@ export function convertV1(files: V1Files, now: string): Converted {
     const blockId = moduleId === null ? undefined : blockIds.get(blockKey(moduleId, row.block))
     if (moduleId !== null && blockId === undefined) fail(`${where}.block`, `ブロック ${row.block} が blocks.jsonl に無い(か通らなかった)`)
     const okDef = passes(lineShapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
-    const okType = (V1_TYPES.has(row.type) && isFieldType(row.type)) || fail(`${where}.type`, `型 ${row.type} は移せない`)
+    const okType = V1_TYPES.has(row.type) || fail(`${where}.type`, `型 ${row.type} は移せない`)
     const okConfig = okType && passes(row.type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
     const choices = row.type === 'enum' && okConfig ? v1EnumConfig.parse(row.config).choices : []
     const okChoices = choices.every((label, i) => passes(lineShapes.newOption, { label }, `${where}.config.choices[${i}]`))
