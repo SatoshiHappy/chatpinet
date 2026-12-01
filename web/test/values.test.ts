@@ -222,7 +222,7 @@ describe('テーブル DF のうち共通の段の分(フィールドを作る)'
     const both = await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'd', label: 'd', type: 'enum', config: { multiple: false }, options: ['A', 'A'], blockId: 999_999 }))
     expect(both.status).toBe(409)
   })
-  it('VS3 モジュールのレコードの一覧は、一覧の列に出すための vals を含む', async () => {
+  it('モジュールのレコードの一覧は、一覧の列に出すための vals を含む(VS3 の API の分。画面の分は線 1B)', async () => {
     const { moduleId, fieldIds } = await addModule('vs3_list', ['area'])
     await create(moduleId, { vals: { [`${fieldIds.area}`]: '上野' } })
     const { records } = await (await request(`/api/modules/${moduleId}/records`)).json<{ records: { vals: object }[] }>()

@@ -33,7 +33,7 @@ const editingIds = (fields: Fields) => fields.filter((f) => !f.archived && edita
 export function NewRecord() {
   const moduleId = Number(useParams().moduleId)
   return (
-    <WithFields moduleId={moduleId} back={`/m/${moduleId}`}>
+    <WithFields key={moduleId} moduleId={moduleId} back={`/m/${moduleId}`}>
       {(fields) => (
         // key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す
         <RecordForm
@@ -64,7 +64,7 @@ export function EditRecord() {
     )
   const r = record.data
   return (
-    <WithFields moduleId={r.moduleId} back={`/r/${r.id}`}>
+    <WithFields key={r.id} moduleId={r.moduleId} back={`/r/${r.id}`}>
       {(fields) => {
         const { inputs, keep } = splitVals(fields, r.vals, editableType)
         const refs: Record<string, number[]> = {}
@@ -92,7 +92,8 @@ export function EditRecord() {
 /** 定義を読めてからフォームを出す(読めないままフォームを出すと、保存で値を全部消しうる) */
 function WithFields({ moduleId, back, children }: { moduleId: number; back: string; children: (fields: Fields) => ReactNode }) {
   const modules = useModule(moduleId)
-  // 一度フォームを出したら、読み直しで定義が消えても(モジュールの廃止など)最後の定義でフォームを出し続ける(入力を消さない)
+  // 一度フォームを出したら、読み直しで定義が消えても(モジュールの廃止など)開いた時の定義でフォームを出し続ける(入力を消さない)。
+  // 別のモジュール・レコードへ移ったら key で作り直す
   const [shown, setShown] = useState<Fields | null>(null)
   const live = modules.module?.fields
   if (live && shown === null) setShown(live)

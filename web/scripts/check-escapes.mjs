@@ -12,12 +12,15 @@ const PENDING_FILE = 'scripts/pending-rows.txt'
 const readPending = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean)
 const pending = new Set(readPending(readFileSync(join(root, PENDING_FILE), 'utf8')))
 
-/** [名前, 当たる正規表現, 理由] */
+/**
+ * [名前, 当たる正規表現, 理由]。止めるのは、線が普段使う書き方(外したことが分かる書き方)。わざと隠す書き方(テストの設定の
+ * exclude・別名の test など)は機械で追い切れないので、レビューが受ける(web/CLAUDE.md の表)
+ */
 const RULES = [
   ['lint を外す', /\b(?:oxlint|eslint)-disable/, 'lint の規則は外さない。規則が合わないなら .oxlintrc.json を直す(理由を書いて)'],
   ['型の検査を外す', /@ts-(?:ignore|nocheck|expect-error)/, '型の誤りは直す'],
-  // it・test・describe の呼び出しの鎖(.each・.concurrent・test.describe を含む)の中の、飛ばす・絞る・失敗を期待する修飾
-  ['テストを飛ばす', /\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|skipIf|runIf|fails|todo|fixme)\b/, 'テストを飛ばさない・絞らない'],
+  // どの名前の呼び出しでも(it・test・describe・suite・ctx・testInfo・test.extend の別名)、飛ばす・絞る・失敗を期待する修飾。分割代入の skip() も
+  ['テストを飛ばす', /\.(?:skip|only|skipIf|runIf|fails|fail|todo|fixme)\b\s*[(.]|(?<![.\w])skip\(\)/, 'テストを飛ばさない・絞らない'],
 ]
 
 /** まだの行の todo と fixme の正しい形(1 行で、題がまだの行の番号で始まり、fixme の中身は空) */
@@ -50,7 +53,12 @@ const SAMPLES = [
   ["test.fixme('VS4 中身がある', async () => { await x() })", ['テストを飛ばす']],
   ["it.todo('RS3 戻す先の履歴が無い → 404')", []],
   ["test.fixme('VS4 廃止したフィールドは出ない', async () => {})", []],
-  ['const skip = items.skip(1)', []],
+  ["it('RW5 x', (ctx) => { ctx.skip() })", ['テストを飛ばす']],
+  ["it('RW5 x', ({ skip }) => { skip() })", ['テストを飛ばす']],
+  ['  testInfo.fixme()', ['テストを飛ばす']],
+  ["suite.skip('x', () => {})", ['テストを飛ばす']],
+  ["myTest.skip('x', async () => {})", ['テストを飛ばす']],
+  ['const skipped = items.filter((x) => x.skipped)', []],
 ]
 for (const [text, want] of SAMPLES) {
   const got = escapes(text, rows)
@@ -59,12 +67,23 @@ for (const [text, want] of SAMPLES) {
 
 const found = []
 
-// まだの行の一覧は減らすだけ(origin/main に無い番号を足さない。origin/main が読めない所 = 初回の clone の前などでは見ない)
+// まだの行の一覧は減らすだけ: 線のブランチでは、main から分かれた所(merge-base)の一覧に無い番号を足せない。
+// main で足すのはオーケストレーター(共通の段)なので、main では見ない。origin/main が無い(clone する前の手元など)ときは見ないと書く
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
+let hasOrigin = true
 try {
-  const base = new Set(readPending(execFileSync('git', ['show', `origin/main:web/${PENDING_FILE}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })))
-  for (const r of pending) if (!base.has(r)) found.push(`${PENDING_FILE}: ${r} を足した(まだの行は減らすだけ。足すのはオーケストレーターが main で行う)`)
+  git('rev-parse', '--verify', '--quiet', 'origin/main')
 } catch {
-  // origin/main の一覧が無い
+  hasOrigin = false
+}
+if (branch === 'main') {
+  // 共通の段が足す
+} else if (!hasOrigin) {
+  console.log('抜け道の検査: origin/main が無いので、まだの行の一覧の増え方は見ない')
+} else {
+  const base = new Set(readPending(git('show', `${git('merge-base', 'HEAD', 'origin/main')}:web/${PENDING_FILE}`)))
+  for (const r of pending) if (!base.has(r)) found.push(`${PENDING_FILE}: ${r} を足した(まだの行は減らすだけ。足すのはオーケストレーターが main で行う)`)
 }
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.wrangler', 'test-results', 'playwright-report'])
@@ -72,7 +91,7 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.wrangler', 'test-results', 
 const GENERATED = new Set(['worker-configuration.d.ts'])
 const files = readdirSync(root, { recursive: true })
   .map(String)
-  .filter((f) => !f.split(/[\\/]/).some((part) => SKIP_DIRS.has(part)))
+  .filter((f) => !SKIP_DIRS.has(f.split(/[\\/]/)[0] ?? '')) // 根の直下だけ除く(test/ の下の同じ名前のフォルダーは見る)
   .filter((f) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(f) && !GENERATED.has(f) && f !== join('scripts', 'check-escapes.mjs'))
 
 for (const f of files) {
@@ -82,6 +101,14 @@ for (const f of files) {
       for (const name of escapes(line)) found.push(`${f}:${i + 1} ${name}`)
     })
 }
+// テストを書いた行は一覧から消す(残すと、本物のテストを todo に戻せてしまう)
+const testText = files
+  .filter((f) => /\.(?:test|spec)\.[jt]sx?$/.test(f))
+  .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n'))
+  .filter((line) => !ALLOWED.test(line))
+  .join('\n')
+for (const r of pending) if (new RegExp(`['"\`]${r} `).test(testText)) found.push(`${PENDING_FILE}: ${r} はテストを書いた(一覧から消す)`)
+
 if (found.length > 0) {
   console.error(`抜け道(${found.length} 件。todo と fixme はまだの行の一覧の番号だけ・lint と型とテストは外さない):\n${found.join('\n')}`)
   process.exitCode = 1
