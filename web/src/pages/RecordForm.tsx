@@ -161,12 +161,12 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
         : api('PUT /api/records/:recordId', { params: { recordId: target.recordId }, body: { ...content, baseVersion: target.baseVersion } })
     },
     onSuccess: async (written) => {
-      // 書いたレコード・そのモジュールの一覧・検索と、関連の指す先(指される側の一覧)を読み直す(移った先の画面が古い内容を出さないよう待つ)
+      // レコードの読み(書いたレコードと、指される側の一覧が変わる関連の指す先)は古い印を付けて出ているものを読み直し、そのモジュールの一覧は
+      // 今の画面に出ていないので読み直しを指して待つ(既定の読み直しは出ている読みだけ)。検索は読み直しを始めて待たない
+      void client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' })
       await Promise.all([
         client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'] }),
-        // そのモジュールの一覧は今の画面に出ていないので、読み直しを待つ(既定の読み直しは出ている読みだけ)。検索は古い印だけを付け、出すときに読み直す
         client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', target.moduleId], refetchType: 'all' }),
-        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
       ])
       void navigate(`/r/${written.id}`, { replace: true })
     },

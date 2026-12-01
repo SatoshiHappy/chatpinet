@@ -114,25 +114,30 @@ function ReferencedBy({ record }: { record: RecordDetail }) {
 function Actions({ record }: { record: RecordDetail }) {
   const navigate = useNavigate()
   const client = useQueryClient()
+  /**
+   * 消せた後(もう消されていた = DL2 も、消したいという結果は同じなので同じに扱う)は一覧へ移る。
+   * 待つのは、移る先のモジュールの一覧の読み直し(今の画面に出ていないので既定では読み直されず、古い一覧で消したレコードを押せてしまう)と、
+   * 出ている読み(指していたレコード)だけ。検索は読み直しを始めて待たない。ほかのモジュールの一覧は古い印だけを付ける(消したレコードは出ない)。
+   * 消したレコードの読みは読み直さずに捨てる(読み直すと 404 を出すため)
+   */
+  const gone = async () => {
+    void client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' })
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== record.id }),
+      client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', record.moduleId], refetchType: 'all' }),
+    ])
+    await navigate(`/m/${record.moduleId}`, { replace: true })
+    client.removeQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
+  }
   const remove = useMutation({
     mutationFn: () => api('DELETE /api/records/:recordId', { params: { recordId: record.id }, body: { baseVersion: record.version } }),
-    onSuccess: async () => {
-      // 指していたレコード(指される側の一覧)・一覧・検索を読み直す。消したレコードは読み直さずに捨てる(読み直すと 404 を一瞬出すため)
-      const self = ['GET /api/records/:recordId', record.id]
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== record.id }),
-        // 移る先のモジュールの一覧は今の画面に出ていないので、読み直しを待ってから移る(既定の読み直しは出ている読みだけ = 古い一覧で消したレコードを押せてしまう)。
-        // ほかの一覧と検索は古い印だけを付け、出すときに読み直す
-        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', record.moduleId], refetchType: 'all' }),
-        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records'] }),
-        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
-      ])
-      await navigate(`/m/${record.moduleId}`, { replace: true })
-      client.removeQueries({ queryKey: self })
-    },
-    // バージョンが違うと断られたら今の内容を読み直す(確かめてから消し直せる)。ほかの断り(404・通信の失敗)は読み直さず、断りの文を出したままにする
-    onError: (e) => {
-      if (e instanceof ApiError && e.body?.error === 'version_conflict') void client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
+    onSuccess: gone,
+    // もう消されていたら消せた時と同じ。バージョンが違うと断られたら、今の内容を読み直し終えてから断りを出す(確かめてから消し直せる)。
+    // ほかの断り(通信の失敗など)は読み直さず、断りの文を出したままにする
+    onError: async (e) => {
+      if (!(e instanceof ApiError)) return
+      if (e.body?.error === 'not_found') await gone()
+      else if (e.body?.error === 'version_conflict') await client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
     },
   })
   return (
