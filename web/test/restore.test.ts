@@ -127,6 +127,7 @@ describe('テーブル RS', () => {
     const [m, k, l] = [String(fieldIds.memo), String(kind), String(link)]
     const { id } = await create(moduleId, { title: 'a', vals: { [m]: 'x', [k]: optionA }, refs: { [l]: [t1.id] } })
     await update(id, { title: 'b', baseVersion: 1 })
+    // 廃止の API(線 1A)が main に入る前なので直に書く(入ったら API に替える)
     await query("UPDATE field_option SET archived_at = '2026-12-01T00:00:00.000Z' WHERE id = ?", optionA)
     await query("UPDATE field SET archived_at = '2026-12-01T00:00:00.000Z' WHERE id = ?", Number(fieldIds.memo))
     await markDeleted(t1.id)
