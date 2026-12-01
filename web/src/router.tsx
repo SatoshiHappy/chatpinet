@@ -8,6 +8,7 @@ import { ModulePage } from './pages/ModulePage'
 import { EditRecord, NewRecord } from './pages/RecordForm'
 import { RecordPage } from './pages/RecordPage'
 import { SearchPage } from './pages/SearchPage'
+import { Settings } from './pages/Settings'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Home /> },
@@ -16,6 +17,8 @@ export const router = createBrowserRouter([
   { path: '/r/:recordId', element: <RecordPage /> },
   { path: '/r/:recordId/edit', element: <EditRecord /> },
   { path: '/search', element: <SearchPage /> },
+  // 設定(モジュールの表示・非表示 = 要求 R4)
+  { path: '/settings', element: <Settings /> },
   // 管理の画面(テーブル DF・VS)
   { path: '/admin', element: <AdminModules /> },
   { path: '/admin/m/:moduleId', element: <AdminModule /> },

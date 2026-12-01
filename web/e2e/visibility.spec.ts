@@ -36,6 +36,7 @@ const exact = { exact: true }
 test('VS1 有効なモジュールはメニューと管理の画面に出る', async ({ page }) => {
   const suffix = Date.now().toString(36)
   await page.goto('/')
+  await page.getByRole('button', { name: '管理と設定' }).click()
   await page.getByRole('link', { name: 'モジュールとフィールドの管理' }).click()
   const add = page.getByRole('form', { name: 'モジュールを足す' })
   await add.getByLabel('表示名').fill(`有効 ${suffix}`)
@@ -46,7 +47,8 @@ test('VS1 有効なモジュールはメニューと管理の画面に出る', a
   await page.getByRole('link', { name: '戻る' }).click()
   await expect(page.getByRole('list', { name: 'モジュール' }).getByRole('link', { name: new RegExp(`有効 ${suffix}`) })).toBeVisible()
   await page.goto('/')
-  await expect(page.getByRole('list', { name: 'モジュール' }).getByRole('link', { name: `有効 ${suffix}` })).toBeVisible()
+  await page.getByRole('button', { name: 'メニュー' }).click()
+  await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('link', { name: `有効 ${suffix}` })).toBeVisible()
 })
 
 test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず、管理の画面に出て廃止をやめられる', async ({ page, request }) => {
@@ -63,8 +65,10 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
 
   // メニューと検索に出ない(そのレコードも)
   await page.goto('/')
-  await expect(page.getByRole('list', { name: 'モジュール' })).toBeVisible()
+  await page.getByRole('button', { name: 'メニュー' }).click()
+  await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('navigation')).toBeVisible()
   await expect(page.getByRole('link', { name: label })).toHaveCount(0)
+  await page.getByRole('button', { name: '閉じる' }).click()
   await page.getByRole('searchbox', { name: '検索' }).fill(`廃止の中 ${suffix}`)
   await page.getByRole('button', { name: '検索' }).click()
   await expect(page.getByText('見つかりませんでした。')).toBeVisible()
@@ -84,7 +88,8 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   await page.getByRole('button', { name: '廃止をやめる', exact: true }).click()
   await expect(page.getByRole('button', { name: 'モジュールを廃止する' })).toBeVisible()
   await page.goto('/')
-  await expect(page.getByRole('link', { name: label })).toBeVisible()
+  await page.getByRole('button', { name: 'メニュー' }).click()
+  await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('link', { name: label })).toBeVisible()
 })
 
 test('VS3 有効なフィールドは詳細とフォームに出る(全部の型を画面で入れて見る・一覧の列)', async ({ page, request }) => {

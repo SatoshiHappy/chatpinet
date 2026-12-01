@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 
 export const useMe = () => useQuery({ queryKey: ['GET /api/me'], queryFn: () => api('GET /api/me') })
+export const useUsers = () => useQuery({ queryKey: ['GET /api/users'], queryFn: () => api('GET /api/users') })
 export const useModules = () => useQuery({ queryKey: ['GET /api/modules'], queryFn: () => api('GET /api/modules') })
 /** 1 つのモジュールの定義(一覧の読みから引く。定義を読めなければ data は undefined のまま isError) */
 export const useModule = (moduleId: number | undefined) => {

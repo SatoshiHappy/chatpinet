@@ -1,0 +1,17 @@
+// メニューに出すモジュール(テーブル VS の VS1・VS2・VS9): 廃止していない・そのユーザーが非表示にしていないモジュールを、カテゴリごとにまとめる
+// (v1 のハンバーガーのドロワーと同じ。カテゴリの並びは、各カテゴリの最初のモジュールの並び = sortOrder の順)
+type MenuModule = { id: number; label: string; category: string; sortOrder: number; archived: boolean }
+
+export type MenuGroup<M> = { category: string; modules: M[] }
+
+export function menuGroups<M extends MenuModule>(modules: readonly M[], hiddenIds: readonly number[]): MenuGroup<M>[] {
+  const hidden = new Set(hiddenIds)
+  const groups = new Map<string, M[]>()
+  for (const m of [...modules].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)) {
+    if (m.archived || hidden.has(m.id)) continue
+    const list = groups.get(m.category) ?? []
+    list.push(m)
+    groups.set(m.category, list)
+  }
+  return [...groups].map(([category, ms]) => ({ category, modules: ms }))
+}
