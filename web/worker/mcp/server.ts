@@ -51,6 +51,15 @@ function findModule(ms: Modules, name: string): Modules[number] | CallToolResult
 }
 const isModule = (m: Modules[number] | CallToolResult): m is Modules[number] => 'fields' in m
 
+/** レコードの値のキー(フィールドの id)を名前に直す(知らない id はそのまま) */
+function fieldNamer(ms: Modules, moduleId: number) {
+  const mod = ms.find((x) => x.id === moduleId)
+  const names = new Map((mod?.fields ?? []).map((f) => [String(f.id), f.name]))
+  const name = (fieldId: string | number) => names.get(String(fieldId)) ?? fieldId
+  const keys = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [name(k), v]))
+  return { module: mod?.name, name, keys }
+}
+
 function buildServer(call: ReturnType<typeof caller>) {
   const server = new McpServer({ name: 'chatpinet', version: '0.0.1' })
   const read = { readOnlyHint: true }
@@ -162,11 +171,8 @@ function buildServer(call: ReturnType<typeof caller>) {
       const rec = r.body as Res<'GET /api/records/:recordId'>
       const ms = await modules()
       if (!Array.isArray(ms)) return text(ms, true)
-      const mod = ms.find((x) => x.id === rec.moduleId)
-      const names = new Map((mod?.fields ?? []).map((f) => [String(f.id), f.name]))
-      const values = Object.fromEntries(Object.entries(rec.vals).map(([k, v]) => [names.get(k) ?? k, v]))
-      const module = mod?.name
-      return text({ id: rec.id, module, title: rec.title, body: rec.body, values, version: rec.version, updatedAt: rec.updatedAt }, false)
+      const named = fieldNamer(ms, rec.moduleId)
+      return text({ id: rec.id, module: named.module, title: rec.title, body: rec.body, values: named.keys(rec.vals), version: rec.version, updatedAt: rec.updatedAt }, false)
     },
   )
 
@@ -184,13 +190,11 @@ function buildServer(call: ReturnType<typeof caller>) {
       const list = r.body as Res<'GET /api/records/:recordId/revisions'>
       const ms = await modules()
       if (!Array.isArray(ms)) return text(ms, true)
-      const mod = ms.find((x) => x.id === list.moduleId)
-      const names = new Map((mod?.fields ?? []).map((f) => [String(f.id), f.name]))
-      const byName = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [names.get(k) ?? k, v]))
+      const named = fieldNamer(ms, list.moduleId)
       return text(
         {
           id: list.recordId,
-          module: mod?.name,
+          module: named.module,
           version: list.version,
           deleted: list.deleted,
           revisions: list.revisions.map((x) => ({
@@ -201,10 +205,10 @@ function buildServer(call: ReturnType<typeof caller>) {
             createdAt: x.createdAt,
             title: x.snapshot.title,
             body: x.snapshot.body,
-            values: byName(x.snapshot.vals),
-            notes: byName(x.snapshot.notes),
+            values: named.keys(x.snapshot.vals),
+            notes: named.keys(x.snapshot.notes),
             tagIds: x.snapshot.tagIds,
-            refs: x.snapshot.refs.map((ref) => ({ field: names.get(String(ref.fieldId)) ?? ref.fieldId, recordId: ref.targetRecordId })),
+            refs: x.snapshot.refs.map((ref) => ({ field: named.name(ref.fieldId), recordId: ref.targetRecordId })),
           })),
         },
         false,

@@ -1,6 +1,5 @@
 // 履歴を見る・戻す(テーブル RS。データモデル §2 の 10・11)。消したレコードも読めて戻せる(要求 R3)
 import { nowIso } from '../../shared/dates'
-import { revisionSnapshot } from '../../shared/contracts/snapshot'
 import { route } from '../http/define'
 import { actorOf } from '../http/via'
 import { recordById } from '../db/records'
@@ -21,7 +20,7 @@ export const revisionRoutes = [
         revisions: t.all(revisionsOf(r.id)).map((x) => ({
           version: x.version,
           action: x.action,
-          snapshot: revisionSnapshot.parse(JSON.parse(x.snapshot)),
+          snapshot: x.snapshot,
           userId: x.user_id,
           via: x.via,
           client: x.client,

@@ -1,9 +1,8 @@
 // レコードを戻す(データモデル §2 の 11・12 と テーブル RS)。呼び手の tx の中で呼ぶ同期の関数。
 // 履歴の内容は当時に検査を通った値で、参照は物理削除しないので、値の検査(テーブル VL)は通さない(§2.5)
-import { revisionSnapshot } from '../../shared/contracts/snapshot'
 import { ok, type Tx, type TxResult } from '../db/run'
-import { recordById } from '../db/records'
-import { restoreRecordRow, revisionAt } from '../db/revisions'
+import { recordById, updateRecord } from '../db/records'
+import { revisionAt } from '../db/revisions'
 import type { Actor } from '../types'
 import { finishWrite, replaceRelations } from './records'
 
@@ -23,9 +22,9 @@ export function restoreRecord(
   if (rec.version !== target.baseVersion) return t.refuse('version_conflict') // RS4
 
   // RS5: 履歴の内容(title・body・vals・notes・タグ・関連)で書き直し、消した印を外す
-  const snap = revisionSnapshot.parse(JSON.parse(rev.snapshot))
+  const snap = rev.snapshot
   const version = rec.version + 1
-  t.run(restoreRecordRow(rec.id, { title: snap.title, body: snap.body, vals: JSON.stringify(snap.vals), notes: JSON.stringify(snap.notes) }, version, now))
+  t.run(updateRecord(rec.id, { title: snap.title, body: snap.body, vals: JSON.stringify(snap.vals), notes: JSON.stringify(snap.notes) }, version, now))
   replaceRelations(
     t,
     rec.id,

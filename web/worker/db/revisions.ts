@@ -1,9 +1,11 @@
 import { z } from 'zod'
-import type { RecordContent } from './records'
+import { revisionSnapshot } from '../../shared/contracts/snapshot'
 import { read, write } from './run'
 
-export type Via = 'screen' | 'mcp' | 'import'
-export type RevisionAction = 'create' | 'update' | 'delete' | 'restore' | 'import'
+const VIAS = ['screen', 'mcp', 'import'] as const
+const REVISION_ACTIONS = ['create', 'update', 'delete', 'restore', 'import'] as const
+export type Via = (typeof VIAS)[number]
+export type RevisionAction = (typeof REVISION_ACTIONS)[number]
 
 /** 履歴の 1 行(データモデル §2 の 10)。snapshot は書いた後の内容の全体 */
 export const insertRevision = write(
@@ -23,10 +25,11 @@ export const insertRevision = write(
 
 const revisionRow = z.strictObject({
   version: z.number(),
-  action: z.enum(['create', 'update', 'delete', 'restore', 'import']),
-  snapshot: z.string(),
+  action: z.enum(REVISION_ACTIONS),
+  /** 保存した JSON を読んだ時に解く */
+  snapshot: z.string().transform((x): unknown => JSON.parse(x)).pipe(revisionSnapshot),
   user_id: z.number().nullable(),
-  via: z.enum(['screen', 'mcp', 'import']),
+  via: z.enum(VIAS),
   client: z.string().nullable(),
   created_at: z.string(),
 })
@@ -42,9 +45,4 @@ export const revisionAt = read(
   'SELECT version, action, snapshot, user_id, via, client, created_at FROM record_revision WHERE record_id = ? AND version = ?',
   revisionRow,
   (recordId: number, version: number) => [recordId, version],
-)
-/** 戻す(RS5): 履歴の内容で書き直し、消した印を外す */
-export const restoreRecordRow = write(
-  'UPDATE record SET title = ?, body = ?, vals = ?, notes = ?, version = ?, deleted_at = NULL, updated_at = ? WHERE id = ?',
-  (id: number, v: RecordContent, version: number, now: string) => [v.title, v.body, v.vals, v.notes, version, now, id],
 )

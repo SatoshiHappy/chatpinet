@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addField, addModule, json, moduleDef, request, serveTestCerts } from './helpers'
 import { markDeleted, query } from './db'
+import type { Res } from '../shared/contracts'
 
 beforeEach(() => serveTestCerts())
 
-type Written = { id: number; version: number }
-type Revisions = { recordId: number; moduleId: number; version: number; deleted: boolean; revisions: { version: number; action: string; snapshot: Record<string, unknown>; via: string }[] }
+type Written = Res<'POST /api/records/:recordId/restore'>
 
 const create = async (moduleId: number, body: object) => {
   const res = await request(`/api/modules/${moduleId}/records`, json('POST', body))
@@ -19,7 +19,7 @@ const update = async (id: number, body: object) => {
   return res.json<Written>()
 }
 const restore = (id: number | string, body: unknown) => request(`/api/records/${id}/restore`, json('POST', body))
-const revisions = async (id: number) => (await request(`/api/records/${id}/revisions`)).json<Revisions>()
+const revisions = async (id: number) => (await request(`/api/records/${id}/revisions`)).json<Res<'GET /api/records/:recordId/revisions'>>()
 
 // 消す API(線 1B)・廃止の API(線 1A)が main に入る前なので、消す・廃止の状態だけテーブルを直に書く(入ったら API に替える)
 

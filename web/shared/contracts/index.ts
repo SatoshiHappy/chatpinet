@@ -174,7 +174,7 @@ export const contracts = {
   },
   // テーブル RS(線 1C)。消したレコードでも読める
   'GET /api/records/:recordId/revisions': { response: json(lineShapes.revisions) },
-  'POST /api/records/:recordId/restore': { body: lineShapes.restoreRecord, response: json(lineShapes.written) },
+  'POST /api/records/:recordId/restore': { body: lineShapes.restoreRecord, response: json(written) },
   'GET /api/search': {
     query: z.strictObject({ q: z.string().trim().min(1).max(200), moduleId: z.string().regex(/^[1-9]\d*$/).optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),

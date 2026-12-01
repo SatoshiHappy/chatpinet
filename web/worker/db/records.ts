@@ -64,7 +64,8 @@ export const insertRecord = write(
   'INSERT INTO record (module_id, title, body, vals, notes, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
   (moduleId: number, v: RecordContent, now: string) => [moduleId, v.title, v.body, v.vals, v.notes, now, now],
 )
-export const updateRecord = write('UPDATE record SET title = ?, body = ?, vals = ?, notes = ?, version = ?, updated_at = ? WHERE id = ?', (id: number, v: RecordContent, version: number, now: string) => [
+/** 直す・戻す(戻すは消した印も外す = テーブル RS の RS5。直すは消したレコードを RW2 で先に断る) */
+export const updateRecord = write('UPDATE record SET title = ?, body = ?, vals = ?, notes = ?, version = ?, deleted_at = NULL, updated_at = ? WHERE id = ?', (id: number, v: RecordContent, version: number, now: string) => [
   v.title,
   v.body,
   v.vals,
