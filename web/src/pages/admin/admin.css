@@ -89,3 +89,9 @@ select {
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
+fieldset.plain {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}

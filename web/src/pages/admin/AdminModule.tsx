@@ -1,20 +1,18 @@
 // 管理の画面: 1 つのモジュールの定義(モジュールを直す・廃止と、廃止をやめる・ブロック・フィールドの一覧と並べ替え)
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModule } from '../../lib/queries'
-import { freshModules, NAME_HINT, noteText, typeLabel, useDefine, useSaves, type ModuleDef, type Note } from './define'
+import { NAME_HINT, typeLabel, useDefine, type ModuleDef } from './define'
 import { changed } from './changed'
 import { moved } from './order'
-import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
+import { ArchivedBadge, MoveButtons, Refusal, Section } from './parts'
 import './admin.css'
 
 export function AdminModule() {
   const moduleId = Number(useParams().moduleId)
   const { module: m, isPending } = useModule(moduleId)
-  const saves = useSaves(moduleId)
   if (isPending)
     return (
       <Screen title="" back="/admin">
@@ -32,8 +30,8 @@ export function AdminModule() {
       <p>
         <Link to={`/m/${m.id}`}>モジュールのページを開く</Link>
       </p>
-      {/* key: 別のモジュールへ移ったとき・保存の後に、今の定義で入力を作り直す */}
-      <ModuleForm key={`${m.id}:${saves.n}`} module={m} justSaved={saves.n > 0} onSaved={saves.saved} />
+      {/* key: 別のモジュールへ移ったら入力を作り直す */}
+      <ModuleForm key={m.id} module={m} />
       <Archive module={m} />
       <Fields module={m} />
       <Blocks module={m} />
@@ -43,62 +41,46 @@ export function AdminModule() {
 
 const moduleValues = (m: ModuleDef) => ({ label: m.label, name: m.name, description: m.description, category: m.category })
 
-/** justSaved = 保存の後に作り直した(「保存しました」から始める)。onSaved = 読み直せた後に呼ぶ(親が key を変えて作り直す) */
-function ModuleForm({ module: m, justSaved, onSaved }: { module: ModuleDef; justSaved: boolean; onSaved: () => void }) {
+/** 直すフォームの共通の流れ(Django Admin と同じ): 変えたキーだけを送り(開いている間にほかの所で変えた値を古い値で戻さない)、
+ * 保存したら前の画面へ戻る(次に開くと今の定義から作る)。変えていなければ送らずに戻る。保存の間は入力を止める(打った値を失わない) */
+function ModuleForm({ module: m }: { module: ModuleDef }) {
   const save = useDefine()
-  const client = useQueryClient()
-  // 開いた時のサーバーの値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
-  const [base, setBase] = useState(moduleValues(m))
+  const navigate = useNavigate()
+  // 開いた時のサーバーの値
+  const [base] = useState(moduleValues(m))
   const [label, setLabel] = useState(m.label)
   const [name, setName] = useState(m.name)
   const [description, setDescription] = useState(m.description)
   const [category, setCategory] = useState(m.category)
-  // 「保存しました」「変更はありません」は、その後に入力を変えたら消す
-  const [note, setNote] = useState<Note>(justSaved ? 'saved' : null)
-  const edit = (set: (v: string) => void) => (v: string) => {
-    set(v)
-    setNote(null)
-  }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
-    const now = { label, name, description, category }
-    const body = changed(base, now)
-    if (Object.keys(body).length === 0) {
-      save.reset()
-      setNote('unchanged')
-      return
-    }
-    const sentAt = Date.now()
-    save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body }), {
-      onSuccess: () => {
-        // 読み直せたら今の定義で作り直す。読み直せなければ送った値を基にする(前の定義に戻さない)
-        if (freshModules(client, sentAt)?.some((x) => x.id === m.id)) return onSaved()
-        setBase(now)
-        setNote('saved')
-      },
-    })
+    const body = changed(base, { label, name, description, category })
+    if (Object.keys(body).length === 0) return void navigate('/admin')
+    save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body }), { onSuccess: () => void navigate('/admin') })
   }
   return (
     <Section title="モジュール">
       <form onSubmit={onSubmit} aria-label="モジュール">
-        <div className="field">
-          <label htmlFor="module-label">表示名</label>
-          <input id="module-label" required maxLength={200} value={label} onChange={(e) => edit(setLabel)(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="module-name">名前(英小文字・数字・_)</label>
-          <input id="module-name" required pattern="[a-z][a-z0-9_]*" maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={name} onChange={(e) => edit(setName)(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="module-description">説明(AI に渡す。何を入れるモジュールか)</label>
-          <textarea id="module-description" maxLength={2000} value={description} onChange={(e) => edit(setDescription)(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="module-category">分類</label>
-          <input id="module-category" maxLength={100} value={category} onChange={(e) => edit(setCategory)(e.target.value)} />
-        </div>
-        <Outcome error={save.error} saved={noteText(note)} hint={NAME_HINT} />
+        <fieldset className="plain" disabled={save.isPending}>
+          <div className="field">
+            <label htmlFor="module-label">表示名</label>
+            <input id="module-label" required maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="module-name">名前(英小文字・数字・_)</label>
+            <input id="module-name" required pattern="[a-z][a-z0-9_]*" maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="module-description">説明(AI に渡す。何を入れるモジュールか)</label>
+            <textarea id="module-description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="module-category">分類</label>
+            <input id="module-category" maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} />
+          </div>
+        </fieldset>
+        <Refusal error={save.error} hint={NAME_HINT} />
         <button type="submit" disabled={save.isPending}>
           保存する
         </button>
@@ -113,7 +95,7 @@ function Archive({ module: m }: { module: ModuleDef }) {
   return (
     <Section title="廃止">
       <p className="hint">{m.archived ? '廃止しています。メニューと検索に出ません(レコードは残っています)。' : '廃止すると、メニューと検索に出なくなります。レコードは消えず、後で廃止をやめられます。'}</p>
-      {save.isError && <Outcome error={save.error} saved="" />}
+      <Refusal error={save.error} />
       <button
         type="button"
         className="secondary"
@@ -158,7 +140,7 @@ function Fields({ module: m }: { module: ModuleDef }) {
           ))}
         </ul>
       )}
-      {reorder.isError && <Outcome error={reorder.error} saved="" />}
+      <Refusal error={reorder.error} />
       <p>
         <Link className="button" to={`/admin/m/${m.id}/fields/new`}>
           フィールドを足す
@@ -196,7 +178,7 @@ function Blocks({ module: m }: { module: ModuleDef }) {
           ))}
         </ul>
       )}
-      {reorder.isError && <Outcome error={reorder.error} saved="" />}
+      <Refusal error={reorder.error} />
       <form onSubmit={onAdd} aria-label="ブロックを足す" className="row">
         <label htmlFor="new-block" className="visually-hidden">
           ブロックの名前
@@ -206,7 +188,7 @@ function Blocks({ module: m }: { module: ModuleDef }) {
           ブロックを足す
         </button>
       </form>
-      {add.isError && <Outcome error={add.error} saved="" />}
+      <Refusal error={add.error} />
     </Section>
   )
 }
@@ -226,7 +208,7 @@ function BlockName({ block, children }: { block: ModuleDef['blocks'][number]; ch
         保存
       </button>
       {children}
-      {save.isError && <Outcome error={save.error} saved="" />}
+      <Refusal error={save.error} />
     </form>
   )
 }

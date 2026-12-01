@@ -20,17 +20,12 @@ export function ArchivedBadge() {
   return <span className="badge">廃止</span>
 }
 
-/** 書き込みの結果(断りは alert、保存できたら status)。hint = invalid_body の断りに足すフォームごとの理由 */
-export function Outcome({ error, saved, hint }: { error: unknown; saved: ReactNode; hint?: string }) {
-  if (error)
-    return (
-      <p className="error" role="alert">
-        {defineErrorText(error, hint)}
-      </p>
-    )
+/** 書き込みの断り(無ければ出さない)。hint = invalid_body の断りに足すフォームごとの理由 */
+export function Refusal({ error, hint }: { error: unknown; hint?: string }) {
+  if (!error) return null
   return (
-    <p className="hint" role="status">
-      {saved}
+    <p className="error" role="alert">
+      {defineErrorText(error, hint)}
     </p>
   )
 }

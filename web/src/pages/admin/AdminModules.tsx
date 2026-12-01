@@ -6,7 +6,7 @@ import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
 import { NAME_HINT, useDefine } from './define'
 import { moved } from './order'
-import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
+import { ArchivedBadge, MoveButtons, Refusal, Section } from './parts'
 import './admin.css'
 
 export function AdminModules() {
@@ -42,7 +42,7 @@ export function AdminModules() {
             ))}
           </ul>
         )}
-        {reorder.isError && <Outcome error={reorder.error} saved="" />}
+        <Refusal error={reorder.error} />
       </Section>
       <NewModule />
     </Screen>
@@ -62,7 +62,7 @@ function NewModule() {
   return (
     <Section title="モジュールを足す">
       <form onSubmit={onSubmit} aria-label="モジュールを足す">
-        {add.isError && <Outcome error={add.error} saved="" hint={NAME_HINT} />}
+        <Refusal error={add.error} hint={NAME_HINT} />
         <div className="field">
           <label htmlFor="new-module-label">表示名</label>
           <input id="new-module-label" required maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
