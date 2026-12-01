@@ -12,9 +12,9 @@ const T = '2026-08-30T00:00:00Z'
 const t = { created_at: T, updated_at: T }
 let base: string
 
-/** node で走らせる(env は足す分だけ。npm から走らせたときの環境変数は消してから足す) */
+/** node で走らせる(env は足す分だけ。npm から走らせたときの環境変数と IMPORT_DIR は消してから足す) */
 function run(args: string[], env: Record<string, string>) {
-  const { npm_lifecycle_event: _event, INIT_CWD: _init, ...rest } = process.env
+  const { npm_lifecycle_event: _event, INIT_CWD: _init, IMPORT_DIR: _dir, ...rest } = process.env
   return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...rest, ...env } })
 }
 
@@ -48,6 +48,26 @@ describe('import:v1 のスクリプト', () => {
     expect((JSON.parse(readFileSync(out, 'utf8')) as { head: { source: string } }).head.source).toBe('v1')
     expect(statSync(out).mode & 0o777).toBe(0o600)
     expect(statSync(outDir).mode & 0o777).toBe(0o700)
+  })
+
+  it('IMPORT_DIR が無い・空なら ~/backups/chatpinet/imports に書き、前からある置き場とファイルも持ち主だけにする', () => {
+    const home = join(base, 'home')
+    const outDir = join(home, 'backups/chatpinet/imports')
+    mkdirSync(outDir, { recursive: true, mode: 0o755 })
+    writeFileSync(join(outDir, 'main-4.json'), '{}', { mode: 0o644 })
+    const envs: Record<string, string>[] = [{ HOME: home }, { HOME: home, IMPORT_DIR: '' }]
+    for (const env of envs) {
+      const r = run([join(base, 'v1'), 'main-4'], env)
+      expect(r.status, r.stderr).toBe(0)
+      expect(statSync(join(outDir, 'main-4.json')).mode & 0o777).toBe(0o600)
+      expect(statSync(outDir).mode & 0o777).toBe(0o700)
+    }
+  })
+
+  it('IMPORT_DIR が相対のパスなら書かずに止める(番号 2)', () => {
+    const r = run([join(base, 'v1'), 'main-5'], { npm_lifecycle_event: 'import:v1', INIT_CWD: base, IMPORT_DIR: 'imports' })
+    expect(r.status).toBe(2)
+    expect(r.stderr).toContain('絶対のパス')
   })
 
   it('DO の名前でなければ使い方を出して止める(番号 2)', () => {

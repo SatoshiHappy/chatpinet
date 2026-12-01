@@ -4,13 +4,13 @@
 //   npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)>
 //   - v1 の書き出しのフォルダー = v1 の `manage.py chatpinet_export` が書いた 6 つの JSONL(modules・blocks・fields・tags・records・saved_searches)。
 //     相対のパスは、コマンドを打ったフォルダーから読む(node で直に走らせたときは今のフォルダーから)
-//   - 書く先は決まった置き場の `<DO の名前>.json`(IMPORT_DIR か既定の ~/backups/chatpinet/imports = リポジトリに入れない。kakeibo の backup の置き場と同じ形)。
+//   - 書く先は決まった置き場の `<DO の名前>.json`(IMPORT_DIR = 絶対のパスか、既定の ~/backups/chatpinet/imports = リポジトリに入れない。kakeibo の backup の置き場と同じ形)。
 //     運用のバケットの `imports/<DO の名前>.json` に置くのは切り替えの手順
 //   - 値が新しい方の検査に通らなければ、一覧を出してファイルを書かずに終わる(終了の番号 1)。直し方を決めて、v1 を直してから書き出し直す
 //   - 通れば、DO と同じ取り込みで手元の SQLite に入れて確かめてから書き、表ごとの行の数を出す。保存条件はまだ移さない(件数だけ出す = 引き継ぎ_4A)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runnerImport } from 'vite'
 
@@ -27,7 +27,12 @@ if (!dirArg || !name || storeNumber(name) === null) {
 // npm run は web/ で走らせるので、npm から走らせたときは打ったフォルダー(INIT_CWD)から読む
 const cwd = process.env.npm_lifecycle_event && process.env.INIT_CWD ? process.env.INIT_CWD : process.cwd()
 const dir = resolve(cwd, dirArg)
-const outDir = process.env.IMPORT_DIR ?? join(homedir(), 'backups/chatpinet/imports')
+// 置き場は絶対のパスだけ(相対のパスは npm run で web/ から読まれ、リポジトリの中に書きうる)。空は無いのと同じ
+const outDir = process.env.IMPORT_DIR || join(homedir(), 'backups/chatpinet/imports')
+if (!isAbsolute(outDir)) {
+  console.error(`IMPORT_DIR は絶対のパスで指す(${outDir})`)
+  process.exit(2)
+}
 
 const { V1_FILES } = await load('scripts/import-v1/convert.ts')
 const { importFileFromV1 } = await load('scripts/import-v1/local.ts')
@@ -45,6 +50,9 @@ if (snapshot === null) {
   mkdirSync(outDir, { recursive: true, mode: 0o700 })
   const out = join(outDir, `${name}.json`)
   writeFileSync(out, JSON.stringify(snapshot), { mode: 0o600 })
+  // mode は作るときだけ効くので、前からある置き場とファイルも直す
+  chmodSync(outDir, 0o700)
+  chmodSync(out, 0o600)
   console.log(`取り込みファイルを書いた: ${out}(指紋 ${snapshot.head.fingerprint.slice(0, 12)})`)
   for (const [table, n] of Object.entries(counts)) console.log(`  ${table}\t${n} 行`)
   console.log(`  (移していない)保存条件\t${converted.savedSearches} 件`)
