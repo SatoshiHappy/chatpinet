@@ -123,4 +123,11 @@ test('直す画面は変えたキーだけを送る(開いている間にほか�
   const field = (await def(request, moduleId)).fields.find((f) => f.id === memo)
   expect(field).toMatchObject({ name: 'note', listOrder: 3, label: 'メモ' })
   expect((field as { description?: string } | undefined)?.description).toBe('自由に書く')
+  // 保存の後は、ほかの所で変えた値をフォームに出す
+  await expect(page.getByLabel('名前(英小文字・数字・_)')).toHaveValue('note')
+  await expect(page.getByLabel('一覧の列に出す')).toBeChecked()
+  await expect(page.getByLabel('一覧の列の並び(小さいほど左)')).toHaveValue('3')
+  // 何も変えずに保存すると送らない
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByRole('status')).toHaveText('変更はありません。')
 })

@@ -1,10 +1,11 @@
 // 管理の画面: 1 つのフィールドを直す(ラベル・説明・名前・ブロック・一覧の列・廃止と、廃止をやめる)と、enum の選択肢(足す・直す・廃止と、廃止をやめる・並べ替え)
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
-import { typeLabel, useDefine, type FieldDef, type ModuleDef } from './define'
+import { cachedModules, RESERVED_NAMES_HINT, typeLabel, useDefine, type FieldDef, type ModuleDef } from './define'
 import { changed } from './changed'
 import { moved } from './order'
 import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
@@ -44,8 +45,13 @@ export function AdminField() {
   )
 }
 
+const fieldValues = (f: FieldDef) => ({ label: f.label, name: f.name, description: f.description, blockId: f.blockId, listOrder: f.listOrder })
+
 function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef }) {
   const save = useDefine()
+  const client = useQueryClient()
+  // 開いた時(か前に保存した時)のサーバーの値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
+  const [base, setBase] = useState(fieldValues(f))
   const [label, setLabel] = useState(f.label)
   const [name, setName] = useState(f.name)
   const [description, setDescription] = useState(f.description)
@@ -54,13 +60,31 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
   // 一覧の列に新しく出すときは、今の列の後ろに並べる
   const nextListOrder = Math.max(0, ...m.fields.map((x) => x.listOrder ?? 0)) + 1
   const [listOrder, setListOrder] = useState(String(f.listOrder ?? nextListOrder))
-  // 開いた時(か前に保存した時)の値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
-  const [base, setBase] = useState({ label: f.label, name: f.name, description: f.description, blockId: f.blockId, listOrder: f.listOrder })
+  const [unchanged, setUnchanged] = useState(false)
+  /** 保存の後は、読み直した定義で入力と base を作り直す(開いている間にほかの所で変えた値も出す) */
+  const reset = (x: FieldDef) => {
+    setBase(fieldValues(x))
+    setLabel(x.label)
+    setName(x.name)
+    setDescription(x.description)
+    setBlockId(x.blockId === null ? '' : String(x.blockId))
+    setListed(x.listOrder !== null)
+    setListOrder(String(x.listOrder ?? nextListOrder))
+  }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
-    const now = { label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null }
-    save.mutate(() => api('PATCH /api/fields/:fieldId', { params: { fieldId: f.id }, body: changed(base, now) }), { onSuccess: () => setBase(now) })
+    const body = changed(base, { label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null })
+    setUnchanged(Object.keys(body).length === 0)
+    if (Object.keys(body).length === 0) return save.reset()
+    save.mutate(() => api('PATCH /api/fields/:fieldId', { params: { fieldId: f.id }, body }), {
+      onSuccess: () => {
+        const fresh = cachedModules(client)
+          .flatMap((x) => x.fields)
+          .find((x) => x.id === f.id)
+        if (fresh) reset(fresh)
+      },
+    })
   }
   return (
     <Section title="フィールド">
@@ -98,7 +122,7 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
             <input id="field-list-order" type="number" inputMode="numeric" step={1} required value={listOrder} onChange={(e) => setListOrder(e.target.value)} />
           </div>
         )}
-        <Outcome error={save.error} saved={save.isSuccess ? '保存しました。' : ''} />
+        <Outcome error={save.error} saved={unchanged ? '変更はありません。' : save.isSuccess ? '保存しました。' : ''} hint={RESERVED_NAMES_HINT} />
         <button type="submit" disabled={save.isPending}>
           保存する
         </button>

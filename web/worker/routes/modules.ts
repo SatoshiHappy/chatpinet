@@ -50,7 +50,7 @@ export const moduleRoutes = [
     })
   }),
 
-  // 名前は廃止したものを含めて重ならない(データモデル §2 の 5。廃止したものと同じ名前は足さず、廃止を戻す)
+  // 名前は廃止したものを含めて重ならない(データモデル §2 の 5。廃止したものと同じ名前は足さず、廃止をやめる)
   route('POST /api/modules', (c, { body }) =>
     transact(c.get('db'), (t) => {
       if (t.first(moduleByName(body.name))) return t.refuse('duplicate_name')

@@ -1,10 +1,11 @@
 // 管理の画面: 1 つのモジュールの定義(モジュールを直す・廃止と、廃止をやめる・ブロック・フィールドの一覧と並べ替え)
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModule } from '../../lib/queries'
-import { typeLabel, useDefine, type ModuleDef } from './define'
+import { cachedModules, typeLabel, useDefine, type ModuleDef } from './define'
 import { changed } from './changed'
 import { moved } from './order'
 import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
@@ -39,19 +40,38 @@ export function AdminModule() {
   )
 }
 
+const moduleValues = (m: ModuleDef) => ({ label: m.label, name: m.name, description: m.description, category: m.category })
+
 function ModuleForm({ module: m }: { module: ModuleDef }) {
   const save = useDefine()
+  const client = useQueryClient()
+  // 開いた時(か前に保存した時)のサーバーの値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
+  const [base, setBase] = useState(moduleValues(m))
   const [label, setLabel] = useState(m.label)
   const [name, setName] = useState(m.name)
   const [description, setDescription] = useState(m.description)
   const [category, setCategory] = useState(m.category)
-  // 開いた時(か前に保存した時)の値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
-  const [base, setBase] = useState({ label: m.label, name: m.name, description: m.description, category: m.category })
+  const [unchanged, setUnchanged] = useState(false)
+  /** 保存の後は、読み直した定義で入力と base を作り直す(開いている間にほかの所で変えた値も出す) */
+  const reset = (x: ModuleDef) => {
+    setBase(moduleValues(x))
+    setLabel(x.label)
+    setName(x.name)
+    setDescription(x.description)
+    setCategory(x.category)
+  }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
-    const now = { label, name, description, category }
-    save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body: changed(base, now) }), { onSuccess: () => setBase(now) })
+    const body = changed(base, { label, name, description, category })
+    setUnchanged(Object.keys(body).length === 0)
+    if (Object.keys(body).length === 0) return save.reset()
+    save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body }), {
+      onSuccess: () => {
+        const fresh = cachedModules(client).find((x) => x.id === m.id)
+        if (fresh) reset(fresh)
+      },
+    })
   }
   return (
     <Section title="モジュール">
@@ -72,7 +92,7 @@ function ModuleForm({ module: m }: { module: ModuleDef }) {
           <label htmlFor="module-category">分類</label>
           <input id="module-category" maxLength={100} value={category} onChange={(e) => setCategory(e.target.value)} />
         </div>
-        <Outcome error={save.error} saved={save.isSuccess ? '保存しました。' : ''} />
+        <Outcome error={save.error} saved={unchanged ? '変更はありません。' : save.isSuccess ? '保存しました。' : ''} />
         <button type="submit" disabled={save.isPending}>
           保存する
         </button>

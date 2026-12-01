@@ -5,7 +5,7 @@ import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
 import type { Body } from '../../../shared/contracts'
-import { TYPE_LABELS, useDefine, type FieldType, type ModuleDef } from './define'
+import { OPTIONS_HINT, RESERVED_NAMES_HINT, TYPE_LABELS, useDefine, type FieldType, type ModuleDef } from './define'
 import { Outcome, Section } from './parts'
 import './admin.css'
 
@@ -123,7 +123,7 @@ function NewFieldForm({ module: m, modules }: { module: ModuleDef; modules: read
               </select>
             </div>
           )}
-          {add.isError && <Outcome error={add.error} saved="" />}
+          {add.isError && <Outcome error={add.error} saved="" hint={RESERVED_NAMES_HINT + OPTIONS_HINT} />}
           <button type="submit" disabled={add.isPending}>
             足す
           </button>
