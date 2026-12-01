@@ -1,29 +1,112 @@
-// 入力欄の値から API の vals を作る(データモデル §2 の 6: 未記入はキーを消す = null を送る)
-export function valsFromInputs(fieldIds: readonly number[], inputs: Readonly<Record<string, string>>): Record<string, string | null> {
-  const vals: Record<string, string | null> = {}
-  for (const id of fieldIds) {
-    const v = inputs[String(id)] ?? ''
-    vals[String(id)] = v.trim() === '' ? null : v
+// レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
+import { RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
+import type { Res } from '../../shared/contracts'
+
+type Module = Res<'GET /api/modules'>['modules'][number]
+export type Field = Module['fields'][number]
+export type Block = Module['blocks'][number]
+
+/** 入力欄の値。複数を持つ型(複数の enum・relation)は id の配列、ほかは入力の文字 */
+export type FieldInput = string | number[]
+
+/** 入力が id の配列になる型(relation は 1 つを指すものも配列 = refs の形) */
+export const isListInput = (f: Pick<Field, 'type' | 'config'>) => f.type === 'relation' || (f.type === 'enum' && f.config.multiple === true)
+
+export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> = { yes: 'あり', no: 'なし', unknown: '不明' }
+
+/** 保存した値を入力欄の値にする(relation は refs から = recordForm が渡す) */
+function inputOf(f: Field, stored: unknown): FieldInput {
+  if (isListInput(f)) return Array.isArray(stored) ? (stored as number[]) : []
+  if (stored === undefined || stored === null) return ''
+  return String(stored)
+}
+
+/** 入力欄の値を API の値にする(空は null = キーを消す)。整数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4) */
+export function valOf(f: Pick<Field, 'type' | 'config'>, input: FieldInput): unknown {
+  if (Array.isArray(input)) return input
+  if (input.trim() === '') return null
+  switch (f.type) {
+    case 'integer':
+      return /^-?\d+$/.test(input.trim()) ? Number(input.trim()) : input
+    case 'rating':
+    case 'enum':
+      return Number(input)
+    default:
+      return input
   }
-  return vals
+}
+
+type Stored = { vals: Readonly<Record<string, unknown>>; notes: Readonly<Record<string, string>>; refs: readonly { fieldId: number; recordId: number }[] }
+
+/** フォームの中身(入力欄の値・補足)と、そのまま送り返す値(keep) */
+export type FormValues = {
+  inputs: Record<string, FieldInput>
+  notes: Record<string, string>
+  keep: { vals: Record<string, unknown>; notes: Record<string, string>; refs: Record<string, number[]> }
 }
 
 /**
- * 保存した vals を、このフォームの入力欄の値(inputs)と、そのまま送り返す値(keep)に分ける。分けるのはフィールドの型で
- * (値の JS の型で分けると、文字列の tristate がどちらにも入らず、全部を置き換える PUT で消える)。
- * editable = 入力欄を持つ型。廃止したフィールドは入力欄を出さないので keep に入る(廃止は値を消さない = データモデル §2 の 9)
+ * 保存した内容を、入力欄を出すフィールド(editing = 有効なフィールド)の値と、そのまま送り返す値(keep)に分ける。
+ * 廃止したフィールドは入力欄を出さないので、その値・補足・関連は keep に入る(廃止は値を消さない = データモデル §2 の 9。PUT は全部を置き換えるので、送らないと消える)
  */
-export function splitVals(
-  fields: readonly { id: number; type: string; archived: boolean }[],
-  vals: Readonly<Record<string, unknown>>,
-  editable: (type: string) => boolean,
-): { inputs: Record<string, string>; keep: Record<string, unknown> } {
-  const editing = new Set(fields.filter((f) => !f.archived && editable(f.type)).map((f) => String(f.id)))
-  const inputs: Record<string, string> = {}
-  const keep: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(vals)) {
-    if (editing.has(k) && typeof v === 'string') inputs[k] = v
-    else keep[k] = v
+export function formValues(editing: readonly Field[], stored: Stored): FormValues {
+  const ids = new Set(editing.map((f) => String(f.id)))
+  const refs: Record<string, number[]> = {}
+  for (const r of stored.refs) (refs[String(r.fieldId)] ??= []).push(r.recordId)
+  const out: FormValues = { inputs: {}, notes: {}, keep: { vals: {}, notes: {}, refs: {} } }
+  for (const f of editing) out.inputs[String(f.id)] = f.type === 'relation' ? (refs[String(f.id)] ?? []) : inputOf(f, stored.vals[String(f.id)])
+  for (const [k, v] of Object.entries(stored.vals)) if (!ids.has(k)) out.keep.vals[k] = v
+  for (const [k, v] of Object.entries(refs)) if (!ids.has(k)) out.keep.refs[k] = v
+  for (const [k, v] of Object.entries(stored.notes)) (ids.has(k) ? out.notes : out.keep.notes)[k] = v
+  return out
+}
+
+/** フォームの中身から API の vals・notes・refs を作る(keep を先に置き、入力欄の値で上書きする) */
+export function bodyOf(editing: readonly Field[], form: Pick<FormValues, 'inputs' | 'notes' | 'keep'>) {
+  const vals: Record<string, unknown> = { ...form.keep.vals }
+  const refs: Record<string, number[]> = { ...form.keep.refs }
+  for (const f of editing) {
+    const input = form.inputs[String(f.id)] ?? (isListInput(f) ? [] : '')
+    if (f.type === 'relation') refs[String(f.id)] = Array.isArray(input) ? input : []
+    else vals[String(f.id)] = valOf(f, input)
   }
-  return { inputs, keep }
+  // 空の補足はサーバーがキーを消す(VL18)
+  return { vals, notes: { ...form.keep.notes, ...form.notes }, refs }
+}
+
+/** 値を表示の文字にする(relation は詳細の画面が指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6) */
+export function displayValue(f: Field, v: unknown): string {
+  switch (f.type) {
+    case 'rating':
+      return typeof v === 'number' ? '★'.repeat(v) + '☆'.repeat(RATING_MAX - v) : String(v)
+    case 'tristate':
+      return TRISTATE_LABELS[v as keyof typeof TRISTATE_LABELS] ?? String(v)
+    case 'enum':
+      return (Array.isArray(v) ? v : [v])
+        .map((id) => {
+          const o = f.options.find((x) => x.id === id)
+          return o === undefined ? String(id) : o.archived ? `${o.label}(廃止)` : o.label
+        })
+        .join('、')
+    default:
+      return String(v)
+  }
+}
+
+/** 一覧の列(有効なフィールドで list_order のあるもの。テーブル VS の VS3) */
+export const listColumns = (fields: readonly Field[]) =>
+  fields.filter((f) => !f.archived && f.listOrder !== null).sort((a, b) => (a.listOrder ?? 0) - (b.listOrder ?? 0) || a.id - b.id)
+
+/** フィールドをブロックごとに分ける(ブロックの外 → ブロックの並び。フィールドが無いブロックは出さない = データモデル §2 の 3) */
+export function blockGroups(fields: readonly Field[], blocks: readonly Block[]): { block: Block | null; fields: Field[] }[] {
+  const ordered = [...fields].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+  const groups = [{ block: null as Block | null, fields: ordered.filter((f) => f.blockId === null) }]
+  for (const b of [...blocks].sort((x, y) => x.sortOrder - y.sortOrder || x.id - y.id)) groups.push({ block: b, fields: ordered.filter((f) => f.blockId === b.id) })
+  return groups.filter((g) => g.fields.length > 0)
+}
+
+/** タグを足す(前後の空白を除き、空と同じ名前は足さない。名前の検査はサーバー = テーブル VL の VL20・VL21) */
+export const withTag = (tags: readonly string[], raw: string) => {
+  const name = raw.trim()
+  return name === '' || tags.includes(name) ? [...tags] : [...tags, name]
 }

@@ -1,8 +1,42 @@
-// テーブル VS(見え方。データモデル §2.7)。VS1・VS2 の管理の画面とメニューは線 1A、VS3〜VS8 の詳細とフォームは線 1B が fixme をテストに替える
-import { expect, test } from '@playwright/test'
+// テーブル VS(見え方。データモデル §2.7)。VS1・VS2 の管理の画面とメニューは線 1A、VS3〜VS8 の詳細とフォームは線 1B。
+// 定義(フィールド・選択肢)は API で作る。廃止(VS4・VS6)と一覧の列は線 1A の API がまだ無いので、画面が読む GET /api/modules の応答を書き換えて作る
+// (サーバーは廃止したものも値の検査で実在として通す = データモデル §2 の 9 なので、保存の結果は本物と同じ)
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
+import type { Res } from '../shared/contracts'
 
+type Module = Res<'GET /api/modules'>['modules'][number]
 const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
+
+async function post<T = { id: number }>(request: APIRequestContext, path: string, data: unknown): Promise<T> {
+  const res = await request.post(path, { headers, data })
+  expect(res.status(), `${path} ${await res.text()}`).toBe(201)
+  return (await res.json()) as T
+}
+const addModule = async (request: APIRequestContext, label: string) => (await post(request, '/api/modules', { name: `e2e_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, label })).id
+const addField = async (request: APIRequestContext, moduleId: number, field: Record<string, unknown>) => (await post(request, `/api/modules/${moduleId}/fields`, field)).id
+const addRecord = async (request: APIRequestContext, moduleId: number, data: Record<string, unknown>) => (await post(request, `/api/modules/${moduleId}/records`, { vals: {}, ...data })).id
+async function moduleDef(request: APIRequestContext, moduleId: number): Promise<Module> {
+  const { modules } = (await (await request.get('/api/modules', { headers })).json()) as Res<'GET /api/modules'>
+  const m = modules.find((x) => x.id === moduleId)
+  if (!m) throw new Error('モジュールが無い')
+  return m
+}
+const getRecord = async (request: APIRequestContext, id: number) => (await (await request.get(`/api/records/${id}`, { headers })).json()) as Res<'GET /api/records/:recordId'>
+async function deleteRecord(request: APIRequestContext, id: number) {
+  const { version } = await getRecord(request, id)
+  expect((await request.delete(`/api/records/${id}`, { headers, data: { baseVersion: version } })).status()).toBe(200)
+}
+/** 画面が読む定義を書き換える(廃止・一覧の列を作る) */
+async function patchModule(page: Page, moduleId: number, edit: (m: Module) => void) {
+  await page.route('**/api/modules', async (route) => {
+    const res = await route.fetch()
+    const body = (await res.json()) as Res<'GET /api/modules'>
+    for (const m of body.modules) if (m.id === moduleId) edit(m)
+    await route.fulfill({ response: res, json: body })
+  })
+}
+const exact = { exact: true }
 
 test('VS1 有効なモジュールはメニューと管理の画面に出る', async ({ page }) => {
   const suffix = Date.now().toString(36)
@@ -58,9 +92,183 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   await expect(page.getByRole('link', { name: label })).toBeVisible()
 })
 
-test.fixme('VS3 有効なフィールドは詳細とフォームに出る', async () => {})
-test.fixme('VS4 廃止したフィールドは詳細とフォームに出ず、保存しても値が残る', async () => {})
-test.fixme('VS5 有効な選択肢はフォームの候補に出る', async () => {})
-test.fixme('VS6 廃止した選択肢は、選んであるときだけ「廃止」と添えて出る', async () => {})
-test.fixme('VS7 有効なレコードは関連の候補に出る', async () => {})
-test.fixme('VS8 消したレコードは関連の候補に出ず、指してあれば「削除済み」と出る・指される側の一覧に出ない', async () => {})
+test('VS3 有効なフィールドは詳細とフォームに出る(全部の型を画面で入れて見る・一覧の列)', async ({ page, request }) => {
+  const moduleId = await addModule(request, `全部の型 ${Date.now()}`)
+  const memo = await addField(request, moduleId, { name: 'memo', label: 'メモ', type: 'text' })
+  const price = await addField(request, moduleId, { name: 'price', label: '料金', type: 'integer' })
+  await addField(request, moduleId, { name: 'score', label: '評価', type: 'rating' })
+  await addField(request, moduleId, { name: 'water', label: '水風呂', type: 'tristate' })
+  await addField(request, moduleId, { name: 'area', label: '地方', type: 'enum', config: { multiple: false }, options: ['関東', '東海'] })
+  await addField(request, moduleId, { name: 'kinds', label: '種類', type: 'enum', config: { multiple: true }, options: ['ドライ', 'ミスト', '塩'] })
+  await patchModule(page, moduleId, (m) => {
+    for (const f of m.fields) if (f.id === price || f.id === memo) f.listOrder = f.id === price ? 1 : 0
+  })
+
+  await page.goto(`/m/${moduleId}/new`)
+  await page.getByLabel('タイトル').fill('しきじ')
+  await page.getByLabel('メモ', exact).fill('静岡')
+  await page.getByLabel('料金', exact).fill('1300')
+  await page.getByLabel('評価', exact).selectOption({ label: '★★★★' })
+  await page.getByLabel('水風呂', exact).selectOption({ label: 'あり' })
+  await page.getByLabel('地方', exact).selectOption({ label: '東海' })
+  await page.getByRole('checkbox', { name: 'ドライ' }).check()
+  await page.getByRole('checkbox', { name: '塩' }).check()
+  await page.locator('summary', { hasText: 'メモの補足' }).click()
+  await page.getByLabel('メモの補足').fill('https://example.com/shikiji')
+  await page.getByLabel('足すタグ').fill('静岡')
+  await page.getByRole('button', { name: '足す', exact: true }).click()
+  await page.getByLabel('足すタグ').fill('天然水') // 足すを押さずに保存しても入る
+  await page.getByRole('button', { name: '保存する' }).click()
+
+  await expect(page.getByRole('heading', { name: 'しきじ' })).toBeVisible()
+  const detail = page.locator('main dl')
+  await expect(detail.getByText('静岡', exact)).toBeVisible()
+  await expect(detail.getByText('1300', exact)).toBeVisible()
+  await expect(detail.getByText('★★★★☆', exact)).toBeVisible()
+  await expect(detail.getByText('あり', exact)).toBeVisible()
+  await expect(detail.getByText('東海', exact)).toBeVisible()
+  await expect(detail.getByText('ドライ、塩', exact)).toBeVisible()
+  await page.locator('summary', { hasText: 'メモの補足' }).click()
+  await expect(page.getByText('https://example.com/shikiji')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'タグ' })).toHaveText(/静岡\s*天然水/)
+
+  // 直すフォームに今の値が出る
+  await page.getByRole('link', { name: '直す' }).click()
+  await expect(page.getByLabel('料金', exact)).toHaveValue('1300')
+  await expect(page.getByLabel('評価', exact)).toHaveValue('4')
+  await expect(page.getByLabel('水風呂', exact)).toHaveValue('yes')
+  await expect(page.getByRole('checkbox', { name: '塩' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'ミスト' })).not.toBeChecked()
+  await expect(page.getByLabel('メモの補足')).toHaveValue('https://example.com/shikiji')
+
+  // 一覧の列(list_order の順)
+  await page.goto(`/m/${moduleId}`)
+  await expect(page.getByRole('link', { name: /しきじ/ })).toContainText('メモ 静岡・料金 1300')
+})
+
+test('VS4 廃止したフィールドは詳細とフォームに出ず、保存しても値が残る', async ({ page, request }) => {
+  const moduleId = await addModule(request, `廃止 ${Date.now()}`)
+  const live = await addField(request, moduleId, { name: 'live', label: '生きている', type: 'text' })
+  const old = await addField(request, moduleId, { name: 'old', label: '古い項目', type: 'text' })
+  const id = await addRecord(request, moduleId, { title: 'a', vals: { [live]: '今', [old]: '残る値' }, notes: { [old]: '残る補足' } })
+  await patchModule(page, moduleId, (m) => {
+    for (const f of m.fields) if (f.id === old) f.archived = true
+  })
+
+  await page.goto(`/r/${id}`)
+  await expect(page.getByText('今', exact)).toBeVisible()
+  await expect(page.getByText('古い項目')).toHaveCount(0)
+  await expect(page.getByText('残る値')).toHaveCount(0)
+  await page.getByRole('link', { name: '直す' }).click()
+  await expect(page.getByLabel('生きている', exact)).toBeVisible()
+  await expect(page.getByLabel('古い項目', exact)).toHaveCount(0)
+  await page.getByLabel('タイトル').fill('b')
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByRole('heading', { name: 'b' })).toBeVisible()
+  const after = await getRecord(request, id)
+  expect(after.vals).toEqual({ [live]: '今', [old]: '残る値' })
+  expect(after.notes).toEqual({ [old]: '残る補足' })
+})
+
+test('VS5 有効な選択肢はフォームの候補に出る', async ({ page, request }) => {
+  const moduleId = await addModule(request, `選択肢 ${Date.now()}`)
+  await addField(request, moduleId, { name: 'color', label: '色', type: 'enum', config: { multiple: false }, options: ['赤', '青'] })
+  await page.goto(`/m/${moduleId}/new`)
+  await expect(page.getByLabel('色', exact).locator('option')).toHaveText(['未記入', '赤', '青'])
+  await page.getByLabel('タイトル').fill('t')
+  await page.getByLabel('色', exact).selectOption({ label: '青' })
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.locator('main dl').getByText('青', exact)).toBeVisible()
+})
+
+test('VS6 廃止した選択肢は、選んであるときだけ「廃止」と添えて出る', async ({ page, request }) => {
+  const moduleId = await addModule(request, `廃止の選択肢 ${Date.now()}`)
+  const color = await addField(request, moduleId, { name: 'color', label: '色', type: 'enum', config: { multiple: false }, options: ['赤', '青', '緑'] })
+  const tags = await addField(request, moduleId, { name: 'tags2', label: '印', type: 'enum', config: { multiple: true }, options: ['甲', '乙', '丙'] })
+  const opts = (await moduleDef(request, moduleId)).fields.flatMap((f) => f.options)
+  const opt = (label: string) => opts.find((o) => o.label === label)?.id ?? 0
+  const id = await addRecord(request, moduleId, { title: 'a', vals: { [color]: opt('青'), [tags]: [opt('甲')] } })
+  await patchModule(page, moduleId, (m) => {
+    for (const f of m.fields) for (const o of f.options) if (['青', '緑', '甲', '乙'].includes(o.label)) o.archived = true
+  })
+
+  await page.goto(`/r/${id}`)
+  await expect(page.locator('main dl').getByText('青(廃止)', exact)).toBeVisible()
+  await expect(page.locator('main dl').getByText('甲(廃止)', exact)).toBeVisible()
+  await page.getByRole('link', { name: '直す' }).click()
+  // 選んである廃止の選択肢(青・甲)だけ出る。選んでいない廃止(緑・乙)は出ない
+  await expect(page.getByLabel('色', exact).locator('option')).toHaveText(['未記入', '赤', '青(廃止)'])
+  await expect(page.getByLabel('色', exact)).toHaveValue(String(opt('青')))
+  await expect(page.getByRole('group', { name: '印' }).getByRole('checkbox')).toHaveCount(2)
+  await expect(page.getByRole('checkbox', { name: '甲(廃止)' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: '丙' })).not.toBeChecked()
+  // 外しても、保存までは候補に残る(選び直せる)
+  await page.getByRole('checkbox', { name: '甲(廃止)' }).uncheck()
+  await expect(page.getByRole('checkbox', { name: '甲(廃止)' })).toBeVisible()
+  await page.getByRole('checkbox', { name: '丙' }).check()
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.locator('main dl').getByText('丙', exact)).toBeVisible()
+  expect((await getRecord(request, id)).vals).toEqual({ [color]: opt('青'), [tags]: [opt('丙')] })
+})
+
+test('VS7 有効なレコードは関連の候補に出る(選ぶと詳細に出て、指された側に一覧が出る)', async ({ page, request }) => {
+  const placeModule = await addModule(request, `場所 ${Date.now()}`)
+  const moduleId = await addModule(request, `行き先 ${Date.now()}`)
+  await addField(request, moduleId, { name: 'place', label: '場所', type: 'relation', config: { targetModuleId: placeModule, multiple: false } })
+  await addField(request, moduleId, { name: 'near', label: '近く', type: 'relation', config: { targetModuleId: placeModule, multiple: true } })
+  const ueno = await addRecord(request, placeModule, { title: '上野' })
+  await addRecord(request, placeModule, { title: '浅草' })
+  await addRecord(request, placeModule, { title: '神田' })
+
+  await page.goto(`/m/${moduleId}/new`)
+  await page.getByLabel('タイトル').fill('散歩')
+  await expect(page.getByLabel('場所を選ぶ').locator('option')).toHaveText(['選ぶ…', '神田', '浅草', '上野'])
+  await page.getByLabel('場所を選ぶ').selectOption({ label: '浅草' })
+  await page.getByLabel('場所を選ぶ').selectOption({ label: '上野' }) // 1 つを指すフィールドは置き換え
+  await expect(page.getByRole('list', { name: '場所で選んだもの' })).toHaveText(/上野/)
+  await expect(page.getByRole('list', { name: '場所で選んだもの' }).getByRole('listitem')).toHaveCount(1)
+  await page.getByLabel('近くを足す').selectOption({ label: '浅草' })
+  await page.getByLabel('近くを足す').selectOption({ label: '神田' })
+  await page.getByRole('button', { name: '神田を外す' }).click()
+  await page.getByRole('button', { name: '保存する' }).click()
+
+  await expect(page.getByRole('heading', { name: '散歩' })).toBeVisible()
+  await expect(page.locator('main dl').getByRole('link', { name: '上野' })).toBeVisible()
+  await expect(page.locator('main dl').getByRole('link', { name: '浅草' })).toBeVisible()
+  await expect(page.locator('main dl').getByText('神田')).toHaveCount(0)
+  await page.goto(`/r/${ueno}`)
+  await expect(page.getByRole('region', { name: 'このレコードを指すレコード' }).getByRole('link', { name: /散歩/ })).toContainText('場所')
+})
+
+test('VS8 消したレコードは関連の候補に出ず、指してあれば「削除済み」と出る・指される側の一覧に出ない', async ({ page, request }) => {
+  const placeModule = await addModule(request, `場所 ${Date.now()}`)
+  const moduleId = await addModule(request, `行き先 ${Date.now()}`)
+  const place = await addField(request, moduleId, { name: 'place', label: '場所', type: 'relation', config: { targetModuleId: placeModule, multiple: true } })
+  const gone = await addRecord(request, placeModule, { title: '閉店した店' })
+  const goneOther = await addRecord(request, placeModule, { title: '消した候補' })
+  const alive = await addRecord(request, placeModule, { title: '今もある店' })
+  const id = await addRecord(request, moduleId, { title: '指す側', refs: { [place]: [gone] } })
+  const removed = await addRecord(request, moduleId, { title: '消した指す側', refs: { [place]: [alive] } })
+  await deleteRecord(request, gone)
+  await deleteRecord(request, goneOther)
+  await deleteRecord(request, removed)
+
+  await page.goto(`/r/${id}`)
+  await expect(page.locator('main dl').getByText('閉店した店(削除済み)')).toBeVisible()
+  await expect(page.locator('main dl').getByRole('link', { name: /閉店した店/ })).toHaveCount(0)
+  await page.getByRole('link', { name: '直す' }).click()
+  await expect(page.getByRole('list', { name: '場所で選んだもの' })).toContainText('閉店した店(削除済み)')
+  await expect(page.getByLabel('場所を足す').locator('option')).toHaveText(['足す…', '今もある店'])
+  // 消した指す先は送り返しても通る(VL14)
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByRole('heading', { name: '指す側' })).toBeVisible()
+  expect((await getRecord(request, id)).refs.map((r) => r.recordId)).toEqual([gone])
+
+  // 消したレコードは指される側の一覧に出ない
+  await page.goto(`/r/${alive}`)
+  await expect(page.getByRole('heading', { name: '今もある店' })).toBeVisible()
+  await expect(page.getByText('消した指す側')).toHaveCount(0)
+  // 消したレコードの詳細は開けない
+  await page.goto(`/r/${gone}`)
+  await expect(page.getByText('読み込めませんでした。')).toBeVisible()
+})
