@@ -1,5 +1,5 @@
 // 検索用の文字列(データモデル §2 の 13・基盤 §6)。record_search は record から作り直せる派生の物で、DO が起きるときに
-// バージョン(SEARCH_VERSION)が違えば作り直す(移行のファイルに置かない = 書き出しに入れず、取り込みの後にも作り直す)。
+// 版(SEARCH_VERSION)が違えば作り直す(移行のファイルに置かない = 書き出しに入れず、取り込みの後にも作り直す)。
 import { z } from 'zod'
 import { normalizeText, TRIGRAM_MIN } from '../../shared/normalize'
 import { read, write, type SqlValue, type TxDb } from './run'

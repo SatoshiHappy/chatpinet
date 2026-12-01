@@ -77,14 +77,17 @@ export function withinConditionLimits(root: unknown): boolean {
 /** 上限を超えた木の代わりに渡す値(どの形にも合わないので、木を読まずに形の誤り = CD1 になる) */
 const OVER_LIMITS = Symbol('over_limits')
 
-/** 条件木(根はグループ。and の children が空 = 全件)。入力の型は ConditionGroup(画面が送る体を tsc が見る) */
-export const condition = z.preprocess((v: ConditionGroup, ctx) => {
+/**
+ * 条件木(根はグループ。and の children が空 = 全件)。preprocess の入力の型は unknown なので(実行のときは何の JSON も来る)、
+ * 書き出す型を ConditionGroup に戻す(画面が送る体を tsc が見る)
+ */
+export const condition = z.preprocess((v: unknown, ctx) => {
   if (withinConditionLimits(v)) return v
   ctx.addIssue({ code: 'custom', message: `深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで` })
   return OVER_LIMITS
-}, groupShape)
+}, groupShape) as z.ZodType<ConditionGroup, ConditionGroup>
 
-/** 並びの対象(共通項目か、text・integer・rating のフィールドの id の 10 進の文字。並べられるかは CD3) */
+/** 並びの対象(共通項目か、text・integer・rating のフィールドの id の 10 進の文字。並べられるかは CD3)。refine は契約の版の hash に入らない(形の JSON Schema に出ないため) */
 export const sortField = z.union([
   z.enum(['title', 'created_at', 'updated_at']),
   z
