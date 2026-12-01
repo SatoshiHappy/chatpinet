@@ -54,7 +54,7 @@ export const moduleRoutes = [
   route('POST /api/modules', (c, { body }) =>
     transact(c.get('db'), (t) => {
       if (t.first(moduleByName(body.name))) return t.refuse('duplicate_name')
-      const [meta] = t.run(insertModule({ name: body.name, label: body.label, description: body.description ?? '' }, nowIso()))
+      const [meta] = t.run(insertModule({ name: body.name, label: body.label, description: body.description ?? '', category: body.category ?? '' }, nowIso()))
       return ok({ id: meta.lastRowId })
     }),
   ),

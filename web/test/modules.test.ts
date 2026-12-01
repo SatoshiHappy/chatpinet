@@ -14,6 +14,13 @@ describe('モジュールとフィールド', () => {
       [fieldIds.price, 'price', 'text'],
     ])
   })
+  it('作るときに分類(category)を入れられる(省けば空)', async () => {
+    const withCategory = await (await request('/api/modules', json('POST', { name: 'cat_given', label: 'x', category: '娯楽' }))).json<{ id: number }>()
+    const { moduleId } = await addModule('cat_omitted')
+    const { modules } = await (await request('/api/modules')).json<{ modules: { id: number; category: string }[] }>()
+    expect(modules.find((m) => m.id === withCategory.id)?.category).toBe('娯楽')
+    expect(modules.find((m) => m.id === moduleId)?.category).toBe('')
+  })
   it('同じ名前のモジュールは 409', async () => {
     await addModule('dup')
     const res = await request('/api/modules', json('POST', { name: 'dup', label: 'x' }))

@@ -1,4 +1,4 @@
-// テーブル MN(MCP の名前を id に直す。データモデル §2.14・§2.15)。線 3A が todo をテストに替える
+// テーブル MN・SR(MCP の名前を id に直す・search_records の引数。データモデル §2.14・§2.15・§2.17)。線 3A が todo をテストに替える
 import { describe, it } from 'vitest'
 
 describe('テーブル MN', () => {
@@ -13,4 +13,12 @@ describe('テーブル MN', () => {
   it.todo('MN9 条件木の無いタグ → unknown_tag')
   it.todo('MN10 無い保存条件 → unknown_saved_search')
   it.todo('MN11 全部ある → API を呼び、断りは名前に直す')
+})
+
+describe('テーブル SR', () => {
+  it.todo('SR1 condition と savedSearch の両方 → invalid_arguments')
+  it.todo('SR2 savedSearch と module・並び → invalid_arguments')
+  it.todo('SR3 savedSearch だけ → 保存条件のモジュール・条件・並びで探す')
+  it.todo('SR4 condition だけ → その条件で探す(既定 = 横断・updated_at の降順)')
+  it.todo('SR5 どちらも無い → 全件')
 })

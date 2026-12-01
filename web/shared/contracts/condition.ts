@@ -1,7 +1,8 @@
 // 条件木の形(データモデル §2.8)。保存条件・条件で探す・MCP の search_records(名前を id に直した後)が同じ形を使う。
-// ここは形(テーブル CD の CD1)だけを見る。指す先・演算子と型・値の検査(CD2〜CD4 = テーブル OT)は線 2A が Worker に置く。
+// ここは形(テーブル CD の CD1)だけを見る。指す先・演算子と型・値の検査(CD2〜CD4。演算子と型の正本 = テーブル OT)は線 2A が Worker に置く。
 // 保存した条件木は書き換えないので、形を変えるときは足すだけにする(新しい対象は field の union を広げず、新しい op かキーの葉で足す)
 import { z } from 'zod'
+import { splitTerms, TERMS_MAX } from '../normalize'
 
 export const CONDITION_DEPTH_MAX = 10
 export const CONDITION_NODES_MAX = 100
@@ -14,13 +15,19 @@ export const TRISTATE_STATES = ['yes', 'no', 'unknown', 'blank'] as const
 const id = z.number().int().positive()
 /** フィールドの id(数)か共通項目の名前。数字の文字は断る(JSON の型だけで見分ける) */
 const field = z.union([id, z.enum(CONDITION_COMMON_ITEMS)])
-const text = z.string().min(1).max(CONDITION_TEXT_MAX)
-/** 値の形の大枠(文字か整数)。対象の型に合うかは CD4 */
+/** 文字の値。空白だけは断る(値は変えない。eq は正規化しない完全一致なので trim しない) */
+const text = z
+  .string()
+  .max(CONDITION_TEXT_MAX)
+  .refine((s) => !/^\s*$/.test(s), '空白だけの文字')
+/** 含むと検索語の値(§2 の 13 の語に分けて 1〜20 語) */
+const terms = text.refine((s) => splitTerms(s).length <= TERMS_MAX, `${TERMS_MAX} 語まで`)
+/** 値の形の大枠(文字か安全な整数)。対象の型に合うかは CD4 */
 const value = z.union([text, z.number().int()])
 
 const leaf = z.discriminatedUnion('op', [
   z.strictObject({ op: z.enum(['eq', 'ne', 'gt', 'lt', 'gte', 'lte']), field, value }),
-  z.strictObject({ op: z.enum(['contains', 'not_contains']), field, value: text }),
+  z.strictObject({ op: z.enum(['contains', 'not_contains']), field, value: terms }),
   z.strictObject({
     op: z.literal('state'),
     field,
@@ -30,7 +37,7 @@ const leaf = z.discriminatedUnion('op', [
       .refine((s) => new Set(s).size === s.length, '状態が重なる'),
   }),
   z.strictObject({ op: z.enum(['tag', 'not_tag']), tagId: id }),
-  z.strictObject({ op: z.literal('text'), value: text }),
+  z.strictObject({ op: z.literal('text'), value: terms }),
 ])
 
 type Leaf = z.output<typeof leaf>
@@ -47,20 +54,31 @@ const groupShape: z.ZodType<ConditionGroup> = z
   .refine((g) => g.op === 'and' || g.children.length > 0, '空の or')
 const node: z.ZodType<ConditionNode> = z.union([groupShape, leaf])
 
-/** 深さ(根 = 1)と節の数 */
-function measure(n: ConditionNode, depth = 1): { depth: number; nodes: number } {
-  if (!('children' in n)) return { depth, nodes: 1 }
-  return n.children.reduce((acc, c) => {
-    const m = measure(c, depth + 1)
-    return { depth: Math.max(acc.depth, m.depth), nodes: acc.nodes + m.nodes }
-  }, { depth, nodes: 1 })
+/**
+ * 深さ(根 = 1)と節の数が上限の中か(形を読む前の打ち切り)。zod の再帰の前に、繰り返しで数えて上限を超えたらすぐ止める
+ * (深い木で stack を溢れさせない・広い木を全部読まない)。名前の条件木(MCP)も名前を id に直す前にこれを通す
+ */
+export function withinConditionLimits(root: unknown): boolean {
+  const stack: { n: unknown; depth: number }[] = [{ n: root, depth: 1 }]
+  let nodes = 0
+  while (stack.length > 0) {
+    const { n, depth } = stack.pop() as { n: unknown; depth: number }
+    nodes += 1
+    if (nodes > CONDITION_NODES_MAX || depth > CONDITION_DEPTH_MAX) return false
+    const children = typeof n === 'object' && n !== null && 'children' in n ? (n as { children: unknown }).children : undefined
+    if (Array.isArray(children)) {
+      if (nodes + stack.length + children.length > CONDITION_NODES_MAX) return false
+      for (const c of children) stack.push({ n: c, depth: depth + 1 })
+    }
+  }
+  return true
 }
 
+/** 上限を超えた木の代わりに渡す値(どの形にも合わないので、木を読まずに形の誤り = CD1 になる) */
+const OVER_LIMITS = Symbol('over_limits')
+
 /** 条件木(根はグループ。and の children が空 = 全件) */
-export const condition = groupShape.refine((g) => {
-  const m = measure(g)
-  return m.depth <= CONDITION_DEPTH_MAX && m.nodes <= CONDITION_NODES_MAX
-}, `深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで`)
+export const condition = z.preprocess((v) => (withinConditionLimits(v) ? v : OVER_LIMITS), groupShape)
 
 /** 並びの対象(共通項目か、text・integer・rating のフィールドの id の 10 進の文字。並べられるかは CD3) */
 export const sortField = z.union([z.enum(['title', 'created_at', 'updated_at']), z.string().regex(/^[1-9]\d{0,15}$/)])

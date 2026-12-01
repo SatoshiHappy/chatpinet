@@ -5,7 +5,7 @@ import { normalizeText, TRIGRAM_MIN } from '../../shared/normalize'
 import { read, write, type SqlValue, type TxDb } from './run'
 
 /** 正規化の規則(shared/normalize.ts)か表の定義を変えたら上げる */
-export const SEARCH_VERSION = '1'
+export const SEARCH_VERSION = '2'
 
 const CREATE = "CREATE VIRTUAL TABLE record_search USING fts5(title, body, tags, tokenize = 'trigram')"
 

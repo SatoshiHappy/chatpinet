@@ -1,0 +1,56 @@
+// 条件木の形(データモデル §2.8・テーブル CD の CD1 の上限と空白・語の数)と検索語の語の分け方(§2 の 13)
+import { describe, expect, it } from 'vitest'
+import { condition, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX } from '../shared/contracts/condition'
+import { splitTerms, TERMS_MAX } from '../shared/normalize'
+
+/** 根から深さ depth の and の鎖(根 = 1。いちばん下は検索語の葉) */
+function chain(depth: number): unknown {
+  let n: unknown = { op: 'text', value: '露天' }
+  for (let i = 1; i < depth; i++) n = { op: 'and', children: [n] }
+  return n
+}
+/** 根の and の下に葉を並べた木(節の数 = 葉の数 + 1) */
+const wide = (leaves: number) => ({ op: 'and', children: Array.from({ length: leaves }, (_, i) => ({ op: 'tag', tagId: i + 1 })) })
+const ok = (v: unknown) => condition.safeParse(v).success
+const one = (leaf: unknown) => ({ op: 'and', children: [leaf] })
+
+describe('条件木の形', () => {
+  it('深さは 10 まで(11 は断る)', () => {
+    expect(ok(chain(CONDITION_DEPTH_MAX))).toBe(true)
+    expect(ok(chain(CONDITION_DEPTH_MAX + 1))).toBe(false)
+  })
+  it('深さ 20,000 でも投げずに断る(zod の再帰の前に打ち切る)', () => {
+    expect(() => condition.safeParse(chain(20_000))).not.toThrow()
+    expect(ok(chain(20_000))).toBe(false)
+  })
+  it('節は 100 まで(101 は断る)', () => {
+    expect(ok(wide(CONDITION_NODES_MAX - 1))).toBe(true)
+    expect(ok(wide(CONDITION_NODES_MAX))).toBe(false)
+  })
+  it('空白だけの文字の値は断る(全角の空白も)。前後の空白は値を変えずに通す', () => {
+    expect(ok(one({ op: 'text', value: ' 　 ' }))).toBe(false)
+    expect(ok(one({ op: 'eq', field: 'title', value: '  ' }))).toBe(false)
+    const r = condition.safeParse(one({ op: 'eq', field: 'title', value: '東京 ' }))
+    expect(r.success && r.data.children[0]).toEqual({ op: 'eq', field: 'title', value: '東京 ' })
+  })
+  it('含むと検索語は 20 語まで(21 語は断る)', () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `語${i}`).join(' ')
+    expect(ok(one({ op: 'contains', field: 'body', value: words(TERMS_MAX) }))).toBe(true)
+    expect(ok(one({ op: 'contains', field: 'body', value: words(TERMS_MAX + 1) }))).toBe(false)
+    expect(ok(one({ op: 'text', value: words(TERMS_MAX + 1) }))).toBe(false)
+  })
+  it('整数の値は安全な整数まで(2^53 は形で断る)', () => {
+    expect(ok(one({ op: 'eq', field: 1, value: Number.MAX_SAFE_INTEGER }))).toBe(true)
+    expect(ok(one({ op: 'eq', field: 1, value: 2 ** 53 }))).toBe(false)
+  })
+  it('field の数字の文字は断る', () => {
+    expect(ok(one({ op: 'eq', field: '1', value: 'x' }))).toBe(false)
+  })
+})
+
+describe('検索語の語の分け方', () => {
+  it('正規化(NFKC・かな・小文字)の後に空白(全角を含む)で分ける', () => {
+    expect(splitTerms(' ＡＢＣ　サウナ  露天 ')).toEqual(['abc', 'さうな', '露天'])
+    expect(splitTerms(' 　 ')).toEqual([])
+  })
+})

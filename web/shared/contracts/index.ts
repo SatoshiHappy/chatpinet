@@ -2,6 +2,7 @@
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
 import { COMMON_ITEM_NAMES, MULTI_MAX } from '../field-types'
+import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
 import { revisionSnapshot } from './snapshot'
 
@@ -23,6 +24,19 @@ const tags = z.array(z.string()).max(RAW_LIST_MAX)
 /** 関連: キーは relation のフィールドの id、値は指す先のレコードの id の配列(全部を置き換える。VL14〜VL17) */
 const refs = z.record(fieldIdKey, z.array(z.unknown()).max(RAW_LIST_MAX))
 const title = z.string().trim().min(1).max(500)
+const category = z.string().max(100)
+/** 問い合わせの中の id(パスの id と同じく 16 桁までの安全な整数) */
+const idParam = z
+  .string()
+  .regex(/^[1-9]\d{0,15}$/)
+  .refine((v) => Number.isSafeInteger(Number(v)), '安全な整数でない')
+/** 検索語(§2 の 13。語に分けて 1〜20 語) */
+const searchTerms = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((q) => splitTerms(q).length <= TERMS_MAX, `${TERMS_MAX} 語まで`)
 const body = z.string().max(100_000)
 
 /** フィールドを作る体(テーブル DF)。型と config は作った後に変えない(データモデル §2 の 6・8)。blockId = 置くブロック(無ければブロックの外) */
@@ -97,10 +111,12 @@ const savedSearchRow = z.strictObject({
   /** null = 横断(すべてのモジュール) */
   moduleId: id.nullable(),
   condition,
-  sortField,
+  /** null = updated_at(向きは sortDirection)。DB の列が null を許すので応答も許す(データモデル §2.12) */
+  sortField: sortField.nullable(),
   sortDirection,
   showOnHome: z.boolean(),
-  homeCount,
+  /** DB の制約と同じ範囲(書くときは homeCount = 1〜50) */
+  homeCount: z.number().int().min(1),
   sortOrder: z.number().int(),
 })
 /** まとめて作るの件数の上限(テーブル BK の BK1) */
@@ -112,7 +128,7 @@ export const BULK_MAX = 50
  */
 export const lineShapes = {
   /** 線 1A(テーブル DF)。PATCH /api/modules/:moduleId → 200 { id } */
-  updateModule: z.strictObject({ name: name.optional(), label: label.optional(), description: description.optional(), category: z.string().max(100).optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
+  updateModule: z.strictObject({ name: name.optional(), label: label.optional(), description: description.optional(), category: category.optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
   /** 線 1A。POST /api/modules/:moduleId/blocks → 201 { id } */
   newBlock: z.strictObject({ name: label }),
   /** 線 1A。PATCH /api/blocks/:blockId → 200 { id } */
@@ -205,10 +221,10 @@ export const lineShapes = {
     body: z.strictObject({ requestId: z.string().min(1).max(100), records: z.array(newRecord).min(1).max(BULK_MAX) }),
     response: z.strictObject({ records: z.array(written) }),
   },
-  /** 線 3A。GET /api/records/deleted?moduleId&q → 200(消した日時の新しい順に 50 件まで。q = タイトルの部分一致) */
+  /** 線 3A。GET /api/deleted-records?moduleId&q&limit&offset → 200(全部のモジュール・消した日時の降順・id の降順。q = タイトルに語の全部が当たる。limit 1〜50・既定 50) */
   deletedRecords: {
-    query: z.strictObject({ moduleId: z.string().regex(/^[1-9]\d*$/).optional(), q: z.string().trim().min(1).max(200).optional() }),
-    response: z.strictObject({ records: z.array(z.strictObject({ id, moduleId: id, title: z.string(), deletedAt: iso })) }),
+    query: z.strictObject({ moduleId: idParam.optional(), q: searchTerms.optional(), limit: z.string().regex(/^(?:[1-9]|[1-4]\d|50)$/).optional(), offset: z.string().regex(/^\d{1,15}$/).optional() }),
+    response: z.strictObject({ total: z.number().int(), records: z.array(z.strictObject({ id, moduleId: id, title: z.string(), deletedAt: iso })) }),
   },
   /** 定義を作る・直すの成功の応答 */
   defined: z.strictObject({ id }),
@@ -227,7 +243,7 @@ export const contracts = {
   },
   'GET /api/modules': { response: json(z.strictObject({ modules: z.array(moduleRow) })) },
   'POST /api/modules': {
-    body: z.strictObject({ name, label, description: description.optional() }),
+    body: z.strictObject({ name, label, description: description.optional(), category: category.optional() }),
     response: json(z.strictObject({ id }), 201),
   },
   'POST /api/modules/:moduleId/fields': {
@@ -255,7 +271,7 @@ export const contracts = {
   // テーブル DL(線 1B)。baseVersion = 呼び手が読んだバージョン
   'DELETE /api/records/:recordId': { body: lineShapes.deleteRecord, response: json(lineShapes.written) },
   'GET /api/search': {
-    query: z.strictObject({ q: z.string().trim().min(1).max(200), moduleId: z.string().regex(/^[1-9]\d*$/).optional() }),
+    query: z.strictObject({ q: searchTerms, moduleId: idParam.optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),
   },
   'POST /mcp': { response: { kind: 'jsonRpc' } },
