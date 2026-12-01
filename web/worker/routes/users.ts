@@ -8,7 +8,11 @@ export const userRoutes = [
   route('GET /api/users', (c) => {
     const { users, hidden } = transactOk(c.get('db'), (t) => ({ users: t.all(allUsers()), hidden: t.all(allHidden()) }))
     const byUser = new Map<number, number[]>()
-    for (const h of hidden) byUser.set(h.userId, [...(byUser.get(h.userId) ?? []), h.moduleId])
+    for (const h of hidden) {
+      const list = byUser.get(h.userId)
+      if (list) list.push(h.moduleId)
+      else byUser.set(h.userId, [h.moduleId])
+    }
     return ok({ users: users.map((u) => ({ id: u.id, name: u.name, hiddenModuleIds: byUser.get(u.id) ?? [] })) })
   }),
 

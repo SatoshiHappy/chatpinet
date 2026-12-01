@@ -58,6 +58,9 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   const { id: moduleId } = (await res.json()) as { id: number }
   const rec = await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: `廃止の中 ${suffix}`, vals: {} } })
   const { id: recordId } = (await rec.json()) as { id: number }
+  // メニューを読み込めたことを確かめる見本(廃止しないモジュール)
+  const control = `残す見本 ${suffix}`
+  expect((await request.post('/api/modules', { headers, data: { name: `vs2c_${suffix}`, label: control } })).status()).toBe(201)
 
   await page.goto(`/admin/m/${moduleId}`)
   await page.getByRole('button', { name: 'モジュールを廃止する' }).click()
@@ -67,6 +70,7 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   await page.goto('/')
   await page.getByRole('button', { name: 'メニュー' }).click()
   await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByRole('dialog', { name: 'モジュール' }).getByRole('link', { name: control })).toBeVisible()
   await expect(page.getByRole('link', { name: label })).toHaveCount(0)
   await page.getByRole('button', { name: '閉じる' }).click()
   await page.getByRole('searchbox', { name: '検索' }).fill(`廃止の中 ${suffix}`)

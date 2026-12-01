@@ -67,14 +67,16 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
   )
 }
 
-/** メニューのモジュール。読み込みの間は aria-busy(E2E が「出ない」を確かめる前に読み込みを待つ) */
+/** メニューのモジュール。読み込みの間は aria-busy */
 function ModuleList({ onLink }: { onLink: () => void }) {
   const me = useMe()
   const users = useUsers()
   const modules = useModules()
   const loading = modules.isPending || me.isPending || users.isPending
+  // 開くたびに読み直すので、読み直しの間も busy(古い一覧を読み終えた形で見せない)
+  const busy = loading || modules.isFetching || me.isFetching || users.isFetching
   return (
-    <nav aria-label="モジュール" aria-busy={loading} onClick={(e) => (e.target as Element).closest('a') && onLink()}>
+    <nav aria-label="モジュール" aria-busy={busy} onClick={(e) => (e.target as Element).closest('a') && onLink()}>
       {loading ? <p className="hint">読み込み中…</p> : modules.isError || me.isError || users.isError ? <p className="error">読み込めませんでした。</p> : <Groups modules={modules.data.modules} hidden={users.data.users.find((u) => u.id === me.data.id)?.hiddenModuleIds ?? []} />}
     </nav>
   )
