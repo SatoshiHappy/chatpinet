@@ -33,7 +33,7 @@ async function mcpSearch(args: Record<string, unknown>, as: string) {
   const body = await res.json<{ result: { isError?: boolean; content: { text: string }[] } }>()
   const [content] = body.result.content
   assert(content && body.result.isError !== true, 'search_records が断った')
-  return (JSON.parse(content.text) as { body: { records: { id: number }[] } }).body.records.map((r) => r.id)
+  return (JSON.parse(content.text) as { records: { id: number }[] }).records.map((r) => r.id)
 }
 
 describe('テーブル HD', () => {
@@ -113,7 +113,7 @@ describe('テーブル VS', () => {
     // alice は非表示にしていないので出る
     expect(await searchIds('きろく')).toEqual([s, h])
     // MCP は非表示を見ない(§2 の 15)
-    expect(await mcpSearch({ query: 'きろく' }, BOB)).toEqual([s, h])
+    expect(await mcpSearch({ condition: { op: 'and', children: [{ op: 'text', value: 'きろく' }] } }, BOB)).toEqual([s, h])
     // 画面のメニューは GET /api/users の hiddenModuleIds から決める(E2E が見る)
     expect(await hiddenOf(bob)).toEqual([hidden.moduleId])
   })

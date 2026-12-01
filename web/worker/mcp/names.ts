@@ -1,0 +1,230 @@
+// MCP の名前と API の id の行き来(データモデル §2.14・テーブル MN)。MCP は名前で受けて名前で返し、フィールドと選択肢の id を AI に見せない。
+// 候補(一覧・断りの detail)に出すのは有効なものだけ(廃止は候補から外す = テーブル VS)。定義を直すツールだけが廃止したものを名前で受ける(廃止をやめるため)
+import type { Res } from '../../shared/contracts'
+import type { InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
+import { normalizeText } from '../../shared/normalize'
+import { pathOf } from '../../shared/contracts/paths'
+import { isOk, refuse, type ApiError, type Call, type Reply } from './call'
+
+export type Modules = Res<'GET /api/modules'>['modules']
+export type Mod = Modules[number]
+export type Field = Mod['fields'][number]
+
+/** API の誤りの応答を、名前に直して断る(MN11) */
+export function refuseApi(defs: Defs | null, r: Reply): never {
+  const body = r.body as ApiError
+  refuse(body.error, defs === null ? body.detail : defs.namedDetail(body.error, body.detail), hintOf(body.error))
+}
+
+/** 成功の応答の体を返す(誤りなら名前に直して断る) */
+export function okBody<T>(defs: Defs | null, r: Reply): T {
+  if (!isOk(r)) refuseApi(defs, r)
+  return r.body as T
+}
+
+const HINTS: Partial<Record<string, string>> = {
+  version_conflict: '読んだ後にレコードが変わった。get_record(消したレコードは list_revisions)で今の version を読み直し、内容を確かめてからやり直す',
+  unknown_field: 'フィールドを足さず、fields の中から同じ意味のものを選び直す。どれにも当たらない値は本文(body)に書く。足すのは利用者が頼んだときだけ(add_field)',
+  duplicate_name: '同じ名前が既にある(廃止したものを含む)。廃止したものなら、足さずに update_* で archived: false にして使う',
+}
+const hintOf = (error: string) => HINTS[error]
+
+/** 定義の全部(GET /api/modules。廃止を含む)と、名前と id の対応 */
+export class Defs {
+  readonly modules: Modules
+  private readonly fieldsById: Map<number, { field: Field; module: Mod }>
+
+  constructor(modules: Modules) {
+    this.modules = modules
+    this.fieldsById = new Map(modules.flatMap((m) => m.fields.map((f) => [f.id, { field: f, module: m }] as const)))
+  }
+
+  static async load(call: Call): Promise<Defs> {
+    return new Defs(okBody<Res<'GET /api/modules'>>(null, await call(pathOf('GET /api/modules', {}))).modules)
+  }
+
+  moduleById(id: number): Mod {
+    const m = this.modules.find((x) => x.id === id)
+    if (!m) throw new Error(`MCP: 定義に無いモジュールの id ${id}`)
+    return m
+  }
+  fieldById(id: number | string): Field | undefined {
+    return this.fieldsById.get(Number(id))?.field
+  }
+
+  /**
+   * モジュールを名前で引く。archived = 廃止したものも受ける(MN2 = 定義を直すツール・list_deleted_records)。
+   * 無ければ(MN1 は廃止も)候補の一覧を付けて断る
+   */
+  module(name: string, opts: { archived: boolean }): Mod {
+    const m = this.modules.find((x) => x.name === name && (opts.archived || !x.archived))
+    if (m) return m
+    refuse(
+      'unknown_module',
+      { modules: this.modules.filter((x) => opts.archived || !x.archived).map((x) => ({ name: x.name, label: x.label, ...(x.archived ? { archived: true } : {}) })) },
+      'modules の name から選び直す(list_modules で意味を確かめる)',
+    )
+  }
+
+  /** 定義を直すツールのフィールド(MN4。廃止を含む)。無ければ廃止を含む一覧を付けて断る */
+  definedField(m: Mod, name: string): Field {
+    const f = m.fields.find((x) => x.name === name)
+    if (f) return f
+    refuse('unknown_field', { unknown: [name], fields: m.fields.map((x) => this.describeField(x)) })
+  }
+
+  /** 定義を AI に渡す形(名前で選べるようにする。有効な選択肢だけ) */
+  describeField(f: Field) {
+    const m = this.fieldsById.get(f.id)?.module
+    const block = m?.blocks.find((b) => b.id === f.blockId)?.name
+    return {
+      name: f.name,
+      label: f.label,
+      description: f.description,
+      type: f.type,
+      ...(f.type === 'enum' || f.type === 'relation' ? { multiple: f.config.multiple === true } : {}),
+      ...(f.type === 'relation' && f.config.targetModuleId !== undefined ? { targetModule: this.moduleById(f.config.targetModuleId).name } : {}),
+      ...(f.type === 'enum' ? { options: f.options.filter((o) => !o.archived).map((o) => o.label) } : {}),
+      ...(block === undefined ? {} : { block }),
+      ...(f.archived ? { archived: true } : {}),
+    }
+  }
+  activeFields(m: Mod) {
+    return m.fields.filter((f) => !f.archived)
+  }
+  describeModule(m: Mod) {
+    return {
+      name: m.name,
+      label: m.label,
+      description: m.description,
+      category: m.category,
+      ...(m.archived ? { archived: true } : {}),
+      fields: this.activeFields(m).map((f) => this.describeField(f)),
+    }
+  }
+
+  /** 名前と型の付いた、合わなかったフィールド(invalid_value の detail) */
+  invalidField(f: Field) {
+    return { field: f.name, type: f.type, ...(f.type === 'enum' ? { options: f.options.filter((o) => !o.archived).map((o) => o.label) } : {}) }
+  }
+
+  /** API の断りの detail を名前に直す(id を AI に見せない) */
+  namedDetail(error: string, detail: unknown): unknown {
+    if (detail === undefined) return undefined
+    if (error === 'unknown_field') {
+      const d = detail as UnknownFieldDetail
+      // fields はそのモジュールのフィールドの全部(API の形)。その 1 つからモジュールを引き、有効なものを名前で出す
+      const first = d.fields[0] as { id?: number } | undefined
+      const m = first?.id === undefined ? undefined : this.fieldsById.get(first.id)?.module
+      return { unknown: d.unknown, fields: m ? this.activeFields(m).map((f) => this.describeField(f)) : [] }
+    }
+    if (error === 'invalid_value') {
+      const d = detail as InvalidValueDetail
+      return { fields: d.fieldIds.map((k) => this.fieldById(k)).flatMap((f) => (f ? [this.invalidField(f)] : [])), tags: d.tags }
+    }
+    if (error === 'invalid_records') {
+      const d = detail as { records: { index: number; error: string; detail?: unknown }[] }
+      return { records: d.records.map((r) => ({ index: r.index, error: r.error, ...(r.detail === undefined ? {} : { detail: this.namedDetail(r.error, r.detail) }) })) }
+    }
+    return detail
+  }
+}
+
+// ---- レコードの値(§2.14: 値は型ごとの JSON。enum = 選択肢のラベル・relation = 指す先のレコードの id) ----
+
+/** AI から受ける値。null = そのキーを消す */
+export type NamedValues = Record<string, unknown>
+export type NamedNotes = Record<string, string | null>
+/** API の形に直した値(キーはフィールドの id) */
+export type IdContent = { vals: Record<string, unknown>; refs: Record<string, unknown[]>; notes: Record<string, unknown> }
+export type Converted = { ok: true; value: IdContent } | { ok: false; error: 'unknown_field' | 'invalid_value'; detail: unknown }
+
+/**
+ * 名前の値を id の値に直す(レコードを書くツール)。断りの優先順: フィールド(MN3。無い・廃止 → 有効なフィールドの一覧)→ 選択肢(MN5。無い・廃止 → 有効なラベルの一覧)。
+ * 同じ種類の誤りは全部まとめる。型の検査は API に任せる(値の検査を 1 か所に保つ = データモデル §2 の 7)
+ */
+export function toIds(defs: Defs, m: Mod, values: NamedValues, notes: NamedNotes): Converted {
+  const active = new Map(defs.activeFields(m).map((f) => [f.name, f]))
+  const unknown = [...new Set([...Object.keys(values), ...Object.keys(notes)])].filter((k) => !active.has(k))
+  if (unknown.length > 0) return { ok: false, error: 'unknown_field', detail: { unknown, fields: defs.activeFields(m).map((f) => defs.describeField(f)) } }
+
+  const out: IdContent = { vals: {}, refs: {}, notes: {} }
+  const badOptions: Field[] = []
+  for (const [name, v] of Object.entries(values)) {
+    const f = active.get(name) as Field
+    const key = String(f.id)
+    if (f.type === 'relation') out.refs[key] = v === null ? [] : Array.isArray(v) ? v : [v]
+    else if (f.type === 'enum' && v !== null) {
+      const ids = enumIds(f, v)
+      if (ids === null) badOptions.push(f)
+      else out.vals[key] = ids
+    } else out.vals[key] = v
+  }
+  if (badOptions.length > 0) return { ok: false, error: 'invalid_value', detail: { fields: badOptions.map((f) => defs.invalidField(f)), tags: [] } }
+  for (const [name, v] of Object.entries(notes)) out.notes[String((active.get(name) as Field).id)] = v
+  return { ok: true, value: out }
+}
+
+/** enum のラベル(multiple はラベルの配列)を有効な選択肢の id に直す。直せなければ null(MN5) */
+function enumIds(f: Field, v: unknown): number | number[] | null {
+  const byLabel = new Map(f.options.filter((o) => !o.archived).map((o) => [o.label, o.id]))
+  const one = (x: unknown) => (typeof x === 'string' ? (byLabel.get(x) ?? null) : null)
+  if (f.config.multiple === true) {
+    if (!Array.isArray(v)) return null
+    const ids = v.map(one)
+    return ids.every((x) => x !== null) ? (ids as number[]) : null
+  }
+  return one(v)
+}
+
+/** 書くツールの断り(toIds の結果) */
+export function idsOrRefuse(defs: Defs, m: Mod, values: NamedValues, notes: NamedNotes): IdContent {
+  const r = toIds(defs, m, values, notes)
+  if (!r.ok) refuse(r.error, r.detail, hintOf(r.error))
+  return r.value
+}
+
+/**
+ * id の値を名前の値に直す(読むツール)。withArchived = 廃止したフィールドも出す(履歴)。既定は出さない(VS4)。
+ * 選んである選択肢は廃止でもラベルを出す(VS6)。relation は refs から足す
+ */
+export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonly { fieldId: number; recordId: number }[], opts: { withArchived: boolean }) {
+  const shown = (f: Field | undefined): f is Field => f !== undefined && (opts.withArchived || !f.archived)
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(vals)) {
+    const f = defs.fieldById(k)
+    if (!shown(f)) continue
+    out[f.name] = f.type === 'enum' ? optionLabels(f, v) : v
+  }
+  for (const r of refs) {
+    const f = defs.fieldById(r.fieldId)
+    if (!shown(f)) continue
+    if (f.config.multiple === true) out[f.name] = [...((out[f.name] as number[] | undefined) ?? []), r.recordId]
+    else out[f.name] = r.recordId
+  }
+  return out
+}
+
+const optionLabels = (f: Field, v: unknown) => {
+  const label = (id: unknown) => f.options.find((o) => o.id === id)?.label ?? id
+  return Array.isArray(v) ? v.map(label) : label(v)
+}
+
+/** 補足(キーはフィールドの id)を名前に直す(廃止したフィールドの補足は opts で決める = VS4) */
+export function notesToNames(defs: Defs, notes: Record<string, string>, opts: { withArchived: boolean }) {
+  return Object.fromEntries(
+    Object.entries(notes).flatMap(([k, v]) => {
+      const f = defs.fieldById(k)
+      return f && (opts.withArchived || !f.archived) ? [[f.name, v]] : []
+    }),
+  )
+}
+
+/** 足すフィールドと名前か表示名が似ている既にあるフィールド(要求 R9。正規化して片方がもう片方を含む) */
+export function similarFields(defs: Defs, m: Mod, name: string, label: string) {
+  const norm = (s: string) => normalizeText(s).replace(/[\s_]/g, '')
+  const mine = [norm(name), norm(label)].filter((s) => s.length >= 2)
+  return m.fields
+    .filter((f) => f.name !== name && [norm(f.name), norm(f.label)].some((s) => s.length >= 2 && mine.some((x) => x.includes(s) || s.includes(x))))
+    .map((f) => defs.describeField(f))
+}

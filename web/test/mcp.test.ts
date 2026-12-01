@@ -1,126 +1,369 @@
-// MCP(基盤 §5): 受け付けの判定(テーブル EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
-import { assert, beforeEach, describe, expect, it } from 'vitest'
-import { addModule, deleteRecord, json, request, serveTestCerts } from './helpers'
+// MCP(基盤 §5・§10.1・データモデル §2.14): 受け付けの判定(テーブル EN)・ツールの一覧と annotations・名前で受けて名前で返す・
+// 見え方(テーブル VS の MCP の列)・要求 R9(知らないフィールドを足さない)・R10(まとめて登録)
+import { beforeEach, describe, expect, it } from 'vitest'
+import { addField, addModule, deleteRecord, json, moduleDef, request, serveTestCerts } from './helpers'
 import { query } from './db'
+import { callTool, ok, refused, rpc, where } from './mcp-helpers'
 
-let rpcId = 0
 beforeEach(() => serveTestCerts())
 
-/** MCP の要求(AI のクライアントは契約の版を送らない) */
-function rpc(method: string, params: unknown, as: string | null = 'alice@example.com') {
-  return request('/mcp', {
-    method: 'POST',
-    as,
-    version: null,
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
-  })
+const TOOLS = {
+  list_modules: 'read',
+  add_module: 'add',
+  update_module: 'replace',
+  add_field: 'add',
+  update_field: 'replace',
+  add_option: 'add',
+  update_option: 'replace',
+  create_record: 'add',
+  create_records: 'add',
+  get_record: 'read',
+  update_record: 'replace',
+  delete_record: 'replace',
+  search_records: 'read',
+  list_deleted_records: 'read',
+  list_revisions: 'read',
+  restore_record: 'replace',
+  list_saved_searches: 'read',
+  create_saved_search: 'add',
+  update_saved_search: 'replace',
+  delete_saved_search: 'replace',
+} as const
+
+type Created = { id: number; version: number }
+type Record_ = { id: number; module: string; title: string; values: Record<string, unknown>; notes: Record<string, unknown>; tags: string[]; version: number; moduleArchived?: boolean }
+type Found = { total: number; records: { id: number; module: string; title: string; values: Record<string, unknown> }[] }
+
+async function setArchived(path: string, archived: boolean) {
+  expect((await request(path, json('PATCH', { archived }))).status).toBe(200)
 }
 
-async function callTool(name: string, args: Record<string, unknown>) {
-  const res = await rpc('tools/call', { name, arguments: args })
-  expect(res.status).toBe(200)
-  const json = await res.json<{ result: { isError?: boolean; content: { type: string; text: string }[] } }>()
-  const [content] = json.result.content
-  assert(content, 'MCP の応答に中身が無い')
-  return { isError: json.result.isError === true, payload: JSON.parse(content.text) as Record<string, unknown> }
-}
-
-describe('MCP', () => {
+describe('MCP の入口', () => {
   it('証明が無ければ 401(テーブル EN の EN1)', async () => {
     expect((await rpc('tools/list', {}, null)).status).toBe(401)
   })
   it('POST のほかは 405', async () => {
     expect((await request('/mcp', { method: 'GET', version: null })).status).toBe(405)
   })
-  it('ツールの一覧', async () => {
-    const res = await rpc('tools/list', {})
-    const { result } = await res.json<{ result: { tools: { name: string }[] } }>()
-    expect(result.tools.map((t) => t.name).sort()).toEqual(['add_field', 'create_module', 'create_record', 'get_record', 'list_modules', 'list_revisions', 'restore_record', 'search_records'])
+  it('ツールは基盤 §10.1 の 20 個で、annotations は読む・足す・置き換える(create_records は冪等)', async () => {
+    const { result } = await (await rpc('tools/list', {})).json<{ result: { tools: { name: string; annotations?: Record<string, boolean> }[] } }>()
+    expect(result.tools.map((t) => t.name).sort()).toEqual(Object.keys(TOOLS).sort())
+    for (const t of result.tools) {
+      const kind = TOOLS[t.name as keyof typeof TOOLS]
+      if (kind === 'read') expect(t.annotations, t.name).toEqual({ readOnlyHint: true })
+      else expect(t.annotations, t.name).toMatchObject({ readOnlyHint: false, destructiveHint: kind === 'replace' })
+    }
+    expect(result.tools.find((t) => t.name === 'create_records')?.annotations).toMatchObject({ idempotentHint: true })
   })
-  it('list_modules は名前で定義を返す', async () => {
-    await addModule('mcp_list', ['area'])
-    const { payload } = await callTool('list_modules', {})
-    const m = (payload.modules as { name: string; fields: { name: string; type: string }[] }[]).find((x) => x.name === 'mcp_list')
-    expect(m?.fields).toEqual([{ name: 'area', label: 'area', description: '', type: 'text' }])
+  it('引数の形が合わなければ SDK が断る(知らない型・負の id)', async () => {
+    expect((await callTool('get_record', { id: -1 })).isError).toBe(true)
+    expect((await callTool('add_field', { module: 'x', name: 'a', label: 'a', type: 'date' })).isError).toBe(true)
   })
-  it('create_record → get_record・search_records(名前で受けて id に直す。履歴の入口は mcp)', async () => {
-    await addModule('mcp_sauna', ['area'])
-    const created = await callTool('create_record', { module: 'mcp_sauna', title: 'サウナ東京', values: { area: '赤坂' } })
-    expect(created.isError).toBe(false)
-    const { id } = (created.payload as { body: { id: number } }).body
-    const got = await callTool('get_record', { id })
-    expect(got.payload).toMatchObject({ id, module: 'mcp_sauna', title: 'サウナ東京', values: { area: '赤坂' }, version: 1 })
-    const found = await callTool('search_records', { query: 'さうな東京', module: 'mcp_sauna' })
-    expect(((found.payload as { body: { records: { id: number }[] } }).body.records).map((r) => r.id)).toEqual([id])
-    const [rev] = await query('SELECT via, client FROM record_revision WHERE record_id = ?', id)
-    expect(rev).toEqual({ via: 'mcp', client: null })
+})
+
+describe('レコードの値(型ごとの JSON・名前で受けて名前で返す)', () => {
+  it('全部の型を create_record で入れ、get_record で同じ形で読める(enum = ラベル・relation = id)。履歴の入口は mcp', async () => {
+    const { moduleId: target } = await addModule('mcp_target')
+    const t1 = (await ok<Created>('create_record', { module: 'mcp_target', title: '指す先1' })).id
+    const t2 = (await ok<Created>('create_record', { module: 'mcp_target', title: '指す先2' })).id
+    const { moduleId } = await addModule('mcp_types', ['area'])
+    await addField(moduleId, { name: 'price', type: 'integer' })
+    await addField(moduleId, { name: 'score', type: 'rating' })
+    await addField(moduleId, { name: 'sauna', type: 'tristate' })
+    await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['温泉', '銭湯'] })
+    await addField(moduleId, { name: 'feats', type: 'enum', config: { multiple: true }, options: ['水風呂', '外気浴'] })
+    await addField(moduleId, { name: 'near', type: 'relation', config: { targetModuleId: target, multiple: false } })
+    await addField(moduleId, { name: 'links', type: 'relation', config: { targetModuleId: target, multiple: true } })
+    const values = { area: '赤坂', price: 1200, score: 4, sauna: 'yes', kind: '温泉', feats: ['水風呂', '外気浴'], near: t1, links: [t1, t2] }
+    const { id } = await ok<Created>('create_record', { module: 'mcp_types', title: 'サウナ', body: '本文', values, notes: { price: '平日' }, tags: ['mcp_tag'] })
+    const got = await ok<Record_ & { refs: unknown[] }>('get_record', { id })
+    expect(got).toMatchObject({ id, module: 'mcp_types', title: 'サウナ', body: '本文', values, notes: { price: '平日' }, tags: ['mcp_tag'], version: 1 })
+    expect(got.refs).toEqual([
+      { field: 'near', id: t1, title: '指す先1' },
+      { field: 'links', id: t1, title: '指す先1' },
+      { field: 'links', id: t2, title: '指す先2' },
+    ])
+    expect(await ok('get_record', { id: t1 })).toMatchObject({ referencedBy: [{ module: 'mcp_types', field: 'near', id, title: 'サウナ' }, { module: 'mcp_types', field: 'links', id }] })
+    expect(await query('SELECT via, client FROM record_revision WHERE record_id = ?', id)).toEqual([{ via: 'mcp', client: null }])
   })
-  it('廃止したモジュールとフィールドは候補に出さず、名前で受けても断り、get_record に値を出さない(§2 の 9・VS2・VS4)', async () => {
-    const { moduleId, fieldIds } = await addModule('mcp_arch', ['keep', 'old'])
-    const { moduleId: gone } = await addModule('mcp_gone')
-    const created = await request(`/api/modules/${moduleId}/records`, json('POST', { title: 't', vals: { [`${fieldIds.keep}`]: 'a', [`${fieldIds.old}`]: 'b' } }))
-    const { id } = await created.json<{ id: number }>()
-    expect((await request(`/api/fields/${fieldIds.old}`, json('PATCH', { archived: true }))).status).toBe(200)
-    expect((await request(`/api/modules/${gone}`, json('PATCH', { archived: true }))).status).toBe(200)
-    const listed = (await callTool('list_modules', {})).payload as { modules: { name: string; fields: { name: string }[] }[] }
-    expect(listed.modules.map((m) => m.name)).not.toContain('mcp_gone')
-    expect(listed.modules.find((m) => m.name === 'mcp_arch')?.fields.map((f) => f.name)).toEqual(['keep'])
-    expect((await callTool('create_record', { module: 'mcp_arch', title: 'x', values: { old: 'z' } })).isError).toBe(true)
-    expect((await callTool('create_record', { module: 'mcp_gone', title: 'x' })).isError).toBe(true)
-    expect(((await callTool('get_record', { id })).payload as { values: object }).values).toEqual({ keep: 'a' })
+
+  it('型に合わない値は API の断りを名前で返す(フィールドの id を見せない)', async () => {
+    const { moduleId } = await addModule('mcp_badval')
+    await addField(moduleId, { name: 'score', type: 'rating' })
+    const r = await refused('create_record', { module: 'mcp_badval', title: 't', values: { score: 9 }, tags: ['a,b'] })
+    expect(r).toMatchObject({ error: 'invalid_value', detail: { fields: [{ field: 'score', type: 'rating' }], tags: ['a,b'] } })
   })
-  it('知らないフィールドの名前は足さずに断り、フィールドの一覧を返す(要求 R9)', async () => {
+
+  it('update_record は差分: 送らない値・補足・タグ・本文は残し、null は消し、title・tags は置き換える', async () => {
+    const { moduleId } = await addModule('mcp_upd', ['area', 'memo'])
+    await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['a', 'b'] })
+    const { id } = await ok<Created>('create_record', { module: 'mcp_upd', title: 'はじめ', body: '本文', values: { area: '上野', memo: 'x', kind: 'a' }, notes: { area: '駅前' }, tags: ['t1'] })
+    const w = await ok<Created>('update_record', { id, baseVersion: 1, title: 'なおした', values: { memo: null, kind: 'b' }, notes: { area: null } })
+    expect(w).toEqual({ id, version: 2 })
+    expect(await ok('get_record', { id })).toMatchObject({ title: 'なおした', body: '本文', values: { area: '上野', kind: 'b' }, notes: {}, tags: ['t1'], version: 2 })
+    const stale = await refused('update_record', { id, baseVersion: 1, title: 'ふるい' })
+    expect(stale).toMatchObject({ error: 'version_conflict' })
+    expect(stale.hint).toBeTruthy()
+    await ok('update_record', { id, baseVersion: 2, tags: [] })
+    expect(await ok('get_record', { id })).toMatchObject({ tags: [], version: 3 })
+  })
+
+  it('delete_record → list_deleted_records → list_revisions → restore_record(値と タグは名前で返す。版が違えば断る)', async () => {
+    await addModule('mcp_rev', ['area'])
+    const { id } = await ok<Created>('create_record', { module: 'mcp_rev', title: 'はじめ', values: { area: '赤坂' }, tags: ['revtag'] })
+    expect(await refused('delete_record', { id, baseVersion: 9 })).toMatchObject({ error: 'version_conflict' })
+    expect(await ok('delete_record', { id, baseVersion: 1 })).toEqual({ id, version: 2 })
+    expect((await refused('get_record', { id })).error).toBe('not_found')
+    expect(await ok('list_deleted_records', { module: 'mcp_rev', query: 'はじめ' })).toMatchObject({ total: 1, records: [{ id, module: 'mcp_rev', title: 'はじめ' }] })
+
+    const list = await ok<{ revisions: unknown[] }>('list_revisions', { id })
+    expect(list).toMatchObject({ id, module: 'mcp_rev', version: 2, deleted: true })
+    expect(list.revisions).toMatchObject([
+      { version: 1, action: 'create', via: 'mcp', title: 'はじめ', values: { area: '赤坂' }, tags: ['revtag'] },
+      { version: 2, action: 'delete' },
+    ])
+    expect(await refused('restore_record', { id, version: 1, baseVersion: 1 })).toMatchObject({ error: 'version_conflict' })
+    expect(await ok('restore_record', { id, version: 1, baseVersion: 2 })).toEqual({ id, version: 3 })
+    expect(await ok('get_record', { id })).toMatchObject({ title: 'はじめ', values: { area: '赤坂' }, version: 3 })
+    expect((await refused('list_revisions', { id: 999_999 })).error).toBe('not_found')
+  })
+})
+
+describe('まとめて登録(要求 R10・テーブル BK)', () => {
+  it('create_records は名前で受けて 1 回で入れ、同じ requestId・同じ内容の送り直しは前の結果を返す', async () => {
+    await addModule('mcp_bulk', ['area'])
+    const args = { module: 'mcp_bulk', requestId: 'mcp-bulk-1', records: [{ title: '一', values: { area: '上野' } }, { title: '二', tags: ['b'] }] }
+    const first = await ok<{ records: { id: number; version: number; title: string }[] }>('create_records', args)
+    expect(first.records.map((r) => [r.title, r.version])).toEqual([
+      ['一', 1],
+      ['二', 1],
+    ])
+    expect(await ok('create_records', args)).toEqual(first)
+    const changed = await refused('create_records', { ...args, records: [{ title: '三' }] })
+    expect(changed).toMatchObject({ error: 'duplicate_request', detail: { records: [{ title: '一' }, { title: '二' }] } })
+    expect((await ok<Found>('search_records', { module: 'mcp_bulk' })).total).toBe(2)
+  })
+
+  it('断る件があれば何件目かと名前の断りを全部返し、何も入れない', async () => {
+    const { moduleId } = await addModule('mcp_bulk_bad', ['area'])
+    await addField(moduleId, { name: 'score', type: 'rating' })
+    const names = await refused('create_records', { module: 'mcp_bulk_bad', requestId: 'mcp-bulk-2', records: [{ title: 'よい' }, { title: 'x', values: { price: 1 } }] })
+    expect(names).toMatchObject({ error: 'invalid_records', detail: { records: [{ index: 1, error: 'unknown_field', detail: { unknown: ['price'] } }] } })
+    const api = await refused('create_records', { module: 'mcp_bulk_bad', requestId: 'mcp-bulk-2', records: [{ title: 'よい' }, { title: 'x', values: { score: 0 } }] })
+    expect(api).toMatchObject({ error: 'invalid_records', detail: { records: [{ index: 1, error: 'invalid_value', detail: { fields: [{ field: 'score' }] } }] } })
+    expect((await ok<Found>('search_records', { module: 'mcp_bulk_bad' })).total).toBe(0)
+  })
+})
+
+describe('要求 R9(既にあるフィールドを使い、勝手に足さない)', () => {
+  it('知らないフィールドの名前は足さずに断り、有効なフィールドの一覧と次にすることを返す', async () => {
     await addModule('mcp_r9', ['area'])
-    const r = await callTool('create_record', { module: 'mcp_r9', title: 't', values: { area: 'x', price: '100' } })
-    expect(r.isError).toBe(true)
-    expect(r.payload).toMatchObject({ error: 'unknown_field', unknown: ['price'], fields: [{ name: 'area' }] })
-    const { modules } = (await callTool('list_modules', {})).payload as { modules: { name: string; fields: unknown[] }[] }
+    const r = await refused('create_record', { module: 'mcp_r9', title: 't', values: { area: 'x', price: '100' } })
+    expect(r).toMatchObject({ error: 'unknown_field', detail: { unknown: ['price'], fields: [{ name: 'area', type: 'text' }] } })
+    expect(r.hint).toContain('add_field')
+    const { modules } = await ok<{ modules: { name: string; fields: unknown[] }[] }>('list_modules', {})
     expect(modules.find((m) => m.name === 'mcp_r9')?.fields).toHaveLength(1)
   })
-  it('create_module → add_field → create_record(定義も AI から足せる。同じ名前は 409)', async () => {
-    expect((await callTool('create_module', { name: 'mcp_new', label: '新しい' })).isError).toBe(false)
-    expect((await callTool('add_field', { module: 'mcp_new', name: 'area', label: 'エリア' })).isError).toBe(false)
-    const dup = await callTool('add_field', { module: 'mcp_new', name: 'area', label: 'エリア' })
-    expect(dup.isError).toBe(true)
-    expect(dup.payload).toMatchObject({ status: 409, body: { error: 'duplicate_name' } })
-    const r = await callTool('create_record', { module: 'mcp_new', title: 't', values: { area: '上野' } })
-    expect(r.isError).toBe(false)
-  })
-  it('list_revisions → restore_record(消したレコードも読めて戻せる。値は名前で返す。履歴の入口は mcp。版が違えば断る)', async () => {
-    await addModule('mcp_rev', ['area'])
-    const created = await callTool('create_record', { module: 'mcp_rev', title: 'はじめ', values: { area: '赤坂' } })
-    const { id } = (created.payload as { body: { id: number } }).body
-    await deleteRecord(id)
-    expect((await callTool('get_record', { id })).isError).toBe(true)
 
-    const list = await callTool('list_revisions', { id })
-    expect(list.isError).toBe(false)
-    expect(list.payload).toMatchObject({ id, module: 'mcp_rev', version: 2, deleted: true })
-    expect(list.payload.revisions).toMatchObject([
-      { version: 1, action: 'create', via: 'mcp', title: 'はじめ', values: { area: '赤坂' } },
-      { version: 2, action: 'delete', title: 'はじめ' },
+  it('add_field は足した後のフィールドの一覧と、名前か表示名が似たフィールドを返す', async () => {
+    await ok('add_module', { name: 'mcp_similar', label: '似た' })
+    await ok('add_field', { module: 'mcp_similar', name: 'price', label: '料金', type: 'integer' })
+    const r = await ok<{ field: unknown; fields: { name: string }[]; similar?: { name: string }[]; hint?: string }>('add_field', { module: 'mcp_similar', name: 'price_yen', label: '料金(円)', type: 'integer' })
+    expect(r.field).toMatchObject({ name: 'price_yen', label: '料金(円)', type: 'integer' })
+    expect(r.fields.map((f) => f.name)).toEqual(['price', 'price_yen'])
+    expect(r.similar?.map((f) => f.name)).toEqual(['price'])
+    expect(r.hint).toBeTruthy()
+    const plain = await ok<{ similar?: unknown }>('add_field', { module: 'mcp_similar', name: 'area', label: 'エリア', type: 'text' })
+    expect(plain.similar).toBeUndefined()
+  })
+
+  it('サーバーの説明に、既にあるフィールドを使い勝手に足さないことを書く', async () => {
+    const res = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+    const { result } = await res.json<{ result: { instructions?: string } }>()
+    expect(result.instructions).toContain('list_modules')
+    expect(result.instructions).toContain('add_field')
+  })
+})
+
+describe('定義のツール', () => {
+  it('add_module → add_field(全部の型・ブロック)→ add_option → update_option → update_field → update_module', async () => {
+    expect(await ok('add_module', { name: 'mcp_def', label: '定義', description: '説明', category: 'しごと' })).toMatchObject({
+      module: { name: 'mcp_def', label: '定義', description: '説明', category: 'しごと', fields: [] },
+    })
+    await ok('add_module', { name: 'mcp_def_to', label: '指す先' })
+    await ok('add_field', { module: 'mcp_def', name: 'kind', label: '種類', type: 'enum', multiple: true, options: ['a', 'b'], block: '基本' })
+    await ok('add_field', { module: 'mcp_def', name: 'rel', label: '関連', type: 'relation', targetModule: 'mcp_def_to' })
+    for (const type of ['integer', 'rating', 'tristate']) await ok('add_field', { module: 'mcp_def', name: `f_${type}`, label: type, type, block: '基本' })
+    expect(await ok('add_option', { module: 'mcp_def', field: 'kind', label: 'c' })).toMatchObject({ field: { name: 'kind', options: ['a', 'b', 'c'] } })
+    expect(await ok('update_option', { module: 'mcp_def', field: 'kind', option: 'a', label: 'A' })).toMatchObject({ field: { options: ['A', 'b', 'c'] } })
+    expect(await ok('update_field', { module: 'mcp_def', field: 'f_rating', name: 'stars', label: '星', block: '評価', listOrder: 1 })).toMatchObject({ field: { name: 'stars', label: '星', block: '評価' } })
+    expect(await ok('update_module', { module: 'mcp_def', name: 'mcp_def2', label: '定義2' })).toMatchObject({ module: { name: 'mcp_def2', label: '定義2' } })
+    const { modules } = await ok<{ modules: { name: string; fields: unknown[] }[] }>('list_modules', {})
+    expect(modules.find((m) => m.name === 'mcp_def2')?.fields).toEqual([
+      { name: 'kind', label: '種類', description: '', type: 'enum', multiple: true, options: ['A', 'b', 'c'], block: '基本' },
+      { name: 'rel', label: '関連', description: '', type: 'relation', multiple: false, targetModule: 'mcp_def_to' },
+      { name: 'f_integer', label: 'integer', description: '', type: 'integer', block: '基本' },
+      { name: 'stars', label: '星', description: '', type: 'rating', block: '評価' },
+      { name: 'f_tristate', label: 'tristate', description: '', type: 'tristate', block: '基本' },
     ])
+  })
 
-    const stale = await callTool('restore_record', { id, version: 1, baseVersion: 1 })
-    expect(stale.isError).toBe(true)
-    expect(stale.payload).toMatchObject({ status: 409, body: { error: 'version_conflict' } })
-    const restored = await callTool('restore_record', { id, version: 1, baseVersion: 2 })
-    expect(restored.isError).toBe(false)
-    expect(restored.payload).toMatchObject({ status: 200, body: { id, version: 3 } })
-    expect((await callTool('get_record', { id })).payload).toMatchObject({ title: 'はじめ', values: { area: '赤坂' }, version: 3 })
-    const after = await callTool('list_revisions', { id })
-    expect(after.payload).toMatchObject({ deleted: false })
-    expect((after.payload.revisions as { action: string; via: string }[]).at(-1)).toMatchObject({ action: 'restore', via: 'mcp' })
+  it('型に合わない引数(text の multiple・relation の targetModule 抜け)は invalid_arguments・同じ名前は duplicate_name', async () => {
+    await ok('add_module', { name: 'mcp_def_bad', label: 'x' })
+    expect(await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'text', multiple: true })).toMatchObject({ error: 'invalid_arguments', detail: { arguments: ['multiple'] } })
+    expect(await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'relation' })).toMatchObject({ error: 'invalid_arguments', detail: { arguments: ['targetModule'] } })
+    await ok('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'text' })
+    const dup = await refused('add_field', { module: 'mcp_def_bad', name: 'a', label: 'a', type: 'text' })
+    expect(dup.error).toBe('duplicate_name')
+    expect(dup.hint).toContain('archived: false')
+    expect((await refused('add_module', { name: 'mcp_def_bad', label: 'x' })).error).toBe('duplicate_name')
   })
-  it('list_revisions は無いレコードで断る', async () => {
-    const r = await callTool('list_revisions', { id: 999_999 })
-    expect(r.isError).toBe(true)
-    expect(r.payload).toMatchObject({ status: 404 })
+})
+
+describe('テーブル VS の MCP の列', () => {
+  it('VS1 有効なモジュールは list_modules に出す', async () => {
+    await addModule('vs1_mcp')
+    const { modules } = await ok<{ modules: { name: string }[] }>('list_modules', {})
+    expect(modules.map((m) => m.name)).toContain('vs1_mcp')
   })
-  it('知らないモジュールはモジュールの一覧を返して断る', async () => {
-    const r = await callTool('create_record', { module: 'nothing', title: 't' })
+
+  it('VS2 廃止したモジュール: list_modules は includeArchived のときだけ・名前で書くのは断る・横断の search_records に出さない・id で指すツールと保存条件は使える', async () => {
+    const { moduleId } = await addModule('vs2_mcp', ['area'])
+    const { id } = await ok<Created>('create_record', { module: 'vs2_mcp', title: 'はいしvs2' })
+    await ok('create_saved_search', { name: 'vs2_saved', module: 'vs2_mcp', condition: where() })
+    await setArchived(`/api/modules/${moduleId}`, true)
+
+    expect((await ok<{ modules: { name: string }[] }>('list_modules', {})).modules.map((m) => m.name)).not.toContain('vs2_mcp')
+    expect((await ok<{ modules: { name: string; archived?: boolean }[] }>('list_modules', { includeArchived: true })).modules.find((m) => m.name === 'vs2_mcp')).toMatchObject({ archived: true })
+    expect((await refused('create_record', { module: 'vs2_mcp', title: 'x' })).error).toBe('unknown_module')
+    expect((await ok<Found>('search_records', { condition: where({ op: 'text', value: 'はいしvs2' }) })).total).toBe(0)
+
+    expect(await ok('get_record', { id })).toMatchObject({ module: 'vs2_mcp', moduleArchived: true })
+    expect(await ok('update_record', { id, baseVersion: 1, values: { area: '上野' } })).toEqual({ id, version: 2 })
+    expect(await ok('delete_record', { id, baseVersion: 2 })).toEqual({ id, version: 3 })
+    expect(await ok('list_revisions', { id })).toMatchObject({ moduleArchived: true, version: 3 })
+    expect(await ok('restore_record', { id, version: 2, baseVersion: 3 })).toEqual({ id, version: 4 })
+
+    expect((await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'vs2_saved')).toMatchObject({ module: 'vs2_mcp', moduleArchived: true })
+    expect(await ok('search_records', { savedSearch: 'vs2_saved' })).toMatchObject({ savedSearch: { name: 'vs2_saved', module: 'vs2_mcp', moduleArchived: true }, total: 1 })
+    expect(await ok('update_module', { module: 'vs2_mcp', archived: false })).toMatchObject({ module: { name: 'vs2_mcp' } })
+  })
+
+  it('VS3 有効なフィールドは list_modules と get_record に出す', async () => {
+    await addModule('vs3_mcp', ['area'])
+    const { id } = await ok<Created>('create_record', { module: 'vs3_mcp', title: 't', values: { area: 'a' } })
+    expect((await ok<Record_>('get_record', { id })).values).toEqual({ area: 'a' })
+  })
+
+  it('VS4 廃止したフィールド: list_modules と get_record に出さない・書くツールと条件木は断る・update_record は送らなかった値を残す・定義を直すツールは受ける', async () => {
+    const { moduleId, fieldIds } = await addModule('vs4_mcp', ['keep', 'old'])
+    const { id } = await ok<Created>('create_record', { module: 'vs4_mcp', title: 't', values: { keep: 'a', old: 'b' }, notes: { old: 'メモ' } })
+    await setArchived(`/api/fields/${fieldIds.old}`, true)
+
+    const listed = (await ok<{ modules: { name: string; fields: { name: string }[] }[] }>('list_modules', {})).modules.find((m) => m.name === 'vs4_mcp')
+    expect(listed?.fields.map((f) => f.name)).toEqual(['keep'])
+    expect(await ok('get_record', { id })).toMatchObject({ values: { keep: 'a' }, notes: {} })
+    expect(await refused('create_record', { module: 'vs4_mcp', title: 'x', values: { old: 'z' } })).toMatchObject({ error: 'unknown_field', detail: { unknown: ['old'] } })
+    expect(await refused('search_records', { module: 'vs4_mcp', condition: where({ op: 'eq', field: 'old', value: 'b' }) })).toMatchObject({ error: 'unknown_field' })
+    await ok('update_record', { id, baseVersion: 1, values: { keep: 'c' } })
+    const [row] = await query('SELECT vals, notes FROM record WHERE id = ?', id)
+    expect(JSON.parse(String(row?.vals))).toEqual({ [fieldIds.keep as number]: 'c', [fieldIds.old as number]: 'b' })
+    expect(JSON.parse(String(row?.notes))).toEqual({ [fieldIds.old as number]: 'メモ' })
+    expect(await ok('update_field', { module: 'vs4_mcp', field: 'old', archived: false })).toMatchObject({ field: { name: 'old' } })
+    expect(moduleId).toBeGreaterThan(0)
+  })
+
+  it('VS5 有効な選択肢は list_modules に出す', async () => {
+    const { moduleId } = await addModule('vs5_mcp')
+    await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['a'] })
+    const m = (await ok<{ modules: { name: string; fields: { options?: string[] }[] }[] }>('list_modules', {})).modules.find((x) => x.name === 'vs5_mcp')
+    expect(m?.fields[0]?.options).toEqual(['a'])
+  })
+
+  it('VS6 廃止した選択肢: list_modules に出さない・書くツールと条件木は断る・get_record は選んであればラベルを出す・update_option は受ける', async () => {
+    const { moduleId } = await addModule('vs6_mcp')
+    await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['a', 'b'] })
+    const { id } = await ok<Created>('create_record', { module: 'vs6_mcp', title: 't', values: { kind: 'a' } })
+    const optionA = (await moduleDef(moduleId)).fields[0]?.options.find((o) => o.label === 'a')
+    await setArchived(`/api/options/${optionA?.id}`, true)
+
+    const m = (await ok<{ modules: { name: string; fields: { options?: string[] }[] }[] }>('list_modules', {})).modules.find((x) => x.name === 'vs6_mcp')
+    expect(m?.fields[0]?.options).toEqual(['b'])
+    expect(await refused('create_record', { module: 'vs6_mcp', title: 'x', values: { kind: 'a' } })).toMatchObject({ error: 'invalid_value', detail: { fields: [{ field: 'kind', options: ['b'] }] } })
+    expect(await refused('search_records', { module: 'vs6_mcp', condition: where({ op: 'eq', field: 'kind', value: 'a' }) })).toMatchObject({ error: 'invalid_value' })
+    expect((await ok<Record_>('get_record', { id })).values).toEqual({ kind: 'a' })
+    expect(await ok('update_option', { module: 'vs6_mcp', field: 'kind', option: 'a', archived: false })).toMatchObject({ field: { options: ['a', 'b'] } })
+  })
+
+  it('VS7 有効なレコードは search_records と get_record に出す', async () => {
+    await addModule('vs7_mcp')
+    const { id } = await ok<Created>('create_record', { module: 'vs7_mcp', title: 'ゆうこう' })
+    expect((await ok<Found>('search_records', { module: 'vs7_mcp' })).records.map((r) => r.id)).toEqual([id])
+  })
+
+  it('VS8 消したレコード: search_records と get_record に出さない(not_found)・list_deleted_records に出す', async () => {
+    await addModule('vs8_mcp')
+    const { id } = await ok<Created>('create_record', { module: 'vs8_mcp', title: 'けした' })
+    await deleteRecord(id)
+    expect((await ok<Found>('search_records', { module: 'vs8_mcp' })).total).toBe(0)
+    expect((await refused('get_record', { id })).error).toBe('not_found')
+    expect((await ok<Found>('list_deleted_records', { module: 'vs8_mcp' })).records.map((r) => r.id)).toEqual([id])
+  })
+
+  it('VS9 QS5 非表示にしたモジュールも、MCP の横断の search_records は返す(§2 の 15)', async () => {
+    const { moduleId } = await addModule('vs9_mcp')
+    const { id } = await ok<Created>('create_record', { module: 'vs9_mcp', title: 'ひひょうじmcp' })
+    const me = await (await request('/api/me')).json<{ id: number }>()
+    expect((await request(`/api/users/${me.id}/hidden-modules`, json('PUT', { moduleIds: [moduleId] }))).status).toBe(200)
+    const found = await ok<Found>('search_records', { condition: where({ op: 'text', value: 'ひひょうじmcp' }) })
+    expect(found.records.map((r) => r.id)).toEqual([id])
+    expect((await request(`/api/users/${me.id}/hidden-modules`, json('PUT', { moduleIds: [] }))).status).toBe(200)
+  })
+})
+
+describe('search_records の条件木', () => {
+  it('名前の条件木(フィールド・enum のラベル・タグの名前・並び)を id に直して探し、値を名前で返す', async () => {
+    const { moduleId } = await addModule('mcp_q', ['area'])
+    await addField(moduleId, { name: 'price', type: 'integer' })
+    await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['温泉', '銭湯'] })
+    const a = (await ok<Created>('create_record', { module: 'mcp_q', title: 'A', values: { area: '上野', price: 500, kind: '銭湯' }, tags: ['mcpq'] })).id
+    const b = (await ok<Created>('create_record', { module: 'mcp_q', title: 'B', values: { area: '上野', price: 300, kind: '銭湯' } })).id
+    await ok('create_record', { module: 'mcp_q', title: 'C', values: { area: '赤坂', price: 100, kind: '温泉' } })
+    const cond = where({ op: 'eq', field: 'kind', value: '銭湯' }, { op: 'contains', field: 'area', value: '上野' })
+    const found = await ok<Found>('search_records', { module: 'mcp_q', condition: cond, sortField: 'price', sortDirection: 'asc' })
+    expect(found.records.map((r) => r.id)).toEqual([b, a])
+    expect(found.records[0]).toMatchObject({ module: 'mcp_q', title: 'B', values: { area: '上野', price: 300, kind: '銭湯' } })
+    expect((await ok<Found>('search_records', { module: 'mcp_q', condition: where({ op: 'tag', value: 'mcpq' }) })).records.map((r) => r.id)).toEqual([a])
+    const page = await ok<Found>('search_records', { module: 'mcp_q', sortField: 'price', limit: 1, offset: 1 })
+    expect(page.total).toBe(3)
+    expect(page.records.map((r) => r.id)).toEqual([b])
+    // API の断り(演算子と型)は detail の path で返す
+    expect(await refused('search_records', { module: 'mcp_q', condition: where({ op: 'gt', field: 'area', value: 'x' }) })).toMatchObject({
+      error: 'invalid_condition',
+      detail: { issues: [{ path: 'condition.children.0.op', reason: 'op_not_allowed' }] },
+    })
+  })
+
+  it('深さ 20,000 の条件木は名前を直す前に断る(stack を溢れさせない)', async () => {
+    let tree: unknown = { op: 'text', value: 'x' }
+    for (let i = 0; i < 20_000; i++) tree = { op: 'and', children: [tree] }
+    const r = await callTool('search_records', { condition: tree })
     expect(r.isError).toBe(true)
-    expect(r.payload.error).toBe('unknown_module')
+    expect(r.text).toContain('深さ')
+  })
+
+  it('保存条件のツール: 名前の条件木で作り、名前で一覧に出し、直して消す', async () => {
+    const { moduleId } = await addModule('mcp_ss', ['area'])
+    await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['a', 'b'] })
+    await ok('create_record', { module: 'mcp_ss', title: 'x', values: { kind: 'a' }, tags: ['sstag'] })
+    const cond = where({ op: 'eq', field: 'kind', value: 'a' }, { op: 'or', children: [{ op: 'tag', value: 'sstag' }, { op: 'text', value: 'x' }] })
+    expect(await ok('create_saved_search', { name: 'mcp_ss1', module: 'mcp_ss', condition: cond, sortField: 'area', showOnHome: true, homeCount: 3 })).toEqual({ savedSearch: 'mcp_ss1' })
+    const listed = (await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'mcp_ss1')
+    expect(listed).toEqual({ name: 'mcp_ss1', module: 'mcp_ss', condition: cond, sortField: 'area', sortDirection: 'desc', showOnHome: true, homeCount: 3 })
+    expect((await ok<Found>('search_records', { savedSearch: 'mcp_ss1' })).total).toBe(1)
+    expect(await ok('update_saved_search', { savedSearch: 'mcp_ss1', name: 'mcp_ss2', module: null, condition: where({ op: 'text', value: 'x' }), sortField: 'updated_at' })).toEqual({ savedSearch: 'mcp_ss2' })
+    expect((await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'mcp_ss2')).toMatchObject({ module: null })
+    expect(await ok('delete_saved_search', { savedSearch: 'mcp_ss2' })).toEqual({ deleted: 'mcp_ss2' })
+    expect((await refused('delete_saved_search', { savedSearch: 'mcp_ss2' })).error).toBe('unknown_saved_search')
   })
 })
