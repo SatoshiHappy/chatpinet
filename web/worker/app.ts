@@ -7,6 +7,7 @@ import { meRoutes } from './routes/me'
 import { moduleRoutes } from './routes/modules'
 import { recordRoutes } from './routes/records'
 import { revisionRoutes } from './routes/revisions'
+import { userRoutes } from './routes/users'
 import type { AppEnv } from './types'
 
 export function buildApi(entry: MiddlewareHandler<AppEnv>) {
@@ -14,7 +15,7 @@ export function buildApi(entry: MiddlewareHandler<AppEnv>) {
   app.use('*', secureHeaders())
   // すべての API と MCP に掛ける(テーブル EN。例外の経路を作らない)
   app.use('*', entry)
-  mount(app, [...meRoutes, ...moduleRoutes, ...recordRoutes, ...revisionRoutes])
+  mount(app, [...meRoutes, ...moduleRoutes, ...recordRoutes, ...revisionRoutes, ...userRoutes])
   // MCP(基盤 §5)。中から上の API を呼ぶ。状態を持たない形なので POST だけを受ける(Streamable HTTP の規定どおりほかは 405)
   app.post('/mcp', mcpHandler(app))
   app.all('/mcp', (c) => c.body(null, 405, { Allow: 'POST' }))

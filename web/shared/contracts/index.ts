@@ -274,6 +274,9 @@ export const contracts = {
     query: z.strictObject({ q: searchTerms, moduleId: idParam.optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),
   },
+  // テーブル HD(線 2B)。誰でもどのユーザーの分でも書ける(要求 R4)
+  'GET /api/users': { response: json(lineShapes.users) },
+  'PUT /api/users/:userId/hidden-modules': { body: lineShapes.hiddenModules, response: json(lineShapes.defined) },
   'POST /mcp': { response: { kind: 'jsonRpc' } },
 } as const satisfies Record<string, Contract>
 

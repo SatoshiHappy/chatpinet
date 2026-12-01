@@ -72,6 +72,8 @@ export const recordRoutes = [
 
   route('GET /api/search', (c, { query }) => {
     const moduleId = query.moduleId === undefined ? null : Number(query.moduleId)
-    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, moduleId))) })
+    // 横断で入口が画面なら、そのユーザーが非表示にしたモジュールを除く(テーブル VS の VS9。MCP は除かない = §2 の 15)
+    const hiddenFor = moduleId === null && c.get('via') === 'screen' ? c.get('user').id : null
+    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, { moduleId, hiddenFor }))) })
   }),
 ]
