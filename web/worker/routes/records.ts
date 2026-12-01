@@ -5,7 +5,7 @@ import { moduleById } from '../db/modules'
 import { recordById, recordsOfModule, referrersOf, refTargetsOf, tagsOf } from '../db/records'
 import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
-import { writeRecord } from '../services/records'
+import { deleteRecord, writeRecord } from '../services/records'
 
 const listItem = (r: { id: number; module_id: number; title: string; vals: string; updated_at: string }) => ({
   id: r.id,
@@ -67,6 +67,8 @@ export const recordRoutes = [
       ),
     ),
   ),
+
+  route('DELETE /api/records/:recordId', (c, { params, body }) => transact(c.get('db'), (t) => deleteRecord(t, params.recordId, body.baseVersion, actorOf(c), nowIso()))),
 
   route('GET /api/search', (c, { query }) => {
     const moduleId = query.moduleId === undefined ? null : Number(query.moduleId)

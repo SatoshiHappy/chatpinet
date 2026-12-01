@@ -12,6 +12,7 @@ import {
   insertRecordRef,
   insertRecordTag,
   insertTag,
+  markRecordDeleted,
   recordById,
   recordModuleOf,
   refsOf,
@@ -107,6 +108,20 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   replaceRelations(t, id, tagIds, refs)
   finishWrite(t, id, version, target.kind, actor, now)
   return ok({ id, version })
+}
+
+/**
+ * テーブル DL の判定と書き込み。断りの優先順: 対象が無い(消したものを含む)→ バージョンが違う。
+ * タグ・関連・検索用の行は残す(読む側が消したものを除く = テーブル VS)。履歴の snapshot は消す前の内容(内容は変えないので書いた後と同じ)
+ */
+export function deleteRecord(t: Tx, recordId: number, baseVersion: number, actor: Actor, now: string): TxResult<{ id: number; version: number }, 'not_found' | 'version_conflict'> {
+  const rec = t.first(recordById(recordId))
+  if (!rec || rec.deleted_at !== null) return t.refuse('not_found') // DL2
+  if (rec.version !== baseVersion) return t.refuse('version_conflict') // DL3
+  const version = rec.version + 1
+  t.run(markRecordDeleted(recordId, version, now)) // DL4
+  finishWrite(t, recordId, version, 'delete', actor, now)
+  return ok({ id: recordId, version })
 }
 
 /** タグと関連を置き換える(書く・戻す) */

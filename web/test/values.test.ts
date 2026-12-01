@@ -94,8 +94,8 @@ describe('テーブル VL refs', () => {
     expect((await get(src)).refs).toEqual([{ fieldId: f, recordId: t1, title: '上野', deleted: false }])
     expect((await get(t1)).referencedBy).toEqual([{ fieldId: f, recordId: src, moduleId, title: '元' }])
     expect((await create(moduleId, { refs: { [f]: [] } })).status).toBe(201)
-    // 消した指す先も実在として通す(消す API は線 1B。ここでは行を直に消した印にする)
-    await query("UPDATE record SET deleted_at = '2026-12-01T00:00:00.000Z' WHERE id = ?", t1)
+    // 消した指す先も実在として通す
+    expect((await request(`/api/records/${t1}`, json('DELETE', { baseVersion: 1 }))).status).toBe(200)
     expect((await create(moduleId, { refs: { [f]: [t1] } })).status).toBe(201)
     expect((await get(src)).refs[0]?.deleted).toBe(true)
   })

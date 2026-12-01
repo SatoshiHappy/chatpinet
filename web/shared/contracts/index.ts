@@ -182,6 +182,8 @@ export const contracts = {
   // テーブル RS(線 1C)。消したレコードでも読める
   'GET /api/records/:recordId/revisions': { response: json(lineShapes.revisions) },
   'POST /api/records/:recordId/restore': { body: lineShapes.restoreRecord, response: json(written) },
+  // テーブル DL(線 1B)。baseVersion = 呼び手が読んだバージョン
+  'DELETE /api/records/:recordId': { body: lineShapes.deleteRecord, response: json(lineShapes.written) },
   'GET /api/search': {
     query: z.strictObject({ q: z.string().trim().min(1).max(200), moduleId: z.string().regex(/^[1-9]\d*$/).optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),

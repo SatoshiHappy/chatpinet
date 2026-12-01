@@ -74,3 +74,5 @@ export const updateRecord = write('UPDATE record SET title = ?, body = ?, vals =
   now,
   id,
 ])
+/** 消す(テーブル DL の DL4。行は残し deleted_at を入れる = §2 の 3) */
+export const markRecordDeleted = write('UPDATE record SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?', (id: number, version: number, now: string) => [now, version, now, id])

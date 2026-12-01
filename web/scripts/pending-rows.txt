@@ -1,8 +1,3 @@
-DL0
-DL1
-DL2
-DL3
-DL4
 VS3
 VS4
 VS5

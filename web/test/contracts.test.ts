@@ -60,6 +60,7 @@ describe('契約', () => {
     const color = await (await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'color', label: 'color', type: 'enum', config: { multiple: false } }))).json<{ id: number }>()
     const option = await (await request(`/api/fields/${color.id}/options`, json('POST', { label: 'a' }))).json<{ id: number }>()
     await request(`/api/options/${option.id}`, json('PATCH', { archived: true }))
+    await request(`/api/records/${id}`, json('DELETE', { baseVersion: 3 }))
     const jsonKeys = (Object.keys(contracts) as ContractKey[]).filter((k) => contracts[k].response.kind === 'json')
     expect(jsonKeys.filter((k) => !calledContracts.has(k))).toEqual([])
   })
