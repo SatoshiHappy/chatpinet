@@ -22,7 +22,7 @@ function inputOf(f: Field, stored: unknown): FieldInput {
 }
 
 /** 入力欄の値を API の値にする(空は null = キーを消す)。整数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4) */
-export function valOf(f: Pick<Field, 'type' | 'config'>, input: FieldInput): unknown {
+export function valOf(f: Pick<Field, 'type'>, input: FieldInput): unknown {
   if (Array.isArray(input)) return input
   if (input.trim() === '') return null
   switch (f.type) {
@@ -62,7 +62,7 @@ export function formValues(editing: readonly Field[], stored: Stored): FormValue
 }
 
 /** フォームの中身から API の vals・notes・refs を作る(keep を先に置き、入力欄の値で上書きする) */
-export function bodyOf(editing: readonly Field[], form: Pick<FormValues, 'inputs' | 'notes' | 'keep'>) {
+export function bodyOf(editing: readonly Field[], form: FormValues) {
   const vals: Record<string, unknown> = { ...form.keep.vals }
   const refs: Record<string, number[]> = { ...form.keep.refs }
   for (const f of editing) {
@@ -73,6 +73,11 @@ export function bodyOf(editing: readonly Field[], form: Pick<FormValues, 'inputs
   // 空の補足はサーバーがキーを消す(VL18)
   return { vals, notes: { ...form.keep.notes, ...form.notes }, refs }
 }
+
+/** 廃止した定義(選択肢・フィールド・モジュール)のラベルに「廃止」と添える(テーブル VS の VS6) */
+export const archivedLabel = (d: { label: string; archived: boolean }) => (d.archived ? `${d.label}(廃止)` : d.label)
+/** 消した指す先の題に「削除済み」と添える(テーブル VS の VS8) */
+export const deletedTitle = (title: string) => `${title}(削除済み)`
 
 /** 値を表示の文字にする(relation は詳細の画面が指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6) */
 export function displayValue(f: Field, v: unknown): string {
@@ -85,7 +90,7 @@ export function displayValue(f: Field, v: unknown): string {
       return (Array.isArray(v) ? v : [v])
         .map((id) => {
           const o = f.options.find((x) => x.id === id)
-          return o === undefined ? String(id) : o.archived ? `${o.label}(廃止)` : o.label
+          return o === undefined ? String(id) : archivedLabel(o)
         })
         .join('、')
     default:

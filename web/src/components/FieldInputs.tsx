@@ -1,8 +1,8 @@
 // レコードのフォームの入力の部品(型ごとの入力欄・補足・タグ・関連)。値の形は src/lib/vals.ts、値の検査はサーバー(テーブル VL)
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { MULTI_MAX, RATING_MAX, RATING_MIN, TRISTATE_VALUES } from '../../shared/field-types'
 import { useRecords } from '../lib/queries'
-import { isListInput, TRISTATE_LABELS, withTag, type Field, type FieldInput } from '../lib/vals'
+import { archivedLabel, deletedTitle, isListInput, TRISTATE_LABELS, withTag, type Field, type FieldInput } from '../lib/vals'
 
 /** 選んである関連の指す先の題(開いたレコードの refs から。消した指す先は deleted = テーブル VS の VS8) */
 export type RefTitles = ReadonlyMap<number, { title: string; deleted: boolean }>
@@ -84,7 +84,7 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
       return select(
         shownOptions(field, initial).map((o) => (
           <option key={o.id} value={String(o.id)}>
-            {optionLabel(o)}
+            {archivedLabel(o)}
           </option>
         )),
       )
@@ -93,10 +93,11 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
   }
 }
 
+/** 値の無い関連(描画のたびに同じ配列 = useMemo の依存が変わらない) */
+const NO_IDS: number[] = []
 const initialIds = (initial: FieldInput) => (Array.isArray(initial) ? initial : initial === '' ? [] : [Number(initial)])
 /** 候補に出す選択肢: 有効なもの と、開いた時に選んであった廃止したもの(テーブル VS の VS5・VS6) */
 const shownOptions = (field: Field, initial: FieldInput) => field.options.filter((o) => !o.archived || initialIds(initial).includes(o.id))
-const optionLabel = (o: { label: string; archived: boolean }) => (o.archived ? `${o.label}(廃止)` : o.label)
 
 function MultiEnumInput({ field, value, initial, onChange }: InputProps) {
   const ids = Array.isArray(value) ? value : []
@@ -109,7 +110,7 @@ function MultiEnumInput({ field, value, initial, onChange }: InputProps) {
             checked={ids.includes(o.id)}
             onChange={(e) => onChange(e.target.checked ? [...ids, o.id] : ids.filter((x) => x !== o.id))}
           />
-          {optionLabel(o)}
+          {archivedLabel(o)}
         </label>
       ))}
     </div>
@@ -121,30 +122,22 @@ function MultiEnumInput({ field, value, initial, onChange }: InputProps) {
  * 1 つを指すフィールドは選ぶと置き換え、複数を指すフィールドは足す(上限 MULTI_MAX)
  */
 function RelationInput({ field, value, onChange, refTitles }: InputProps) {
-  const ids = Array.isArray(value) ? value : []
+  const ids = Array.isArray(value) ? value : NO_IDS
   // 指す先のモジュールは relation の config に必ずある(契約の newField)
   const candidates = useRecords(field.config.targetModuleId ?? 0)
-  const titles = new Map(candidates.data?.records.map((r) => [r.id, r.title]))
+  // 候補は数千件ありうるので、題の表と選び欄の候補は候補か選んだものが変わった時だけ作る(ほかの欄の入力のたびに作り直さない)
+  const records = candidates.data?.records
+  const titles = useMemo(() => new Map(records?.map((r) => [r.id, r.title])), [records])
+  const choosable = useMemo(() => records?.filter((r) => !ids.includes(r.id)) ?? [], [records, ids])
   const multiple = field.config.multiple === true
   const titleOf = (id: number) => {
     const known = refTitles.get(id)
-    if (known?.deleted) return `${known.title}(削除済み)`
+    if (known?.deleted) return deletedTitle(known.title)
     return titles.get(id) ?? known?.title ?? `#${id}`
   }
   return (
     <>
-      {ids.length > 0 && (
-        <ul className="chips" aria-label={`${field.label}で選んだもの`}>
-          {ids.map((id) => (
-            <li key={id}>
-              <span>{titleOf(id)}</span>
-              <button type="button" className="secondary" aria-label={`${titleOf(id)}を外す`} onClick={() => onChange(ids.filter((x) => x !== id))}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <RemovableChips label={`${field.label}で選んだもの`} items={ids.map((id) => ({ key: id, text: titleOf(id) }))} onRemove={(id) => onChange(ids.filter((x) => x !== id))} />
       {candidates.isPending ? (
         <p className="hint">候補を読み込み中…</p>
       ) : candidates.isError ? (
@@ -160,13 +153,11 @@ function RelationInput({ field, value, onChange, refTitles }: InputProps) {
           }}
         >
           <option value="">{multiple ? '足す…' : '選ぶ…'}</option>
-          {candidates.data.records
-            .filter((r) => !ids.includes(r.id))
-            .map((r) => (
-              <option key={r.id} value={String(r.id)}>
-                {r.title}
-              </option>
-            ))}
+          {choosable.map((r) => (
+            <option key={r.id} value={String(r.id)}>
+              {r.title}
+            </option>
+          ))}
         </select>
       )}
     </>
@@ -178,9 +169,7 @@ function NoteEditor({ label, fieldId, value, onChange }: { label: string; fieldI
   const [open] = useState(value !== '')
   return (
     <details className="note" open={open}>
-      <summary>
-        ⓘ <span className="visually-hidden">{label}の</span>補足
-      </summary>
+      <NoteSummary label={label} />
       <label htmlFor={`n${fieldId}`} className="visually-hidden">
         {label}の補足
       </label>
@@ -198,18 +187,7 @@ export function TagsEditor({ tags, onChange, pending, onPending }: { tags: strin
   return (
     <fieldset className="field">
       <legend>タグ</legend>
-      {tags.length > 0 && (
-        <ul className="chips" aria-label="付けたタグ">
-          {tags.map((t) => (
-            <li key={t}>
-              <span>{t}</span>
-              <button type="button" className="secondary" aria-label={`${t}を外す`} onClick={() => onChange(tags.filter((x) => x !== t))}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <RemovableChips label="付けたタグ" items={tags.map((t) => ({ key: t, text: t }))} onRemove={(t) => onChange(tags.filter((x) => x !== t))} />
       <div className="row">
         <label htmlFor="tag" className="visually-hidden">
           足すタグ
@@ -232,5 +210,31 @@ export function TagsEditor({ tags, onChange, pending, onPending }: { tags: strin
         </button>
       </div>
     </fieldset>
+  )
+}
+
+/** 外せるチップの並び(選んだ関連・付けたタグ)。無ければ何も出さない */
+function RemovableChips<K extends string | number>({ label, items, onRemove }: { label: string; items: { key: K; text: string }[]; onRemove: (key: K) => void }) {
+  if (items.length === 0) return null
+  return (
+    <ul className="chips" aria-label={label}>
+      {items.map((x) => (
+        <li key={x.key}>
+          <span>{x.text}</span>
+          <button type="button" className="secondary" aria-label={`${x.text}を外す`} onClick={() => onRemove(x.key)}>
+            ×
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** 補足の見出し(v1 と同じく ⓘ。読み上げではフィールドの名前を添える)。フォームと詳細で使う */
+export function NoteSummary({ label }: { label: string }) {
+  return (
+    <summary>
+      ⓘ <span className="visually-hidden">{label}の</span>補足
+    </summary>
   )
 }

@@ -1,10 +1,12 @@
 // レコードの詳細(型ごとの値・補足・タグ・関連・指される側の一覧)と、直す・複製・削除の入口。見え方はテーブル VS
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
+import { NoteSummary } from '../components/FieldInputs'
 import { Loading, Screen } from '../components/Shell'
 import { api, ApiError, errorText } from '../lib/api'
 import { useModule, useModules, useRecord } from '../lib/queries'
-import { blockGroups, displayValue, type Field } from '../lib/vals'
+import { refreshAfterWrite } from '../lib/refresh'
+import { archivedLabel, blockGroups, deletedTitle, displayValue, type Field } from '../lib/vals'
 import type { Res } from '../../shared/contracts'
 
 type RecordDetail = Res<'GET /api/records/:recordId'>
@@ -51,9 +53,7 @@ export function RecordPage() {
                   {f.type === 'relation' ? <RefList refs={refsOf(f)} /> : r.vals[String(f.id)] !== undefined && <span>{displayValue(f, r.vals[String(f.id)])}</span>}
                   {r.notes[String(f.id)] !== undefined && (
                     <details className="note">
-                      <summary>
-                        ⓘ <span className="visually-hidden">{f.label}の</span>補足
-                      </summary>
+                      <NoteSummary label={f.label} />
                       <p>{r.notes[String(f.id)]}</p>
                     </details>
                   )}
@@ -74,7 +74,7 @@ function RefList({ refs }: { refs: RecordDetail['refs'] }) {
   return (
     <ul className="refs">
       {refs.map((x) => (
-        <li key={x.recordId}>{x.deleted ? `${x.title}(削除済み)` : <Link to={`/r/${x.recordId}`}>{x.title}</Link>}</li>
+        <li key={x.recordId}>{x.deleted ? deletedTitle(x.title) : <Link to={`/r/${x.recordId}`}>{x.title}</Link>}</li>
       ))}
     </ul>
   )
@@ -87,8 +87,7 @@ function ReferencedBy({ record }: { record: RecordDetail }) {
   const items = record.referencedBy.map((x) => {
     const m = all.find((y) => y.id === x.moduleId)
     const f = m?.fields.find((y) => y.id === x.fieldId)
-    const label = (d: { label: string; archived: boolean } | undefined) => (d === undefined ? undefined : d.archived ? `${d.label}(廃止)` : d.label)
-    return { ...x, where: [label(m), label(f)].filter((v) => v !== undefined).join('・') }
+    return { ...x, where: [m, f].flatMap((d) => (d === undefined ? [] : [archivedLabel(d)])).join('・') }
   })
   if (items.length === 0) return null
   return (
@@ -116,16 +115,11 @@ function Actions({ record }: { record: RecordDetail }) {
   const client = useQueryClient()
   /**
    * 消せた後(もう消されていた = DL2 も、消したいという結果は同じなので同じに扱う)は一覧へ移る。
-   * 待つのは、移る先のモジュールの一覧の読み直し(今の画面に出ていないので既定では読み直されず、古い一覧で消したレコードを押せてしまう)と、
-   * 出ている読み(指していたレコード)だけ。検索は読み直しを始めて待たない。ほかのモジュールの一覧は触らない(消したレコードはそのモジュールの一覧にしか出ない)。
-   * 消したレコードの読みは読み直さずに捨てる(読み直すと 404 を出すため)
+   * 移る先の一覧の読み直しを待つ(古い一覧で消したレコードを押せないよう)。消したレコードの読みは読み直さずに捨てる(読み直すと 404 を出すため)
    */
   const gone = async () => {
-    void client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' })
-    await Promise.all([
-      client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== record.id }),
-      client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', record.moduleId], refetchType: 'all' }),
-    ])
+    const { records, list } = refreshAfterWrite(client, record.moduleId, record.id)
+    await Promise.all([records, list])
     await navigate(`/m/${record.moduleId}`, { replace: true })
     client.removeQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
   }

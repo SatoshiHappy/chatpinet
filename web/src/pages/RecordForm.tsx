@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { FieldEditor, TagsEditor, type RefTitles } from '../components/FieldInputs'
 import { Loading, Screen } from '../components/Shell'
 import { api, ApiError, errorText } from '../lib/api'
+import { refreshAfterWrite } from '../lib/refresh'
 import { useModule, useRecord } from '../lib/queries'
 import { blockGroups, bodyOf, formValues, withTag, type FieldInput, type FormValues } from '../lib/vals'
 import type { Res } from '../../shared/contracts'
@@ -51,9 +52,9 @@ export function NewRecord() {
   const raw = useSearchParams()[0].get('copy')
   if (raw !== null) return <CopyRecord key={raw} moduleId={moduleId} recordId={Number(raw)} />
   return (
+    // key: 別のモジュールの作る画面・別のレコードの直す・複製の画面へ移ったら、開いた時の内容を作り直す(下の WithModule・RecordForm も作り直される)
     <WithModule key={moduleId} moduleId={moduleId} back={`/m/${moduleId}`}>
-      {/* key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す */}
-      {(mod) => <RecordForm key={moduleId} opened={openedOf({ kind: 'create', moduleId, copyOf: null }, mod, null)} />}
+      {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId, copyOf: null }, mod, null)} />}
     </WithModule>
   )
 }
@@ -70,8 +71,8 @@ function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number
             </p>
           </Screen>
         ) : (
-        <WithModule key={r.id} moduleId={r.moduleId} back={`/r/${r.id}`}>
-          {(mod) => <RecordForm key={`copy-${r.id}`} opened={openedOf({ kind: 'create', moduleId: r.moduleId, copyOf: r.id }, mod, r)} />}
+        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`}>
+          {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId: r.moduleId, copyOf: r.id }, mod, r)} />}
         </WithModule>
         )
       }
@@ -84,9 +85,8 @@ export function EditRecord() {
   return (
     <WithRecord key={recordId} recordId={recordId}>
       {(r) => (
-        <WithModule key={r.id} moduleId={r.moduleId} back={`/r/${r.id}`}>
-          {/* key: 別のレコードの直す画面へ移ったら、開いた時の内容を作り直す */}
-          {(mod) => <RecordForm key={r.id} opened={openedOf({ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }, mod, r)} />}
+        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`}>
+          {(mod) => <RecordForm opened={openedOf({ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }, mod, r)} />}
         </WithModule>
       )}
     </WithRecord>
@@ -161,13 +161,8 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
         : api('PUT /api/records/:recordId', { params: { recordId: target.recordId }, body: { ...content, baseVersion: target.baseVersion } })
     },
     onSuccess: async (written) => {
-      // レコードの読み(書いたレコードと、指される側の一覧が変わる関連の指す先)は古い印を付けて出ているものを読み直し、そのモジュールの一覧は
-      // 今の画面に出ていないので読み直しを指して待つ(既定の読み直しは出ている読みだけ)。検索は読み直しを始めて待たない
-      void client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' })
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'] }),
-        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', target.moduleId], refetchType: 'all' }),
-      ])
+      // 移る先は書いたレコードの画面なので、レコードの読み直しだけを待つ(移った先が古い内容を出さないよう)
+      await refreshAfterWrite(client, target.moduleId).records
       void navigate(`/r/${written.id}`, { replace: true })
     },
   })
@@ -192,7 +187,7 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
         {save.isError && (
           <div className="error" role="alert">
             <p>{errorText(save.error)}</p>
-            {detail && invalid.size > 0 && <p>使えない値: {editing.filter((f) => invalid.has(String(f.id))).map((f) => f.label).join('、')}</p>}
+            {invalid.size > 0 && <p>使えない値: {editing.filter((f) => invalid.has(String(f.id))).map((f) => f.label).join('、')}</p>}
             {detail && detail.tags.length > 0 && <p>使えないタグ: {detail.tags.join('、')}(1〜100 文字・カンマなし・50 個まで)</p>}
           </div>
         )}
