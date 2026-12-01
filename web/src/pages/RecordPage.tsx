@@ -119,12 +119,15 @@ function Actions({ record }: { record: RecordDetail }) {
   const remove = useMutation({
     mutationFn: () => api('DELETE /api/records/:recordId', { params: { recordId: record.id }, body: { baseVersion: record.version } }),
     onSuccess: async () => {
+      // 指していたレコード(指される側の一覧)・一覧・検索を読み直す。消したレコードは読み直さずに捨てる(読み直すと 404 を一瞬出すため)
+      const self = ['GET /api/records/:recordId', record.id]
       await Promise.all([
-        client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'] }),
+        client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== record.id }),
         client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records'] }),
         client.invalidateQueries({ queryKey: ['GET /api/search'] }),
       ])
-      void navigate(`/m/${record.moduleId}`, { replace: true })
+      await navigate(`/m/${record.moduleId}`, { replace: true })
+      client.removeQueries({ queryKey: self })
     },
   })
   return (

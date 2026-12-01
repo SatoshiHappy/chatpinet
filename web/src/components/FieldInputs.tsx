@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import { MULTI_MAX, RATING_MAX, RATING_MIN, TRISTATE_VALUES } from '../../shared/field-types'
 import { useRecords } from '../lib/queries'
-import { TRISTATE_LABELS, withTag, type Field, type FieldInput } from '../lib/vals'
+import { isListInput, TRISTATE_LABELS, withTag, type Field, type FieldInput } from '../lib/vals'
 
 /** 選んである関連の指す先の題(開いたレコードの refs から。消した指す先は deleted = テーブル VS の VS8) */
 export type RefTitles = ReadonlyMap<number, { title: string; deleted: boolean }>
@@ -20,14 +20,13 @@ type InputProps = {
 /** 1 つのフィールドの入力欄(ラベル・入力・補足) */
 export function FieldEditor({ note, onNote, ...props }: InputProps & { note: string; onNote: (v: string) => void }) {
   const { field } = props
-  const grouped = props.field.type === 'relation' || (field.type === 'enum' && field.config.multiple === true)
   const noteEditor = <NoteEditor label={field.label} fieldId={field.id} value={note} onChange={onNote} />
   const error = props.invalid && (
     <p className="error" id={`f${field.id}-error`}>
       この値は使えません。
     </p>
   )
-  if (grouped)
+  if (isListInput(field))
     return (
       <fieldset className="field" aria-invalid={props.invalid || undefined} aria-describedby={props.invalid ? `f${field.id}-error` : undefined}>
         <legend>{field.label}</legend>
@@ -63,7 +62,7 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
   )
   switch (field.type) {
     case 'integer':
-      return <input {...common} inputMode="numeric" pattern="-?[0-9]{1,15}" title="整数" onChange={(e) => onChange(e.target.value)} />
+      return <input {...common} inputMode="numeric" pattern="-?[0-9]+" title="整数" onChange={(e) => onChange(e.target.value)} />
     case 'rating':
       return select(
         Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => RATING_MIN + i).map((n) => (
@@ -219,8 +218,8 @@ export function TagsEditor({ tags, onChange, pending, onPending }: { tags: strin
           value={pending}
           onChange={(e) => onPending(e.target.value)}
           onKeyDown={(e) => {
-            // 日本語の変換を確定する Enter では足さない
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            // 日本語の変換を確定する Enter では足さない(Safari は確定の keydown で isComposing が false のことがあり、keyCode 229 で見分ける)
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault()
               add()
             }
