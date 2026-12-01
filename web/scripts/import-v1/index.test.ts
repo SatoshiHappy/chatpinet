@@ -1,7 +1,7 @@
 // 取り込みファイルを書くスクリプト(index.mjs)を子のプロセスの node で走らせ、終了の番号と書いたファイルを見る
 // (値の変換と DO の取り込みは test/import-v1.test.ts)
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,17 +50,22 @@ describe('import:v1 のスクリプト', () => {
     expect(statSync(outDir).mode & 0o777).toBe(0o700)
   })
 
-  it('IMPORT_DIR が無い・空なら ~/backups/chatpinet/imports に書き、前からある置き場とファイルも持ち主だけにする', () => {
+  it('IMPORT_DIR が無い・空なら ~/backups/chatpinet/imports に書く。前からあるファイルは持ち主だけが読めるファイルに置き換え、前からある置き場の権限は変えない', () => {
     const home = join(base, 'home')
     const outDir = join(home, 'backups/chatpinet/imports')
-    mkdirSync(outDir, { recursive: true, mode: 0o755 })
-    writeFileSync(join(outDir, 'main-4.json'), '{}', { mode: 0o644 })
-    const envs: Record<string, string>[] = [{ HOME: home }, { HOME: home, IMPORT_DIR: '' }]
+    const out = join(outDir, 'main-4.json')
+    const envs: Record<string, string>[] = [{ HOME: home, USERPROFILE: home }, { HOME: home, USERPROFILE: home, IMPORT_DIR: '' }]
     for (const env of envs) {
+      mkdirSync(outDir, { recursive: true })
+      chmodSync(outDir, 0o755)
+      writeFileSync(out, '{}', { mode: 0o644 })
+      chmodSync(out, 0o644)
       const r = run([join(base, 'v1'), 'main-4'], env)
       expect(r.status, r.stderr).toBe(0)
-      expect(statSync(join(outDir, 'main-4.json')).mode & 0o777).toBe(0o600)
-      expect(statSync(outDir).mode & 0o777).toBe(0o700)
+      expect((JSON.parse(readFileSync(out, 'utf8')) as { head?: { source: string } }).head?.source).toBe('v1')
+      expect(statSync(out).mode & 0o777).toBe(0o600)
+      expect(statSync(outDir).mode & 0o777).toBe(0o755)
+      expect(readdirSync(outDir)).toEqual(['main-4.json']) // 一時のファイルを残さない
     }
   })
 
@@ -68,6 +73,7 @@ describe('import:v1 のスクリプト', () => {
     const r = run([join(base, 'v1'), 'main-5'], { npm_lifecycle_event: 'import:v1', INIT_CWD: base, IMPORT_DIR: 'imports' })
     expect(r.status).toBe(2)
     expect(r.stderr).toContain('絶対のパス')
+    for (const where of [join(base, 'imports'), join(dirname(script), '../../imports')]) expect(existsSync(where), where).toBe(false)
   })
 
   it('DO の名前でなければ使い方を出して止める(番号 2)', () => {

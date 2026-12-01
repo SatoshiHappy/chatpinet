@@ -8,11 +8,14 @@
 //     運用のバケットの `imports/<DO の名前>.json` に置くのは切り替えの手順
 //   - 値が新しい方の検査に通らなければ、一覧を出してファイルを書かずに終わる(終了の番号 1)。直し方を決めて、v1 を直してから書き出し直す
 //   - 通れば、DO と同じ取り込みで手元の SQLite に入れて確かめてから書き、表ごとの行の数を出す。保存条件はまだ移さない(件数だけ出す = 引き継ぎ_4A)
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runnerImport } from 'vite'
+
+// 家族の記録の取り込みファイルを、この機械のほかの利用者に読ませない(kakeibo の backup と同じ)
+process.umask(0o077)
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 /** web/ からのパスの TS を読む(Worker のファイルの import.meta.glob をそのまま通す。設定のファイルは読まない = Cloudflare の部品を通さない) */
@@ -46,13 +49,13 @@ if (snapshot === null) {
   for (const i of converted.issues) console.error(`  ${i.at}\t${i.message}`)
   process.exitCode = 1
 } else {
-  // 家族の記録なので、持ち主だけが読める(kakeibo の backup と同じ)
+  // 家族の記録なので、持ち主だけが読める形で作る(umask は上で 077)。前からあるファイルは置き換える(同じ置き場の一時のファイルに書いてから rename =
+  // 書いている間も前のファイルの権限で読ませない)。作る置き場は 0700。前からある置き場の権限は変えない(ほかの物が使う置き場を壊さない)
   mkdirSync(outDir, { recursive: true, mode: 0o700 })
   const out = join(outDir, `${name}.json`)
-  writeFileSync(out, JSON.stringify(snapshot), { mode: 0o600 })
-  // mode は作るときだけ効くので、前からある置き場とファイルも直す
-  chmodSync(outDir, 0o700)
-  chmodSync(out, 0o600)
+  const tmp = join(outDir, `.${name}.json.${process.pid}.tmp`)
+  writeFileSync(tmp, JSON.stringify(snapshot), { mode: 0o600, flag: 'wx' })
+  renameSync(tmp, out)
   console.log(`取り込みファイルを書いた: ${out}(指紋 ${snapshot.head.fingerprint.slice(0, 12)})`)
   for (const [table, n] of Object.entries(counts)) console.log(`  ${table}\t${n} 行`)
   console.log(`  (移していない)保存条件\t${converted.savedSearches} 件`)
