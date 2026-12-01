@@ -69,6 +69,14 @@ describe('import:v1 のスクリプト', () => {
     }
   })
 
+  it('置き換えに失敗したら誤りで終わり、一時のファイルを残さない', () => {
+    const outDir = join(base, 'out-fail')
+    mkdirSync(join(outDir, 'main-6.json'), { recursive: true }) // 同じ名前のフォルダー = rename が失敗する
+    const r = run([join(base, 'v1'), 'main-6'], { IMPORT_DIR: outDir })
+    expect(r.status).not.toBe(0)
+    expect(readdirSync(outDir)).toEqual(['main-6.json'])
+  })
+
   it('IMPORT_DIR が相対のパスなら書かずに止める(番号 2)', () => {
     const r = run([join(base, 'v1'), 'main-5'], { npm_lifecycle_event: 'import:v1', INIT_CWD: base, IMPORT_DIR: 'imports' })
     expect(r.status).toBe(2)

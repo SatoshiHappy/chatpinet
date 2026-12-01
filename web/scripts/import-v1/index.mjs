@@ -5,10 +5,10 @@
 //   - v1 の書き出しのフォルダー = v1 の `manage.py chatpinet_export` が書いた 6 つの JSONL(modules・blocks・fields・tags・records・saved_searches)。
 //     相対のパスは、コマンドを打ったフォルダーから読む(node で直に走らせたときは今のフォルダーから)
 //   - 書く先は決まった置き場の `<DO の名前>.json`(IMPORT_DIR = 絶対のパスか、既定の ~/backups/chatpinet/imports = リポジトリに入れない。kakeibo の backup の置き場と同じ形)。
-//     運用のバケットの `imports/<DO の名前>.json` に置くのは切り替えの手順
+//     運用のバケットの `imports/<DO の名前>.json` に置くのは切り替えの手順。前からある同じ名前のファイルは新しいファイルに置き換える(リンクならリンクを置き換え、先は書かない)
 //   - 値が新しい方の検査に通らなければ、一覧を出してファイルを書かずに終わる(終了の番号 1)。直し方を決めて、v1 を直してから書き出し直す
 //   - 通れば、DO と同じ取り込みで手元の SQLite に入れて確かめてから書き、表ごとの行の数を出す。保存条件はまだ移さない(件数だけ出す = 引き継ぎ_4A)
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -54,8 +54,12 @@ if (snapshot === null) {
   mkdirSync(outDir, { recursive: true, mode: 0o700 })
   const out = join(outDir, `${name}.json`)
   const tmp = join(outDir, `.${name}.json.${process.pid}.tmp`)
-  writeFileSync(tmp, JSON.stringify(snapshot), { mode: 0o600, flag: 'wx' })
-  renameSync(tmp, out)
+  try {
+    writeFileSync(tmp, JSON.stringify(snapshot), { mode: 0o600, flag: 'wx' })
+    renameSync(tmp, out)
+  } finally {
+    rmSync(tmp, { force: true }) // 書けなかったときに家族の記録の一時のファイルを残さない(誤りはそのまま投げる)
+  }
   console.log(`取り込みファイルを書いた: ${out}(指紋 ${snapshot.head.fingerprint.slice(0, 12)})`)
   for (const [table, n] of Object.entries(counts)) console.log(`  ${table}\t${n} 行`)
   console.log(`  (移していない)保存条件\t${converted.savedSearches} 件`)
