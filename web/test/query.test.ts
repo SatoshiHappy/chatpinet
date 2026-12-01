@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { STORE_USER_HEADER, VIA_HEADER } from '../worker/http/via'
 import { CURRENT_STORE } from '../worker/domain/store'
 import { storeStub } from '../worker/store'
+import { isDay, jstDayStart } from '../worker/services/condition'
 import { query as sql } from './db'
 import { addField, addModule, deleteRecord, json, moduleDef, ORIGIN, request, serveTestCerts } from './helpers'
 
@@ -198,6 +199,16 @@ it('GET /api/tags は全部のタグを名前の順で返す(条件の選び欄)
   const { tags } = await (await request('/api/tags')).json<{ tags: { id: number; name: string }[] }>()
   const mine = tags.filter((t) => t.name.startsWith('tl_'))
   expect(mine.map((t) => t.name)).toEqual(['tl_a', 'tl_b'])
+})
+
+it('日本時間の日の 0 時(0〜99 年を 1900 年代に読まない・0 年の前の日は負の年)', () => {
+  expect(jstDayStart('2026-12-02')).toBe('2026-12-01T15:00:00.000Z')
+  expect(jstDayStart('2026-12-31', 1)).toBe('2026-12-31T15:00:00.000Z')
+  expect(jstDayStart('0050-01-01')).toBe('0049-12-31T15:00:00.000Z')
+  expect(jstDayStart('0000-01-01')).toBe('-000001-12-31T15:00:00.000Z')
+  expect(isDay('0050-01-01')).toBe(true)
+  expect(isDay('2026-02-29')).toBe(false)
+  expect(isDay('2024-02-29')).toBe(true)
 })
 
 describe('テーブル CD', () => {

@@ -80,6 +80,8 @@ const moduleRow = z.strictObject({
   blocks: z.array(blockRow),
   fields: z.array(fieldRow),
 })
+/** タグ(レコードの詳細のタグと、条件の選び欄のタグの一覧) */
+const tagRef = z.strictObject({ id, name: z.string() })
 const recordSummary = z.strictObject({ id, moduleId: id, title: z.string(), updatedAt: iso })
 /** モジュールのレコードの一覧の 1 行(一覧の列 = list_order のあるフィールドの値を出すため vals を含む = テーブル VS の VS3) */
 const recordListItem = recordSummary.extend({ vals: z.record(z.string(), z.unknown()) })
@@ -90,7 +92,7 @@ const recordDetail = z.strictObject({
   body: z.string(),
   vals: z.record(z.string(), z.unknown()),
   notes: z.record(z.string(), z.string()),
-  tags: z.array(z.strictObject({ id, name: z.string() })),
+  tags: z.array(tagRef),
   /** このレコードが指す先(フィールドごと。消した指す先も出す = テーブル VS の VS8) */
   refs: z.array(z.strictObject({ fieldId: id, recordId: id, title: z.string(), deleted: z.boolean() })),
   /** このレコードを指すレコード(消したものを除く) */
@@ -277,7 +279,7 @@ export const contracts = {
   // テーブル QS(線 2A)。moduleId を省くと横断
   'POST /api/records/query': { body: lineShapes.query.body, response: json(lineShapes.query.response) },
   // 条件のタグの選び欄(線 2A)。全部のタグを名前の順で
-  'GET /api/tags': { response: json(z.strictObject({ tags: z.array(z.strictObject({ id, name: z.string() })) })) },
+  'GET /api/tags': { response: json(z.strictObject({ tags: z.array(tagRef) })) },
   // テーブル SS(線 2A)。自分の保存条件だけ
   'GET /api/saved-searches': { response: json(lineShapes.savedSearches) },
   'POST /api/saved-searches': { body: lineShapes.newSavedSearch, response: json(lineShapes.defined, 201) },

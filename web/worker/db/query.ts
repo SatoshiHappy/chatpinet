@@ -60,7 +60,10 @@ export const fieldStateIds = read(
   idsRow,
   (moduleId: number | null, path: string, states: string[], blank: boolean) => [moduleId, path, JSON.stringify(states), blank ? 1 : 0],
 )
-/** text のフィールドの値(含むの判定は正規化してから呼び手が見る = §2 の 13)。値は 1 万字までありうるので 1 つの文字にまとめない */
+/**
+ * text のフィールドの値(含むの判定は正規化してから呼び手が見る = §2 の 13)。値は 1 万字までありうるので、id の文と違い 1 つの文字にまとめない
+ * (まとめると DO の文字の上限 8 MB に数百件で当たる)。代わりに 1 行ずつ schema に通す CPU の時間を受け入れる(3,000 件で中央 14 ms の測定 = 基盤 §12 の確かめ)
+ */
 export const fieldTextValues = read(
   `SELECT r.id, json_extract(r.vals, ?2) AS v FROM record r WHERE ${SCOPE} AND json_type(r.vals, ?2) = 'text'`,
   z.strictObject({ id: z.number(), v: z.string() }),
