@@ -176,5 +176,5 @@ export const moduleRoutes = [
   ),
 ]
 
-/** 廃止の列の次の値: true = 廃止(もう廃止なら時刻を変えない)・false = 戻す・省いた = そのまま。値とレコードには触れない(テーブル DF) */
+/** 廃止の列の次の値: true = 廃止(もう廃止なら時刻を変えない)・false = 廃止をやめる・省いた = そのまま。値とレコードには触れない(テーブル DF) */
 const nextArchivedAt = (current: string | null, archived: boolean | undefined, now: string) => (archived === undefined ? current : archived ? (current ?? now) : null)

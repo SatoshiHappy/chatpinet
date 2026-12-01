@@ -121,7 +121,7 @@ describe('テーブル DF', () => {
     expect(must((await def(one.moduleId)).fields[0], 'memo')).toMatchObject({ blockId: null, options: [] })
   })
 
-  it('DF5 作る → 201・直す → 200(名前の変更・廃止と戻す・並び・ブロック・一覧の列)', async () => {
+  it('DF5 作る → 201・直す → 200(名前の変更・廃止と、廃止をやめる・並び・ブロック・一覧の列)', async () => {
     const { moduleId, fieldIds } = await addModule('df5', ['memo', 'note'])
     const memo = must(fieldIds.memo, '足した')
     const note = must(fieldIds.note, '足した')
@@ -158,7 +158,7 @@ describe('テーブル DF', () => {
     expect((await patch(`/api/fields/${memo}`, { listOrder: null })).status).toBe(200)
     expect((await def(moduleId)).fields.find((x) => x.id === memo)?.listOrder).toBe(null)
 
-    // 廃止と戻す: 値とレコードはそのまま。廃止を重ねても時刻を変えない
+    // 廃止と、廃止をやめる: 値とレコードはそのまま。廃止を重ねても時刻を変えない
     expect((await patch(`/api/fields/${note}`, { archived: true })).status).toBe(200)
     const [first] = await query('SELECT archived_at FROM field WHERE id = ?', note)
     expect((await patch(`/api/fields/${note}`, { archived: true })).status).toBe(200)
@@ -172,7 +172,7 @@ describe('テーブル DF', () => {
     expect((await patch(`/api/modules/${moduleId}`, { archived: false })).status).toBe(200)
     expect((await def(moduleId)).archived).toBe(false)
 
-    // 選択肢を足す・直す・廃止と戻す・並べる
+    // 選択肢を足す・直す・廃止と、廃止をやめる・並べる
     const added = await post(`/api/fields/${color}/options`, { label: 'c' })
     expect(added.status).toBe(201)
     const c = (await added.json<{ id: number }>()).id
@@ -186,7 +186,7 @@ describe('テーブル DF', () => {
     expect((await patch(`/api/options/${b}`, { archived: false })).status).toBe(200)
     expect(must((await def(moduleId)).fields.find((x) => x.id === color), 'color').options.find((o) => o.id === b)?.archived).toBe(false)
 
-    // 名前の変更・廃止と戻すの後も、レコードの値は id のまま残る
+    // 名前の変更・廃止と、廃止をやめるの後も、レコードの値は id のまま残る
     const rec = await (await request(`/api/records/${recordId}`)).json<{ vals: Record<string, unknown> }>()
     expect(rec.vals).toEqual({ [memo]: '残る', [color]: b })
   })

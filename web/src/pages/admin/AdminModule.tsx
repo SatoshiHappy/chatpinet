@@ -1,10 +1,11 @@
-// 管理の画面: 1 つのモジュールの定義(モジュールを直す・廃止と戻す・ブロック・フィールドの一覧と並べ替え)
+// 管理の画面: 1 つのモジュールの定義(モジュールを直す・廃止と、廃止をやめる・ブロック・フィールドの一覧と並べ替え)
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModule } from '../../lib/queries'
 import { typeLabel, useDefine, type ModuleDef } from './define'
+import { changed } from './changed'
 import { moved } from './order'
 import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
 import './admin.css'
@@ -44,9 +45,13 @@ function ModuleForm({ module: m }: { module: ModuleDef }) {
   const [name, setName] = useState(m.name)
   const [description, setDescription] = useState(m.description)
   const [category, setCategory] = useState(m.category)
+  // 開いた時(か前に保存した時)の値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
+  const [base, setBase] = useState({ label: m.label, name: m.name, description: m.description, category: m.category })
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (!save.isPending) save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body: { label, name, description, category } }))
+    if (save.isPending) return
+    const now = { label, name, description, category }
+    save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body: changed(base, now) }), { onSuccess: () => setBase(now) })
   }
   return (
     <Section title="モジュール">
@@ -81,7 +86,7 @@ function Archive({ module: m }: { module: ModuleDef }) {
   const save = useDefine()
   return (
     <Section title="廃止">
-      <p className="hint">{m.archived ? '廃止しています。メニューと検索に出ません(レコードは残っています)。' : '廃止すると、メニューと検索に出なくなります。レコードは消えず、後で戻せます。'}</p>
+      <p className="hint">{m.archived ? '廃止しています。メニューと検索に出ません(レコードは残っています)。' : '廃止すると、メニューと検索に出なくなります。レコードは消えず、後で廃止をやめられます。'}</p>
       {save.isError && <Outcome error={save.error} saved="" />}
       <button
         type="button"
@@ -89,7 +94,7 @@ function Archive({ module: m }: { module: ModuleDef }) {
         disabled={save.isPending}
         onClick={() => save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body: { archived: !m.archived } }))}
       >
-        {m.archived ? '廃止を戻す' : 'モジュールを廃止する'}
+        {m.archived ? '廃止をやめる' : 'モジュールを廃止する'}
       </button>
     </Section>
   )

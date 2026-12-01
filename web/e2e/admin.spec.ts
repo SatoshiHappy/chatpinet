@@ -1,4 +1,4 @@
-// 管理の画面(テーブル DF を画面から): モジュール・ブロック・フィールド・選択肢を足す・直す・廃止と戻す・並べ替え
+// 管理の画面(テーブル DF を画面から): モジュール・ブロック・フィールド・選択肢を足す・直す・廃止と、廃止をやめる・並べ替え
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 
@@ -56,13 +56,13 @@ test('画面からモジュール・ブロック・フィールド・選択肢�
   await page.getByPlaceholder('選択肢').fill('緑')
   await page.getByRole('button', { name: '選択肢を足す' }).click()
   await page.getByRole('form', { name: '選択肢 青' }).getByRole('button', { name: '廃止' }).click()
-  await expect(page.getByRole('form', { name: '選択肢 青' }).getByRole('button', { name: '戻す' })).toBeVisible()
+  await expect(page.getByRole('form', { name: '選択肢 青' }).getByRole('button', { name: '廃止をやめる' })).toBeVisible()
 
-  // フィールドを廃止して戻す
-  await page.getByRole('button', { name: 'フィールドを廃止する' }).click()
-  await expect(page.getByRole('button', { name: '廃止を戻す' })).toBeVisible()
-  await page.getByRole('button', { name: '廃止を戻す' }).click()
-  await expect(page.getByRole('button', { name: 'フィールドを廃止する' })).toBeVisible()
+  // フィールドを廃止して、廃止をやめる
+  const archive = page.getByRole('region', { name: '廃止', exact: true })
+  await archive.getByRole('button', { name: 'フィールドを廃止する' }).click()
+  await archive.getByRole('button', { name: '廃止をやめる', exact: true }).click()
+  await expect(archive.getByRole('button', { name: 'フィールドを廃止する' })).toBeVisible()
 
   // 重なる名前は断りを出す
   await page.getByLabel('名前(英小文字・数字・_)').fill('memo')
@@ -80,9 +80,9 @@ test('画面からモジュール・ブロック・フィールド・選択肢�
   ])
 })
 
-test('直す画面を開いている間にフィールドの廃止を戻しても、text の値が消えない(共通の段の修正方針 #21)', async ({ page, request }) => {
+test('直す画面を開いている間にフィールドの廃止をやめても、text の値が消えない(共通の段の修正方針 #21)', async ({ page, request }) => {
   const suffix = Date.now().toString(36)
-  const { id: moduleId } = (await (await request.post('/api/modules', { headers, data: { name: `adm21_${suffix}`, label: `戻す ${suffix}` } })).json()) as { id: number }
+  const { id: moduleId } = (await (await request.post('/api/modules', { headers, data: { name: `adm21_${suffix}`, label: `再開 ${suffix}` } })).json()) as { id: number }
   const { id: memo } = (await (await request.post(`/api/modules/${moduleId}/fields`, { headers, data: { name: 'memo', label: 'メモ', type: 'text' } })).json()) as { id: number }
   const { id: recordId } = (await (await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: 'a', vals: { [memo]: '残る' } } })).json()) as { id: number }
   expect((await request.patch(`/api/fields/${memo}`, { headers, data: { archived: true } })).status()).toBe(200)
@@ -92,7 +92,7 @@ test('直す画面を開いている間にフィールドの廃止を戻して�
   await expect(page.getByLabel('タイトル')).toHaveValue('a')
   await expect(page.getByLabel('メモ')).toHaveCount(0)
 
-  // 開いている間に、ほかの所(管理の画面・AI)で廃止を戻す
+  // 開いている間に、ほかの所(管理の画面・AI)で廃止をやめる
   expect((await request.patch(`/api/fields/${memo}`, { headers, data: { archived: false } })).status()).toBe(200)
 
   // 直す画面に戻ると定義を読み直す(TanStack Query の画面に戻ったときの読み直し)。読み直した後に保存する
@@ -105,4 +105,22 @@ test('直す画面を開いている間にフィールドの廃止を戻して�
 
   const after = (await (await request.get(`/api/records/${recordId}`, { headers })).json()) as { vals: Record<string, unknown> }
   expect(after.vals).toEqual({ [memo]: '残る' })
+})
+
+test('直す画面は変えたキーだけを送る(開いている間にほかの所で変えた定義を古い値で戻さない)', async ({ page, request }) => {
+  const suffix = Date.now().toString(36)
+  const { id: moduleId } = (await (await request.post('/api/modules', { headers, data: { name: `admk_${suffix}`, label: `重ね ${suffix}` } })).json()) as { id: number }
+  const { id: memo } = (await (await request.post(`/api/modules/${moduleId}/fields`, { headers, data: { name: 'memo', label: 'メモ', type: 'text' } })).json()) as { id: number }
+
+  await page.goto(`/admin/f/${memo}`)
+  await expect(page.getByLabel('表示名')).toHaveValue('メモ')
+  // 開いている間に、ほかの所(AI)が名前と一覧の列を変える
+  expect((await request.patch(`/api/fields/${memo}`, { headers, data: { name: 'note', listOrder: 3 } })).status()).toBe(200)
+  await page.getByLabel('説明(AI に渡す。何を入れるか・単位)').fill('自由に書く')
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByRole('status')).toHaveText('保存しました。')
+
+  const field = (await def(request, moduleId)).fields.find((f) => f.id === memo)
+  expect(field).toMatchObject({ name: 'note', listOrder: 3, label: 'メモ' })
+  expect((field as { description?: string } | undefined)?.description).toBe('自由に書く')
 })

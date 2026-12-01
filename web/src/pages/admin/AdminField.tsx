@@ -1,10 +1,11 @@
-// 管理の画面: 1 つのフィールドを直す(ラベル・説明・名前・ブロック・一覧の列・廃止と戻す)と、enum の選択肢(足す・直す・廃止と戻す・並べ替え)
+// 管理の画面: 1 つのフィールドを直す(ラベル・説明・名前・ブロック・一覧の列・廃止と、廃止をやめる)と、enum の選択肢(足す・直す・廃止と、廃止をやめる・並べ替え)
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
 import { typeLabel, useDefine, type FieldDef, type ModuleDef } from './define'
+import { changed } from './changed'
 import { moved } from './order'
 import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
 import './admin.css'
@@ -53,11 +54,13 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
   // 一覧の列に新しく出すときは、今の列の後ろに並べる
   const nextListOrder = Math.max(0, ...m.fields.map((x) => x.listOrder ?? 0)) + 1
   const [listOrder, setListOrder] = useState(String(f.listOrder ?? nextListOrder))
+  // 開いた時(か前に保存した時)の値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
+  const [base, setBase] = useState({ label: f.label, name: f.name, description: f.description, blockId: f.blockId, listOrder: f.listOrder })
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
-    const body = { label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null }
-    save.mutate(() => api('PATCH /api/fields/:fieldId', { params: { fieldId: f.id }, body }))
+    const now = { label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null }
+    save.mutate(() => api('PATCH /api/fields/:fieldId', { params: { fieldId: f.id }, body: changed(base, now) }), { onSuccess: () => setBase(now) })
   }
   return (
     <Section title="フィールド">
@@ -109,10 +112,10 @@ function Archive({ field: f }: { field: FieldDef }) {
   const save = useDefine()
   return (
     <Section title="廃止">
-      <p className="hint">{f.archived ? '廃止しています。レコードの画面に出ません(値は残っています)。' : '廃止すると、レコードの画面に出なくなります。値は消えず、後で戻せます。'}</p>
+      <p className="hint">{f.archived ? '廃止しています。レコードの画面に出ません(値は残っています)。' : '廃止すると、レコードの画面に出なくなります。値は消えず、後で廃止をやめられます。'}</p>
       {save.isError && <Outcome error={save.error} saved="" />}
       <button type="button" className="secondary" disabled={save.isPending} onClick={() => save.mutate(() => api('PATCH /api/fields/:fieldId', { params: { fieldId: f.id }, body: { archived: !f.archived } }))}>
-        {f.archived ? '廃止を戻す' : 'フィールドを廃止する'}
+        {f.archived ? '廃止をやめる' : 'フィールドを廃止する'}
       </button>
     </Section>
   )
@@ -176,7 +179,7 @@ function OptionRow({ option: o, children }: { option: FieldDef['options'][number
         保存
       </button>
       <button type="button" className="secondary" disabled={save.isPending} onClick={() => save.mutate(() => api('PATCH /api/options/:optionId', { params: { optionId: o.id }, body: { archived: !o.archived } }))}>
-        {o.archived ? '戻す' : '廃止'}
+        {o.archived ? '廃止をやめる' : '廃止'}
       </button>
       {children}
       {save.isError && <Outcome error={save.error} saved="" />}

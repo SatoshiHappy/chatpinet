@@ -20,7 +20,7 @@ test('VS1 有効なモジュールはメニューと管理の画面に出る', a
   await expect(page.getByRole('list', { name: 'モジュール' }).getByRole('link', { name: `有効 ${suffix}` })).toBeVisible()
 })
 
-test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず、管理の画面に出て戻せる', async ({ page, request }) => {
+test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず、管理の画面に出て廃止をやめられる', async ({ page, request }) => {
   const suffix = Date.now().toString(36)
   const label = `廃止 ${suffix}`
   const res = await request.post('/api/modules', { headers, data: { name: `vs2_${suffix}`, label } })
@@ -30,7 +30,7 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
 
   await page.goto(`/admin/m/${moduleId}`)
   await page.getByRole('button', { name: 'モジュールを廃止する' }).click()
-  await expect(page.getByRole('button', { name: '廃止を戻す' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '廃止をやめる', exact: true })).toBeVisible()
 
   // メニューと検索に出ない(そのレコードも)
   await page.goto('/')
@@ -47,12 +47,12 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   await page.goto(`/r/${recordId}`)
   await expect(page.getByRole('heading', { name: `廃止の中 ${suffix}` })).toBeVisible()
 
-  // 管理の画面には「廃止」と出て、戻せる
+  // 管理の画面には「廃止」と出て、廃止をやめられる
   await page.goto('/admin')
   const row = page.getByRole('list', { name: 'モジュール' }).getByRole('link', { name: new RegExp(label) })
   await expect(row).toContainText('廃止')
   await row.click()
-  await page.getByRole('button', { name: '廃止を戻す' }).click()
+  await page.getByRole('button', { name: '廃止をやめる', exact: true }).click()
   await expect(page.getByRole('button', { name: 'モジュールを廃止する' })).toBeVisible()
   await page.goto('/')
   await expect(page.getByRole('link', { name: label })).toBeVisible()

@@ -27,7 +27,8 @@ export function useDefine<T = unknown>() {
 }
 
 export function defineErrorText(e: unknown): string {
-  if (e instanceof ApiError && e.body?.error === 'duplicate_name') return '同じ名前がもうあります(廃止したものを含みます。廃止したものは戻して使ってください)。'
-  if (e instanceof ApiError && e.body?.error === 'invalid_body') return '入力の形が正しくありません(名前は英小文字で始め、英小文字・数字・_ だけ)。'
+  if (e instanceof ApiError && e.body?.error === 'duplicate_name') return '同じ名前がもうあります(廃止したものを含みます。廃止したものは廃止をやめて使ってください)。'
+  if (e instanceof ApiError && e.body?.error === 'invalid_body')
+    return '入力を受け付けられませんでした。名前(英小文字で始め、英小文字・数字・_ だけ。id・title・body・tags・created_at・updated_at は使えません)・空白だけの表示名・選択肢の数(100 まで)を確かめてください。'
   return errorText(e)
 }
