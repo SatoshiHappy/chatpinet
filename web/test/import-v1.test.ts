@@ -148,7 +148,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     expect(await queryIn(STORE, "SELECT value FROM _chatpinet_meta WHERE key = 'source'")).toEqual([{ value: 'v1' }])
   })
 
-  it('件数: 定義・タグ・レコード・履歴・保存条件・保存条件の持ち主', async () => {
+  it('件数: 定義・タグ・レコード・履歴・保存条件', async () => {
     const count = async (table: string) => Number((await queryIn(STORE, `SELECT count(*) AS n FROM ${table}`))[0]?.n)
     expect({
       module: await count('module'),
@@ -160,8 +160,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       record_tag: await count('record_tag'),
       record_revision: await count('record_revision'),
       saved_search: await count('saved_search'),
-      user: await count('user'),
-    }).toEqual({ module: 2, block: 2, field: 7, field_option: 5, tag: 3, record: 4, record_tag: 3, record_revision: 4, saved_search: 3, user: 1 })
+    }).toEqual({ module: 2, block: 2, field: 7, field_option: 5, tag: 3, record: 4, record_tag: 3, record_revision: 4, saved_search: 3 })
   })
 
   it('モジュール・フィールド・選択肢: v1 の id を保ち、廃止を保ち、今の選択肢に無い値は廃止した選択肢になる', async () => {
@@ -229,6 +228,9 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       },
       { id: 4, name: '漫画以外', moduleId: 3, condition: { op: 'and', children: [{ op: 'ne', field: 14, value: 4 }] }, sortField: 'updated_at', sortDirection: 'desc', showOnHome: false, homeCount: 3, sortOrder: 2 },
     ])
+    // 持ち主のユーザーは取り込みで作った 1 人(名前はメールの @ の前 = ログインで作るときと同じ)
+    const { users } = await (await call(STORE, '/api/users', {}, 'someone@example.com')).json<{ users: { id: number; name: string }[] }>()
+    expect(users.filter((u) => u.name === 'someone')).toEqual([expect.objectContaining({ id: 1, name: 'someone' })])
     // ほかの人には出ない(保存条件はユーザーごと)
     expect((await (await call(STORE, '/api/saved-searches')).json<{ savedSearches: unknown[] }>()).savedSearches).toEqual([])
     // 移した条件でそのまま探せる(テーブル CD を通る)
@@ -356,6 +358,7 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
       { ...base, id: 15, name: '横断', module: null, condition: leaf({ op: 'eq', field: 'author', value: 'a' }) },
       { ...base, id: 16, name: '演算子', condition: leaf({ op: 'contains', field: 'pages', value: '1' }) },
       { ...base, id: 17, name: '並び', condition: leaf({ op: 'text', value: 'a' }), sort_field: 'owned' },
+      { ...base, id: 18, name: '選択肢を含む', condition: leaf({ op: 'contains', field: 'genre', value: '無い選択肢' }) },
     )
     expect(convertV1(filesOf(s), NOW, OWNERS).issues.map((i) => i.at)).toEqual([
       'saved_searches.jsonl:4.condition.children.0', // 日付の葉
@@ -366,6 +369,7 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
       'saved_searches.jsonl:9.condition.children.0.field',
       'saved_searches.jsonl:10.condition.children.0.op', // op_not_allowed(テーブル CD)
       'saved_searches.jsonl:11.sortField', // 並べられない対象(テーブル CD)
+      'saved_searches.jsonl:12.condition.children.0.op', // enum の含むは選択肢に直さず op_not_allowed(テーブル CD)
     ])
   })
 

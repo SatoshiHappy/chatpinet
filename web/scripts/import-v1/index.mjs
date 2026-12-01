@@ -27,15 +27,15 @@ const { importFileFromV1, storeNumber, V1_FILES } = await load('scripts/import-v
 const USAGE = '使い方: npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)> [--owner <v1 のユーザー名>=<メール>]...'
 const args = process.argv.slice(2)
 const positional = []
-/** v1 のユーザー名 → メール */
-const owners = {}
+/** v1 のユーザー名 → メール(同じユーザー名を 2 度渡せば使い方を出して止める) */
+const owners = Object.create(null)
 for (let i = 0; i < args.length; i++) {
   if (args[i] !== '--owner') {
     positional.push(args[i])
     continue
   }
   const m = (args[++i] ?? '').match(/^([^=]+)=(.+)$/)
-  if (!m) {
+  if (!m || Object.hasOwn(owners, m[1])) {
     console.error(USAGE)
     process.exit(2)
   }

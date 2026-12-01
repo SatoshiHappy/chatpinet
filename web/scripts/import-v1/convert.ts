@@ -336,7 +336,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
   const userIds = new Map<string, number>() // メール → user の id
   const namesOfUser = new Set<string>() // メール + 名前(テーブル SS の SS3 = 同じユーザーの中で名前が重ならない。v1 の別の持ち主を同じメールにしたときに重なりうる)
   for (const { where, row } of savedSearches) {
-    const ownerEmail = owners[row.owner]
+    const ownerEmail = Object.hasOwn(owners, row.owner) ? owners[row.owner] : undefined
     const okOwner = ownerEmail === undefined ? fail(`${where}.owner`, `持ち主 ${row.owner} のメールが無い(--owner ${row.owner}=<メール> で渡す)`) : passes(email, ownerEmail, `${where}.owner`)
     const moduleId = row.module === null ? null : moduleOf(row.module, `${where}.module`)
     if (row.module !== null && moduleId === null) continue
@@ -401,7 +401,8 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
       if (o.field === 'title' || o.field === 'body') return n
       const f = moduleId === null ? undefined : fields.get(key(moduleId, o.field))
       if (!f) return (ok = fail(`${path}.field`, `フィールド ${o.field} が${moduleId === null ? '横断の保存条件では使えない' : 'そのモジュールに無い(か通らなかった)'}`))
-      if (f.type === 'enum' && typeof o.value === 'string') {
+      // enum の一致・一致しないの値だけを選択肢の id にする(ほかの演算子はテーブル CD が op_not_allowed で断る)
+      if (f.type === 'enum' && (o.op === 'eq' || o.op === 'ne') && typeof o.value === 'string') {
         const optionId = optionIds.get(f.id)?.get(o.value)
         if (optionId === undefined) return (ok = fail(`${path}.value`, `選択肢 ${o.value} が無い`))
         return { ...o, field: f.id, value: optionId }

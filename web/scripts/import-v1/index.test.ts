@@ -102,7 +102,7 @@ describe('import:v1 のスクリプト', () => {
     const missing = run([join(base, 'v1-saved'), 'main-8'], { IMPORT_DIR: outDir })
     expect(missing.status).toBe(1)
     expect(missing.stderr).toContain('--owner x=<メール>')
-    for (const bad of [['--owner'], ['--owner', 'x'], ['--owner', '=a@example.com']]) {
+    for (const bad of [['--owner'], ['--owner', 'x'], ['--owner', '=a@example.com'], ['--owner', 'x=a@example.com', '--owner', 'x=b@example.com']]) {
       const r = run([join(base, 'v1-saved'), 'main-8', ...bad], { IMPORT_DIR: outDir })
       expect(r.status, bad.join(' ')).toBe(2)
       expect(r.stderr).toContain('使い方')
