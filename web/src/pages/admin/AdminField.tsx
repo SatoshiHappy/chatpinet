@@ -5,7 +5,7 @@ import { useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
-import { cachedModules, RESERVED_NAMES_HINT, typeLabel, useDefine, type FieldDef, type ModuleDef } from './define'
+import { freshModules, NAME_HINT, noteText, RESERVED_NAMES_HINT, typeLabel, useDefine, useSaves, type FieldDef, type ModuleDef, type Note } from './define'
 import { changed } from './changed'
 import { moved } from './order'
 import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
@@ -14,6 +14,7 @@ import './admin.css'
 export function AdminField() {
   const fieldId = Number(useParams().fieldId)
   const modules = useModules()
+  const saves = useSaves(fieldId)
   const all = modules.data?.modules ?? []
   const m = all.find((x) => x.fields.some((f) => f.id === fieldId))
   const f = m?.fields.find((x) => x.id === fieldId)
@@ -37,8 +38,8 @@ export function AdminField() {
         {f.config.multiple === true && '(複数)'}
         {target && `・指す先: ${target.label}`}(型は変えられません。変えたいときは廃止して別の名前で足します)
       </p>
-      {/* key: 別のフィールドへ移ったら入力を作り直す */}
-      <FieldForm key={f.id} module={m} field={f} />
+      {/* key: 別のフィールドへ移ったとき・保存の後に、今の定義で入力を作り直す */}
+      <FieldForm key={`${f.id}:${saves.n}`} module={m} field={f} justSaved={saves.n > 0} onSaved={saves.saved} />
       <Archive field={f} />
       {f.type === 'enum' && <Options field={f} />}
     </Screen>
@@ -47,10 +48,11 @@ export function AdminField() {
 
 const fieldValues = (f: FieldDef) => ({ label: f.label, name: f.name, description: f.description, blockId: f.blockId, listOrder: f.listOrder })
 
-function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef }) {
+/** justSaved = 保存の後に作り直した(「保存しました」から始める)。onSaved = 読み直せた後に呼ぶ(親が key を変えて作り直す) */
+function FieldForm({ module: m, field: f, justSaved, onSaved }: { module: ModuleDef; field: FieldDef; justSaved: boolean; onSaved: () => void }) {
   const save = useDefine()
   const client = useQueryClient()
-  // 開いた時(か前に保存した時)のサーバーの値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
+  // 開いた時のサーバーの値。変えたキーだけを送る(ほかの所の変更を古い値で戻さない)
   const [base, setBase] = useState(fieldValues(f))
   const [label, setLabel] = useState(f.label)
   const [name, setName] = useState(f.name)
@@ -60,29 +62,31 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
   // 一覧の列に新しく出すときは、今の列の後ろに並べる
   const nextListOrder = Math.max(0, ...m.fields.map((x) => x.listOrder ?? 0)) + 1
   const [listOrder, setListOrder] = useState(String(f.listOrder ?? nextListOrder))
-  const [unchanged, setUnchanged] = useState(false)
-  /** 保存の後は、読み直した定義で入力と base を作り直す(開いている間にほかの所で変えた値も出す) */
-  const reset = (x: FieldDef) => {
-    setBase(fieldValues(x))
-    setLabel(x.label)
-    setName(x.name)
-    setDescription(x.description)
-    setBlockId(x.blockId === null ? '' : String(x.blockId))
-    setListed(x.listOrder !== null)
-    setListOrder(String(x.listOrder ?? nextListOrder))
-  }
+  // 「保存しました」「変更はありません」は、その後に入力を変えたら消す
+  const [note, setNote] = useState<Note>(justSaved ? 'saved' : null)
+  const edit =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v)
+      setNote(null)
+    }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (save.isPending) return
-    const body = changed(base, { label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null })
-    setUnchanged(Object.keys(body).length === 0)
-    if (Object.keys(body).length === 0) return save.reset()
+    const now = { label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null }
+    const body = changed(base, now)
+    if (Object.keys(body).length === 0) {
+      save.reset()
+      setNote('unchanged')
+      return
+    }
+    const sentAt = Date.now()
     save.mutate(() => api('PATCH /api/fields/:fieldId', { params: { fieldId: f.id }, body }), {
       onSuccess: () => {
-        const fresh = cachedModules(client)
-          .flatMap((x) => x.fields)
-          .find((x) => x.id === f.id)
-        if (fresh) reset(fresh)
+        // 読み直せたら今の定義で作り直す。読み直せなければ送った値を基にする(前の定義に戻さない)
+        if (freshModules(client, sentAt)?.some((x) => x.fields.some((y) => y.id === f.id))) return onSaved()
+        setBase(now)
+        setNote('saved')
       },
     })
   }
@@ -91,19 +95,19 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
       <form onSubmit={onSubmit} aria-label="フィールド">
         <div className="field">
           <label htmlFor="field-label">表示名</label>
-          <input id="field-label" required maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <input id="field-label" required maxLength={200} value={label} onChange={(e) => edit(setLabel)(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="field-name">名前(英小文字・数字・_)</label>
-          <input id="field-name" required pattern="[a-z][a-z0-9_]*" maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+          <input id="field-name" required pattern="[a-z][a-z0-9_]*" maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={name} onChange={(e) => edit(setName)(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="field-description">説明(AI に渡す。何を入れるか・単位)</label>
-          <textarea id="field-description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea id="field-description" maxLength={2000} value={description} onChange={(e) => edit(setDescription)(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="field-block">ブロック</label>
-          <select id="field-block" value={blockId} onChange={(e) => setBlockId(e.target.value)}>
+          <select id="field-block" value={blockId} onChange={(e) => edit(setBlockId)(e.target.value)}>
             <option value="">(ブロックの外)</option>
             {m.blocks.map((b) => (
               <option key={b.id} value={b.id}>
@@ -113,16 +117,16 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
           </select>
         </div>
         <label className="check">
-          <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
+          <input type="checkbox" checked={listed} onChange={(e) => edit(setListed)(e.target.checked)} />
           一覧の列に出す
         </label>
         {listed && (
           <div className="field">
             <label htmlFor="field-list-order">一覧の列の並び(小さいほど左)</label>
-            <input id="field-list-order" type="number" inputMode="numeric" step={1} required value={listOrder} onChange={(e) => setListOrder(e.target.value)} />
+            <input id="field-list-order" type="number" inputMode="numeric" step={1} required value={listOrder} onChange={(e) => edit(setListOrder)(e.target.value)} />
           </div>
         )}
-        <Outcome error={save.error} saved={unchanged ? '変更はありません。' : save.isSuccess ? '保存しました。' : ''} hint={RESERVED_NAMES_HINT} />
+        <Outcome error={save.error} saved={noteText(note)} hint={NAME_HINT + RESERVED_NAMES_HINT} />
         <button type="submit" disabled={save.isPending}>
           保存する
         </button>

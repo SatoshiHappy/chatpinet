@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
-import { useDefine } from './define'
+import { NAME_HINT, useDefine } from './define'
 import { moved } from './order'
 import { ArchivedBadge, MoveButtons, Outcome, Section } from './parts'
 import './admin.css'
@@ -62,7 +62,7 @@ function NewModule() {
   return (
     <Section title="モジュールを足す">
       <form onSubmit={onSubmit} aria-label="モジュールを足す">
-        {add.isError && <Outcome error={add.error} saved="" />}
+        {add.isError && <Outcome error={add.error} saved="" hint={NAME_HINT} />}
         <div className="field">
           <label htmlFor="new-module-label">表示名</label>
           <input id="new-module-label" required maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />

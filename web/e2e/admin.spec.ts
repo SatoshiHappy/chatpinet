@@ -131,3 +131,34 @@ test('直す画面は変えたキーだけを送る(開いている間にほか�
   await page.getByRole('button', { name: '保存する' }).click()
   await expect(page.getByRole('status')).toHaveText('変更はありません。')
 })
+
+test('モジュールを直す画面: 保存の後は今の定義を出し、読み直せなければ送った値を残す', async ({ page, request }) => {
+  const suffix = Date.now().toString(36)
+  const { id: moduleId } = (await (await request.post('/api/modules', { headers, data: { name: `admm_${suffix}`, label: `直す ${suffix}` } })).json()) as { id: number }
+  const form = page.getByRole('form', { name: 'モジュール' })
+
+  await page.goto(`/admin/m/${moduleId}`)
+  await expect(form.getByLabel('表示名')).toHaveValue(`直す ${suffix}`)
+  // 開いている間に、ほかの所(AI)が表示名を変える。こちらは分類だけを変えて保存する
+  expect((await request.patch(`/api/modules/${moduleId}`, { headers, data: { label: `AI ${suffix}` } })).status()).toBe(200)
+  await form.getByLabel('分類').fill('旅')
+  await form.getByRole('button', { name: '保存する' }).click()
+  await expect(form.getByRole('status')).toHaveText('保存しました。')
+  await expect(form.getByLabel('表示名')).toHaveValue(`AI ${suffix}`)
+  await expect(form.getByLabel('分類')).toHaveValue('旅')
+
+  // 何も変えずに保存すると送らない。入力を変えたら知らせを消す
+  await form.getByRole('button', { name: '保存する' }).click()
+  await expect(form.getByRole('status')).toHaveText('変更はありません。')
+  await form.getByLabel('分類').fill('旅行')
+  await expect(form.getByRole('status')).toHaveText('')
+
+  // 保存の後の読み直しに失敗しても、前の定義に戻さない
+  await page.route('**/api/modules', (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal"}' }) : route.fallback()))
+  await form.getByRole('button', { name: '保存する' }).click()
+  await expect(form.getByRole('status')).toHaveText('保存しました。')
+  await expect(form.getByLabel('分類')).toHaveValue('旅行')
+  await expect(form.getByLabel('表示名')).toHaveValue(`AI ${suffix}`)
+  const { modules } = (await (await request.get('/api/modules', { headers })).json()) as { modules: { id: number; label: string; category: string }[] }
+  expect(modules.find((x) => x.id === moduleId)).toMatchObject({ label: `AI ${suffix}`, category: '旅行' })
+})
