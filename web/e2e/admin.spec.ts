@@ -63,6 +63,7 @@ test('画面からモジュール・ブロック・フィールド・選択肢�
   await page.getByLabel('名前(英小文字・数字・_)').fill('memo')
   await page.getByRole('button', { name: '保存する' }).click()
   await expect(page.getByRole('alert')).toContainText('同じ名前がもうあります')
+  await expect(page).toHaveURL(/\/admin\/f\/\d+$/)
 
   // フィールドを直す(ラベル・一覧の列)。保存したらモジュールの画面へ戻る
   await page.getByLabel('名前(英小文字・数字・_)').fill('color')
@@ -119,8 +120,13 @@ test('直す画面は変えたキーだけを送り、保存したら戻る(開�
   await expect(page.getByLabel('表示名')).toHaveValue('メモ')
   // 開いている間に、ほかの所(AI)が名前と一覧の列を変える。こちらは説明だけを変えて保存する
   expect((await request.patch(`/api/fields/${memo}`, { headers, data: { name: 'note', listOrder: 3 } })).status()).toBe(200)
+  await page.route(`**/api/fields/${memo}`, async (route) => {
+    if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 1500))
+    await route.fallback()
+  })
   await page.getByLabel('説明(AI に渡す。何を入れるか・単位)').fill('自由に書く')
   await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page.getByLabel('表示名')).toBeDisabled()
   await expect(page).toHaveURL(new RegExp(`/admin/m/${moduleId}$`))
   const field = (await def(request, moduleId)).fields.find((f) => f.id === memo)
   expect(field).toMatchObject({ name: 'note', listOrder: 3, label: 'メモ' })
@@ -159,7 +165,14 @@ test('モジュールを直す画面: 変えたキーだけを送り、保存の
   const { modules } = (await (await request.get('/api/modules', { headers })).json()) as { modules: { id: number; label: string; category: string }[] }
   expect(modules.find((x) => x.id === moduleId)).toMatchObject({ label: `AI ${suffix}`, category: '旅' })
 
-  // 開き直すと今の定義を出す
+  // 開き直すと今の定義を出す。何も変えずに保存すると送らずに戻る
   await page.goto(`/admin/m/${moduleId}`)
   await expect(form.getByLabel('表示名')).toHaveValue(`AI ${suffix}`)
+  let patches = 0
+  page.on('request', (r) => {
+    if (r.method() === 'PATCH') patches++
+  })
+  await form.getByRole('button', { name: '保存する' }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  expect(patches).toBe(0)
 })
