@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:setup": "node scripts/dev-setup.mjs",
+    "import:v1": "node scripts/import-v1/index.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
