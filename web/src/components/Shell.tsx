@@ -1,18 +1,24 @@
-import { useRef, type ReactNode, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { menuGroups } from '../lib/menu'
 import { useMe, useModules, useUsers } from '../lib/queries'
 
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
- * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定
+ * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト
  */
 export function Screen({ title, back, children }: { title: string; back?: string; children: ReactNode }) {
   const drawer = useRef<HTMLDialogElement>(null)
+  // 開いている間だけ中身を出す(閉じたままなら、メニューの読み込みを画面ごとにしない)
+  const [menuOpen, setMenuOpen] = useState(false)
   return (
     <>
       <header className="topbar">
-        <button type="button" className="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => drawer.current?.showModal()}>
+        <button type="button" className="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
+            setMenuOpen(true)
+            drawer.current?.showModal()
+          }}
+        >
           ☰
         </button>
         {back !== undefined && (
@@ -26,7 +32,7 @@ export function Screen({ title, back, children }: { title: string; back?: string
         </button>
       </header>
       {/* ドロワーとポップオーバーは上のバーの外に置く(上のバーの字の大きさを受けない) */}
-      <ModuleMenu ref={drawer} />
+      <ModuleMenu ref={drawer} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <SettingsMenu />
       <main>{children}</main>
     </>
@@ -34,7 +40,7 @@ export function Screen({ title, back, children }: { title: string; back?: string
 }
 
 /** モジュールのドロワー(モーダルの dialog。開くのは上のバーのボタン。Esc・外を押す・閉じるボタン・リンクを押すで閉じる) */
-function ModuleMenu({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
+function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement | null>; open: boolean; onClose: () => void }) {
   const close = () => ref.current?.close()
   return (
     <dialog
@@ -42,6 +48,7 @@ function ModuleMenu({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
       id="module-menu"
       className="drawer"
       aria-label="モジュール"
+      onClose={onClose}
       onClick={(e) => {
         // dialog の外(::backdrop)を押すと、要素そのものが押されたことになる
         if (e.target === e.currentTarget) close()
@@ -54,22 +61,27 @@ function ModuleMenu({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
             ×
           </button>
         </div>
-        <nav aria-label="モジュール" onClick={(e) => (e.target as Element).closest('a') && close()}>
-          <ModuleList />
-        </nav>
+        {open && <ModuleList onLink={close} />}
       </div>
     </dialog>
   )
 }
 
-function ModuleList() {
+/** メニューのモジュール。読み込みの間は aria-busy(E2E が「出ない」を確かめる前に読み込みを待つ) */
+function ModuleList({ onLink }: { onLink: () => void }) {
   const me = useMe()
   const users = useUsers()
   const modules = useModules()
-  if (modules.isPending || me.isPending || users.isPending) return <p className="hint">読み込み中…</p>
-  if (modules.isError || me.isError || users.isError) return <p className="error">読み込めませんでした。</p>
-  const hidden = users.data.users.find((u) => u.id === me.data.id)?.hiddenModuleIds ?? []
-  const groups = menuGroups(modules.data.modules, hidden)
+  const loading = modules.isPending || me.isPending || users.isPending
+  return (
+    <nav aria-label="モジュール" aria-busy={loading} onClick={(e) => (e.target as Element).closest('a') && onLink()}>
+      {loading ? <p className="hint">読み込み中…</p> : modules.isError || me.isError || users.isError ? <p className="error">読み込めませんでした。</p> : <Groups modules={modules.data.modules} hidden={users.data.users.find((u) => u.id === me.data.id)?.hiddenModuleIds ?? []} />}
+    </nav>
+  )
+}
+
+function Groups({ modules, hidden }: { modules: Parameters<typeof menuGroups>[0]; hidden: readonly number[] }) {
+  const groups = menuGroups(modules, hidden)
   if (groups.length === 0) return <p className="empty">出すモジュールがありません(管理の画面か AI から作れます。設定で表示を選べます)。</p>
   return groups.map((g) => (
     <section key={g.category} aria-label={g.category || 'カテゴリなし'}>
@@ -85,7 +97,7 @@ function ModuleList() {
   ))
 }
 
-/** 歯車のメニュー(管理・設定。開くのは上のバーのボタン。ポップオーバーなので Esc と外を押すで閉じる) */
+/** 歯車のメニュー(管理・設定・ログアウト = v1 と同じ。開くのは上のバーのボタン。ポップオーバーなので Esc と外を押すで閉じる) */
 function SettingsMenu() {
   const ref = useRef<HTMLDivElement>(null)
   return (
@@ -97,6 +109,10 @@ function SettingsMenu() {
           </li>
           <li>
             <Link to="/settings">設定</Link>
+          </li>
+          <li>
+            {/* Cloudflare Access のログアウト(アプリのドメインの /cdn-cgi/access/logout。Access の全部のアプリのセッションを終える。開発用のログインには無い) */}
+            <a href="/cdn-cgi/access/logout">ログアウト</a>
           </li>
         </ul>
       </nav>

@@ -47,7 +47,9 @@ test('VS9 設定で外したモジュールは、メニューと全体の検索�
   // 歯車のメニューから設定を開き、自分の分で外す
   await page.goto('/')
   await page.getByRole('button', { name: '管理と設定' }).click()
-  await page.getByRole('link', { name: '設定' }).click()
+  // ログアウトは Access の URL へのリンク(開発用のログインには無いので押さない)
+  await expect(page.getByRole('link', { name: 'ログアウト' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+  await page.getByRole('link', { name: '設定', exact: true }).click()
   await expect(page.getByRole('heading', { name: '表示するモジュール' })).toBeVisible()
   await expect(page.getByLabel('誰の設定')).toContainText('(自分)')
   const box = page.getByRole('checkbox', { name: label })
@@ -62,7 +64,7 @@ test('VS9 設定で外したモジュールは、メニューと全体の検索�
   // メニューに出ない
   await page.goto('/')
   const menu = await openMenu(page)
-  await expect(menu.getByRole('navigation')).toBeVisible()
+  await expect(menu.getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
   await expect(menu.getByRole('link', { name: label })).toHaveCount(0)
   await menu.getByRole('button', { name: '閉じる' }).click()
   // 全体の検索に出ない

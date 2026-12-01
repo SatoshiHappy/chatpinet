@@ -3,7 +3,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Loading, Screen } from '../components/Shell'
-import type { Res } from '../../shared/contracts'
 import { api, errorText } from '../lib/api'
 import { useMe, useModules, useUsers } from '../lib/queries'
 
@@ -25,14 +24,6 @@ function HiddenModules() {
   const client = useQueryClient()
   const save = useMutation({
     mutationFn: (v: { userId: number; moduleIds: number[] }) => api('PUT /api/users/:userId/hidden-modules', { params: { userId: v.userId }, body: { moduleIds: v.moduleIds } }),
-    // 押した値を先に出す(TanStack Query の楽観的な更新)。断られたら前の値に戻す
-    onMutate: async (v) => {
-      await client.cancelQueries({ queryKey: USERS })
-      const before = client.getQueryData<Res<'GET /api/users'>>(USERS)
-      if (before) client.setQueryData<Res<'GET /api/users'>>(USERS, { users: before.users.map((u) => (u.id === v.userId ? { ...u, hiddenModuleIds: v.moduleIds } : u)) })
-      return { before }
-    },
-    onError: (_e, _v, ctx) => ctx?.before && client.setQueryData(USERS, ctx.before),
     // 断られても読み直す(ほかの所で消えたモジュール・変わった一覧を出す)
     onSettled: () => client.invalidateQueries({ queryKey: USERS }),
   })
@@ -40,9 +31,10 @@ function HiddenModules() {
   if (me.isError || users.isError || modules.isError) return <p className="error">読み込めませんでした。</p>
   const userId = picked ?? me.data.id
   const user = users.data.users.find((u) => u.id === userId)
-  const hidden = user?.hiddenModuleIds ?? []
+  // 保存している間(読み直しを含む = onSettled の Promise を待つ)は押した値を出す(TanStack Query の画面で出す楽観的な更新)
+  const hidden = save.isPending && save.variables.userId === userId ? save.variables.moduleIds : (user?.hiddenModuleIds ?? [])
   const shown = modules.data.modules.filter((m) => !m.archived)
-  // 書いた後の読み直しが終わるまで止める(古い一覧から次の切り替えを作ると、前の切り替えを戻してしまう)
+  // 書いて読み直すまで止める(古い一覧から次の切り替えを作ると、前の切り替えを戻してしまう)
   const busy = save.isPending || users.isFetching
   const toggle = (moduleId: number, show: boolean) =>
     save.mutate({ userId, moduleIds: show ? hidden.filter((id) => id !== moduleId) : [...hidden, moduleId] })
