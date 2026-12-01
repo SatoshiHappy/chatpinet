@@ -4,11 +4,14 @@ export const ERROR_STATUS = {
   invalid_query: 400, // 問い合わせの値が契約に合わない
   unknown_field: 400, // そのモジュールに無いフィールド(detail = フィールドの一覧。要求 R9)
   invalid_value: 400, // フィールドの型の検査に通らない値(データモデル §2 の 6・7)
+  invalid_condition: 400, // 条件木と並びの指す先・演算子と型・値が合わない(テーブル CD の CD2〜CD4)
+  invalid_records: 400, // まとめて作るの中に断る件がある(テーブル BK の BK5)
   unauthenticated: 401,
   forbidden: 403,
   not_found: 404,
   contract_mismatch: 409, // 画面の契約の版が違う(テーブル EN の EN5)
   version_conflict: 409, // 読んだ後にほかの人が書いた(データモデル §2 の 12)
+  duplicate_request: 409, // 同じリクエスト ID で違う体を送った(テーブル BK の BK3)
   duplicate_name: 409, // 同じ親の中で名前・ラベルが重なる(モジュール・ブロック・フィールド・選択肢。廃止したものを含む = §2 の 5・テーブル DF3)
   internal: 500,
 } as const
@@ -20,3 +23,9 @@ export type ErrorBody = { error: ErrorCode; detail?: unknown }
 export type UnknownFieldDetail = { unknown: string[]; fields: unknown[] }
 /** invalid_value の detail(テーブル RW の RW5)。fieldIds = 合わなかったフィールドの id(10 進の文字)、tags = 断ったタグ(送った文字のまま) */
 export type InvalidValueDetail = { fieldIds: string[]; tags: string[] }
+/** invalid_condition の detail(テーブル CD)。path = 体の中の場所(例 `condition.children.0.field`・`sortField`)。木の全部の葉を見て全部入れる */
+export type InvalidConditionDetail = { issues: { path: string; reason: 'unknown_field' | 'unknown_tag' | 'op_not_allowed' | 'invalid_value' }[] }
+/** invalid_records の detail(テーブル BK の BK5)。index = 送った件の 0 から数えた位置。error と detail はその件を 1 件で作ったときの断り(RW4・RW5) */
+export type InvalidRecordsDetail = { records: { index: number; error: ErrorCode; detail?: unknown }[] }
+/** duplicate_request の detail(テーブル BK の BK3)。前の結果の id とタイトル */
+export type DuplicateRequestDetail = { records: { id: number; title: string }[] }
