@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { must } from '../shared/must'
 import { query } from './db'
-import { addField, addModule, json, request, serveTestCerts } from './helpers'
+import { addField, addModule, json, moduleDef, request, serveTestCerts } from './helpers'
 
 beforeEach(() => serveTestCerts())
 
@@ -26,9 +26,12 @@ const errorOf = async (res: Response) => ({ status: res.status, error: (await re
 /** enum のフィールドと選択肢 a・b を足す */
 async function enumField(moduleId: number, name = 'color') {
   const fieldId = await addField(moduleId, { name, type: 'enum', config: { multiple: false }, options: ['a', 'b'] })
-  const options = must((await def(moduleId)).fields.find((f) => f.id === fieldId), 'フィールドがある').options
+  const options = must((await moduleDef(moduleId)).fields.find((f) => f.id === fieldId), 'フィールドがある').options
   return { fieldId, a: must(options[0], 'a').id, b: must(options[1], 'b').id }
 }
+
+/** ブロックを足して id を返す */
+const addBlock = async (moduleId: number, name: string) => (await (await post(`/api/modules/${moduleId}/blocks`, { name })).json<{ id: number }>()).id
 
 /** 6 本の API を、パスの id を変えて呼ぶ(体は合う形) */
 const writes = (id: string) => [
@@ -87,8 +90,8 @@ describe('テーブル DF', () => {
     expect((await patch(`/api/fields/${y}`, { archived: true })).status).toBe(200)
     expect(await errorOf(await patch(`/api/fields/${x}`, { name: 'y' }))).toEqual({ status: 409, error: 'duplicate_name' })
     // ブロックの名前はモジュールの中で
-    const b1 = (await (await post(`/api/modules/${one.moduleId}/blocks`, { name: '基本' })).json<{ id: number }>()).id
-    const b2 = (await (await post(`/api/modules/${one.moduleId}/blocks`, { name: '詳細' })).json<{ id: number }>()).id
+    const b1 = await addBlock(one.moduleId, '基本')
+    const b2 = await addBlock(one.moduleId, '詳細')
     expect(await errorOf(await post(`/api/modules/${one.moduleId}/blocks`, { name: '基本' }))).toEqual({ status: 409, error: 'duplicate_name' })
     expect(await errorOf(await patch(`/api/blocks/${b2}`, { name: '基本' }))).toEqual({ status: 409, error: 'duplicate_name' })
     // 選択肢のラベルはフィールドの中で(廃止したものを含む。足す・直すの両方)
@@ -98,7 +101,7 @@ describe('テーブル DF', () => {
     expect(await errorOf(await patch(`/api/options/${a}`, { label: 'b' }))).toEqual({ status: 409, error: 'duplicate_name' })
     // 名前が先(DF3 は DF4 より先): 重なる名前とほかのモジュールのブロックを一緒に送る
     const other = await addModule('df3_three')
-    const otherBlock = (await (await post(`/api/modules/${other.moduleId}/blocks`, { name: 'b' })).json<{ id: number }>()).id
+    const otherBlock = await addBlock(other.moduleId, 'b')
     expect(await errorOf(await patch(`/api/fields/${x}`, { name: 'y', blockId: otherBlock }))).toEqual({ status: 409, error: 'duplicate_name' })
     // 自分と同じ名前のままは重なりでない
     expect((await patch(`/api/modules/${one.moduleId}`, { name: 'df3_one' })).status).toBe(200)
@@ -113,7 +116,7 @@ describe('テーブル DF', () => {
     const one = await addModule('df4_one', ['memo'])
     const other = await addModule('df4_two')
     const memo = must(one.fieldIds.memo, '足した')
-    const otherBlock = (await (await post(`/api/modules/${other.moduleId}/blocks`, { name: 'b' })).json<{ id: number }>()).id
+    const otherBlock = await addBlock(other.moduleId, 'b')
     expect(await errorOf(await patch(`/api/fields/${memo}`, { blockId: otherBlock }))).toEqual({ status: 400, error: 'invalid_value' })
     expect(await errorOf(await patch(`/api/fields/${memo}`, { blockId: 999999 }))).toEqual({ status: 400, error: 'invalid_value' })
     expect(await errorOf(await post(`/api/fields/${memo}/options`, { label: 'x' }))).toEqual({ status: 400, error: 'invalid_value' })
@@ -139,7 +142,7 @@ describe('テーブル DF', () => {
     const blockRes = await post(`/api/modules/${moduleId}/blocks`, { name: '基本' })
     expect(blockRes.status).toBe(201)
     const block1 = (await blockRes.json<{ id: number }>()).id
-    const block2 = (await (await post(`/api/modules/${moduleId}/blocks`, { name: '詳細' })).json<{ id: number }>()).id
+    const block2 = await addBlock(moduleId, '詳細')
     expect((await patch(`/api/blocks/${block1}`, { name: '概要', sortOrder: 10 })).status).toBe(200)
     expect((await def(moduleId)).blocks.map((x) => [x.id, x.name])).toEqual([
       [block2, '詳細'],

@@ -1,13 +1,11 @@
 // 管理の画面: 1 つのモジュールの定義(モジュールを直す・廃止と、廃止をやめる・ブロック・フィールドの一覧と並べ替え)
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModule } from '../../lib/queries'
-import { NAME_HINT, typeLabel, useDefine, type ModuleDef } from './define'
-import { changed } from './changed'
-import { moved } from './order'
-import { ArchivedBadge, MoveButtons, Refusal, Section } from './parts'
+import { NAME_HINT, typeLabel, useEditForm, useReorder, type ModuleDef } from './define'
+import { AddRow, ArchiveSection, ArchivedBadge, MoveButtons, NameInput, Refusal, RenameRow, Section } from './parts'
 import './admin.css'
 
 export function AdminModule() {
@@ -32,32 +30,33 @@ export function AdminModule() {
       </p>
       {/* key: 別のモジュールへ移ったら入力を作り直す */}
       <ModuleForm key={m.id} module={m} />
-      <Archive module={m} />
+      {/* 廃止はメニューと検索から外すだけ(レコードは残り、URL で開ける = テーブル VS の VS2) */}
+      <ArchiveSection
+        archived={m.archived}
+        note={m.archived ? '廃止しています。メニューと検索に出ません(レコードは残っています)。' : '廃止すると、メニューと検索に出なくなります。レコードは消えず、後で廃止をやめられます。'}
+        archiveLabel="モジュールを廃止する"
+        toggle={(archived) => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body: { archived } })}
+      />
       <Fields module={m} />
       <Blocks module={m} />
     </Screen>
   )
 }
 
-const moduleValues = (m: ModuleDef) => ({ label: m.label, name: m.name, description: m.description, category: m.category })
-
-/** 直すフォームの共通の流れ(Django Admin と同じ): 変えたキーだけを送り(開いている間にほかの所で変えた値を古い値で戻さない)、
- * 保存したら前の画面へ戻る(次に開くと今の定義から作る)。変えていなければ送らずに戻る。保存の間は入力を止める(打った値を失わない) */
+/** 保存したら一覧へ戻る(useEditForm) */
 function ModuleForm({ module: m }: { module: ModuleDef }) {
-  const save = useDefine()
-  const navigate = useNavigate()
-  // 開いた時のサーバーの値
-  const [base] = useState(moduleValues(m))
+  const { save, submit } = useEditForm(
+    { label: m.label, name: m.name, description: m.description, category: m.category },
+    (body) => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body }),
+    '/admin',
+  )
   const [label, setLabel] = useState(m.label)
   const [name, setName] = useState(m.name)
   const [description, setDescription] = useState(m.description)
   const [category, setCategory] = useState(m.category)
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (save.isPending) return
-    const body = changed(base, { label, name, description, category })
-    if (Object.keys(body).length === 0) return void navigate('/admin')
-    save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body }), { onSuccess: () => void navigate('/admin') })
+    submit({ label, name, description, category })
   }
   return (
     <Section title="モジュール">
@@ -67,10 +66,7 @@ function ModuleForm({ module: m }: { module: ModuleDef }) {
             <label htmlFor="module-label">表示名</label>
             <input id="module-label" required maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
-          <div className="field">
-            <label htmlFor="module-name">名前(英小文字・数字・_)</label>
-            <input id="module-name" required pattern="[a-z][a-z0-9_]*" maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
+          <NameInput id="module-name" value={name} onChange={setName} />
           <div className="field">
             <label htmlFor="module-description">説明(AI に渡す。何を入れるモジュールか)</label>
             <textarea id="module-description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -89,27 +85,8 @@ function ModuleForm({ module: m }: { module: ModuleDef }) {
   )
 }
 
-/** 廃止はメニューと検索から外すだけ(レコードは残り、URL で開ける = テーブル VS の VS2) */
-function Archive({ module: m }: { module: ModuleDef }) {
-  const save = useDefine()
-  return (
-    <Section title="廃止">
-      <p className="hint">{m.archived ? '廃止しています。メニューと検索に出ません(レコードは残っています)。' : '廃止すると、メニューと検索に出なくなります。レコードは消えず、後で廃止をやめられます。'}</p>
-      <Refusal error={save.error} />
-      <button
-        type="button"
-        className="secondary"
-        disabled={save.isPending}
-        onClick={() => save.mutate(() => api('PATCH /api/modules/:moduleId', { params: { moduleId: m.id }, body: { archived: !m.archived } }))}
-      >
-        {m.archived ? '廃止をやめる' : 'モジュールを廃止する'}
-      </button>
-    </Section>
-  )
-}
-
 function Fields({ module: m }: { module: ModuleDef }) {
-  const reorder = useDefine()
+  const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/fields/:fieldId', { params: { fieldId: id }, body: { sortOrder } }))
   const blockName = new Map(m.blocks.map((b) => [b.id, b.name]))
   return (
     <Section title="フィールド">
@@ -129,13 +106,7 @@ function Fields({ module: m }: { module: ModuleDef }) {
                   </small>
                 </span>
               </Link>
-              <MoveButtons
-                name={f.label}
-                first={i === 0}
-                last={i === all.length - 1}
-                disabled={reorder.isPending}
-                onMove={(delta) => reorder.mutate(() => Promise.all(moved(all, i, delta).map((c) => api('PATCH /api/fields/:fieldId', { params: { fieldId: c.id }, body: { sortOrder: c.sortOrder } }))))}
-              />
+              <MoveButtons name={f.label} first={i === 0} last={i === all.length - 1} disabled={reorder.isPending} onMove={(delta) => move(all, i, delta)} />
             </li>
           ))}
         </ul>
@@ -152,63 +123,22 @@ function Fields({ module: m }: { module: ModuleDef }) {
 
 /** ブロック = フィールドのまとまり(廃止は無い。有効なフィールドが無いブロックはレコードの画面に出ない) */
 function Blocks({ module: m }: { module: ModuleDef }) {
-  const reorder = useDefine()
-  const add = useDefine()
-  const [name, setName] = useState('')
-  const onAdd = (e: FormEvent) => {
-    e.preventDefault()
-    if (!add.isPending) add.mutate(() => api('POST /api/modules/:moduleId/blocks', { params: { moduleId: m.id }, body: { name } }), { onSuccess: () => setName('') })
-  }
+  const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/blocks/:blockId', { params: { blockId: id }, body: { sortOrder } }))
   return (
     <Section title="ブロック">
       {m.blocks.length > 0 && (
         <ul className="list admin-list" aria-label="ブロック">
           {m.blocks.map((b, i, all) => (
             <li key={b.id}>
-              <BlockName block={b}>
-                <MoveButtons
-                  name={b.name}
-                  first={i === 0}
-                  last={i === all.length - 1}
-                  disabled={reorder.isPending}
-                  onMove={(delta) => reorder.mutate(() => Promise.all(moved(all, i, delta).map((c) => api('PATCH /api/blocks/:blockId', { params: { blockId: c.id }, body: { sortOrder: c.sortOrder } }))))}
-                />
-              </BlockName>
+              <RenameRow formName={`ブロック ${b.name}`} inputName="ブロックの名前" current={b.name} rename={(name) => api('PATCH /api/blocks/:blockId', { params: { blockId: b.id }, body: { name } })}>
+                <MoveButtons name={b.name} first={i === 0} last={i === all.length - 1} disabled={reorder.isPending} onMove={(delta) => move(all, i, delta)} />
+              </RenameRow>
             </li>
           ))}
         </ul>
       )}
       <Refusal error={reorder.error} />
-      <form onSubmit={onAdd} aria-label="ブロックを足す" className="row">
-        <label htmlFor="new-block" className="visually-hidden">
-          ブロックの名前
-        </label>
-        <input id="new-block" required maxLength={200} placeholder="ブロックの名前" value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" disabled={add.isPending}>
-          ブロックを足す
-        </button>
-      </form>
-      <Refusal error={add.error} />
+      <AddRow formName="ブロックを足す" placeholder="ブロックの名前" button="ブロックを足す" add={(name) => api('POST /api/modules/:moduleId/blocks', { params: { moduleId: m.id }, body: { name } })} />
     </Section>
-  )
-}
-
-/** children = 並べ替えのボタン(入力の下の行に、ほかのボタンと並べる) */
-function BlockName({ block, children }: { block: ModuleDef['blocks'][number]; children: ReactNode }) {
-  const save = useDefine()
-  const [name, setName] = useState(block.name)
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!save.isPending) save.mutate(() => api('PATCH /api/blocks/:blockId', { params: { blockId: block.id }, body: { name } }))
-  }
-  return (
-    <form onSubmit={onSubmit} className="inline" aria-label={`ブロック ${block.name}`}>
-      <input aria-label="ブロックの名前" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
-      <button type="submit" className="secondary" disabled={save.isPending || name === block.name}>
-        保存
-      </button>
-      {children}
-      <Refusal error={save.error} />
-    </form>
   )
 }

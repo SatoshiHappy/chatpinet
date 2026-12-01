@@ -4,14 +4,13 @@ import { Link, useNavigate } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModules } from '../../lib/queries'
-import { NAME_HINT, useDefine } from './define'
-import { moved } from './order'
-import { ArchivedBadge, MoveButtons, Refusal, Section } from './parts'
+import { NAME_HINT, useDefine, useReorder } from './define'
+import { ArchivedBadge, MoveButtons, NameInput, Refusal, Section } from './parts'
 import './admin.css'
 
 export function AdminModules() {
   const modules = useModules()
-  const reorder = useDefine()
+  const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/modules/:moduleId', { params: { moduleId: id }, body: { sortOrder } }))
   return (
     <Screen title="管理" back="/">
       <Section title="モジュール">
@@ -31,13 +30,7 @@ export function AdminModules() {
                     <small className="sub">{m.name}</small>
                   </span>
                 </Link>
-                <MoveButtons
-                  name={m.label}
-                  first={i === 0}
-                  last={i === all.length - 1}
-                  disabled={reorder.isPending}
-                  onMove={(delta) => reorder.mutate(() => Promise.all(moved(all, i, delta).map((c) => api('PATCH /api/modules/:moduleId', { params: { moduleId: c.id }, body: { sortOrder: c.sortOrder } }))))}
-                />
+                <MoveButtons name={m.label} first={i === 0} last={i === all.length - 1} disabled={reorder.isPending} onMove={(delta) => move(all, i, delta)} />
               </li>
             ))}
           </ul>
@@ -56,7 +49,6 @@ function NewModule() {
   const [label, setLabel] = useState('')
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (add.isPending) return
     add.mutate(() => api('POST /api/modules', { body: { name, label } }), { onSuccess: (r) => void navigate(`/admin/m/${r.id}`) })
   }
   return (
@@ -67,10 +59,7 @@ function NewModule() {
           <label htmlFor="new-module-label">表示名</label>
           <input id="new-module-label" required maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
         </div>
-        <div className="field">
-          <label htmlFor="new-module-name">名前(英小文字・数字・_)</label>
-          <input id="new-module-name" required pattern="[a-z][a-z0-9_]*" maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
+        <NameInput id="new-module-name" value={name} onChange={setName} />
         <button type="submit" disabled={add.isPending}>
           足す
         </button>

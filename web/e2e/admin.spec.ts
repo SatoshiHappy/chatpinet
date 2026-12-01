@@ -1,14 +1,34 @@
 // 管理の画面(テーブル DF を画面から): モジュール・ブロック・フィールド・選択肢を足す・直す・廃止と、廃止をやめる・並べ替え
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 
 const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
-type Def = { id: number; name: string; blocks: { id: number; name: string }[]; fields: { id: number; name: string; label: string; blockId: number | null; listOrder: number | null; archived: boolean; options: { label: string; archived: boolean }[] }[] }
+type Def = { id: number; name: string; label: string; category: string; blocks: { id: number; name: string }[]; fields: { id: number; name: string; label: string; blockId: number | null; listOrder: number | null; archived: boolean; options: { label: string; archived: boolean }[] }[] }
 async function def(request: APIRequestContext, moduleId: number) {
   const { modules } = (await (await request.get('/api/modules', { headers })).json()) as { modules: Def[] }
   const m = modules.find((x) => x.id === moduleId)
   if (!m) throw new Error('モジュールが無い')
   return m
+}
+
+/** path への PATCH を、返した関数を呼ぶまで止める(保存の間の画面を見る) */
+async function holdPatch(page: Page, path: string) {
+  let release = () => {}
+  const released = new Promise<void>((r) => (release = r))
+  await page.route(`**${path}`, async (route) => {
+    if (route.request().method() === 'PATCH') await released
+    await route.fallback()
+  })
+  return release
+}
+
+/** この後に画面が送る PATCH の数 */
+function countPatches(page: Page) {
+  const counter = { n: 0 }
+  page.on('request', (r) => {
+    if (r.method() === 'PATCH') counter.n++
+  })
+  return counter
 }
 
 test('画面からモジュール・ブロック・フィールド・選択肢を足して直す', async ({ page, request }) => {
@@ -120,13 +140,11 @@ test('直す画面は変えたキーだけを送り、保存したら戻る(開�
   await expect(page.getByLabel('表示名')).toHaveValue('メモ')
   // 開いている間に、ほかの所(AI)が名前と一覧の列を変える。こちらは説明だけを変えて保存する
   expect((await request.patch(`/api/fields/${memo}`, { headers, data: { name: 'note', listOrder: 3 } })).status()).toBe(200)
-  await page.route(`**/api/fields/${memo}`, async (route) => {
-    if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 1500))
-    await route.fallback()
-  })
+  const release = await holdPatch(page, `/api/fields/${memo}`)
   await page.getByLabel('説明(AI に渡す。何を入れるか・単位)').fill('自由に書く')
   await page.getByRole('button', { name: '保存する' }).click()
   await expect(page.getByLabel('表示名')).toBeDisabled()
+  release()
   await expect(page).toHaveURL(new RegExp(`/admin/m/${moduleId}$`))
   const field = (await def(request, moduleId)).fields.find((f) => f.id === memo)
   expect(field).toMatchObject({ name: 'note', listOrder: 3, label: 'メモ' })
@@ -136,13 +154,10 @@ test('直す画面は変えたキーだけを送り、保存したら戻る(開�
   await page.goto(`/admin/f/${memo}`)
   await expect(page.getByLabel('名前(英小文字・数字・_)')).toHaveValue('note')
   await expect(page.getByLabel('一覧の列の並び(小さいほど左)')).toHaveValue('3')
-  let patches = 0
-  page.on('request', (r) => {
-    if (r.method() === 'PATCH') patches++
-  })
+  const patches = countPatches(page)
   await page.getByRole('button', { name: '保存する' }).click()
   await expect(page).toHaveURL(new RegExp(`/admin/m/${moduleId}$`))
-  expect(patches).toBe(0)
+  expect(patches.n).toBe(0)
 })
 
 test('モジュールを直す画面: 変えたキーだけを送り、保存の間は入力を止め、保存したら一覧へ戻る', async ({ page, request }) => {
@@ -154,25 +169,19 @@ test('モジュールを直す画面: 変えたキーだけを送り、保存の
   await expect(form.getByLabel('表示名')).toHaveValue(`直す ${suffix}`)
   // 開いている間に、ほかの所(AI)が表示名を変える。こちらは分類だけを変えて保存する(保存は遅らせて、その間の入力を見る)
   expect((await request.patch(`/api/modules/${moduleId}`, { headers, data: { label: `AI ${suffix}` } })).status()).toBe(200)
-  await page.route(`**/api/modules/${moduleId}`, async (route) => {
-    if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 1500))
-    await route.fallback()
-  })
+  const release = await holdPatch(page, `/api/modules/${moduleId}`)
   await form.getByLabel('分類').fill('旅')
   await form.getByRole('button', { name: '保存する' }).click()
   await expect(form.getByLabel('表示名')).toBeDisabled()
+  release()
   await expect(page).toHaveURL(/\/admin$/)
-  const { modules } = (await (await request.get('/api/modules', { headers })).json()) as { modules: { id: number; label: string; category: string }[] }
-  expect(modules.find((x) => x.id === moduleId)).toMatchObject({ label: `AI ${suffix}`, category: '旅' })
+  expect(await def(request, moduleId)).toMatchObject({ label: `AI ${suffix}`, category: '旅' })
 
   // 開き直すと今の定義を出す。何も変えずに保存すると送らずに戻る
   await page.goto(`/admin/m/${moduleId}`)
   await expect(form.getByLabel('表示名')).toHaveValue(`AI ${suffix}`)
-  let patches = 0
-  page.on('request', (r) => {
-    if (r.method() === 'PATCH') patches++
-  })
+  const patches = countPatches(page)
   await form.getByRole('button', { name: '保存する' }).click()
   await expect(page).toHaveURL(/\/admin$/)
-  expect(patches).toBe(0)
+  expect(patches.n).toBe(0)
 })

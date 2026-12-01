@@ -86,17 +86,18 @@ export const moduleRoutes = [
     transact(c.get('db'), (t) => {
       const m = t.first(moduleById(params.moduleId))
       if (!m) return t.refuse('not_found') // DF2
-      if (body.name !== undefined && (t.first(moduleByName(body.name))?.id ?? m.id) !== m.id) return t.refuse('duplicate_name') // DF3
+      const same = body.name === undefined ? null : t.first(moduleByName(body.name))
+      if (same && same.id !== m.id) return t.refuse('duplicate_name') // DF3
       const now = nowIso()
       t.run(
         updateModule(
           {
             id: m.id,
-            name: body.name ?? m.name,
-            label: body.label ?? m.label,
-            description: body.description ?? m.description,
-            category: body.category ?? m.category,
-            sort_order: body.sortOrder ?? m.sort_order,
+            name: keep(body.name, m.name),
+            label: keep(body.label, m.label),
+            description: keep(body.description, m.description),
+            category: keep(body.category, m.category),
+            sort_order: keep(body.sortOrder, m.sort_order),
             archived_at: nextArchivedAt(m.archived_at, body.archived, now),
           },
           now,
@@ -120,7 +121,7 @@ export const moduleRoutes = [
       const b = t.first(blockById(params.blockId))
       if (!b) return t.refuse('not_found') // DF2
       if (body.name !== undefined && t.all(blocksOfModule(b.module_id)).some((x) => x.id !== b.id && x.name === body.name)) return t.refuse('duplicate_name') // DF3
-      t.run(updateBlock({ id: b.id, name: body.name ?? b.name, sort_order: body.sortOrder ?? b.sort_order }, nowIso()))
+      t.run(updateBlock({ id: b.id, name: keep(body.name, b.name), sort_order: keep(body.sortOrder, b.sort_order) }, nowIso()))
       return ok({ id: b.id }) // DF5
     }),
   ),
@@ -138,12 +139,12 @@ export const moduleRoutes = [
         updateField(
           {
             id: f.id,
-            name: body.name ?? f.name,
-            label: body.label ?? f.label,
-            description: body.description ?? f.description,
-            block_id: body.blockId === undefined ? f.block_id : body.blockId,
-            sort_order: body.sortOrder ?? f.sort_order,
-            list_order: body.listOrder === undefined ? f.list_order : body.listOrder,
+            name: keep(body.name, f.name),
+            label: keep(body.label, f.label),
+            description: keep(body.description, f.description),
+            block_id: keep(body.blockId, f.block_id),
+            sort_order: keep(body.sortOrder, f.sort_order),
+            list_order: keep(body.listOrder, f.list_order),
             archived_at: nextArchivedAt(f.archived_at, body.archived, now),
           },
           now,
@@ -170,11 +171,14 @@ export const moduleRoutes = [
       if (!o) return t.refuse('not_found') // DF2
       if (body.label !== undefined && t.all(optionsOfField(o.field_id)).some((x) => x.id !== o.id && x.label === body.label)) return t.refuse('duplicate_name') // DF3
       const now = nowIso()
-      t.run(updateOption({ id: o.id, label: body.label ?? o.label, sort_order: body.sortOrder ?? o.sort_order, archived_at: nextArchivedAt(o.archived_at, body.archived, now) }, now))
+      t.run(updateOption({ id: o.id, label: keep(body.label, o.label), sort_order: keep(body.sortOrder, o.sort_order), archived_at: nextArchivedAt(o.archived_at, body.archived, now) }, now))
       return ok({ id: o.id }) // DF5
     }),
   ),
 ]
+
+/** 直すの列の次の値: 省いた(undefined)= 今のまま。null を送れる列(block_id・list_order)も同じ規則 */
+const keep = <T>(sent: T | undefined, current: T): T => (sent === undefined ? current : sent)
 
 /** 廃止の列の次の値: true = 廃止(もう廃止なら時刻を変えない)・false = 廃止をやめる・省いた = そのまま。値とレコードには触れない(テーブル DF) */
 const nextArchivedAt = (current: string | null, archived: boolean | undefined, now: string) => (archived === undefined ? current : archived ? (current ?? now) : null)
