@@ -18,7 +18,7 @@
 | SQL の文の誤り | `test/statements.test.ts`(全部の文に EXPLAIN) |
 | 画面の振る舞い・値を黙って失う画面の流れ | E2E(WebKit 390px) |
 | 秘密の値 | gitleaks(コミットの前) |
-| 名前・コメント・責務の置き方・場合の抜け・時間差 | レビュー(/code-review・codex。`~/.claude/ops/review-ops.md`)。同じ種類の指摘が 2 回出たら、上のどれかの機械の検査に上げる |
+| 名前・コメント・責務の置き方・場合の抜け・時間差・わざと隠した抜け道(テストの設定の exclude など) | レビュー(/code-review・codex。`~/.claude/ops/review-ops.md`)。同じ種類の指摘が 2 回出たら、上のどれかの機械の検査に上げる |
 
 ## 開発
 - 初回: `npm run dev:setup`(手元の運用のバケットに今の DO の行の無い取り込みファイルを置く = 基盤 §3)。手元の DO を作り直すときは `.wrangler/state/v3/do/` を消してから走らせ直す。
