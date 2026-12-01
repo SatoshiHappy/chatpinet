@@ -62,7 +62,8 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
   )
   switch (field.type) {
     case 'integer':
-      return <input {...common} inputMode="numeric" pattern="-?[0-9]+" title="整数" onChange={(e) => onChange(e.target.value)} />
+      // 数字だけのキーボード(inputMode=numeric)は iPhone でマイナスを打てないので、文字のキーボードにする(負の整数も通す = VL3)
+      return <input {...common} pattern="-?[0-9]+" title="整数" onChange={(e) => onChange(e.target.value)} />
     case 'rating':
       return select(
         Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => RATING_MIN + i).map((n) => (

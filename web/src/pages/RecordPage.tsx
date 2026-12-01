@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Loading, Screen } from '../components/Shell'
-import { api, errorText } from '../lib/api'
+import { api, ApiError, errorText } from '../lib/api'
 import { useModule, useModules, useRecord } from '../lib/queries'
 import { blockGroups, displayValue, type Field } from '../lib/vals'
 import type { Res } from '../../shared/contracts'
@@ -80,17 +80,14 @@ function RefList({ refs }: { refs: RecordDetail['refs'] }) {
   )
 }
 
-/**
- * このレコードを指すレコード(API が消したものを除く = VS8)。指す側のフィールドかモジュールを廃止したものは出さない
- * (親で出さないなら子は見ない = テーブル VS。指す側の詳細でもその関連は出ないため)
- */
+/** このレコードを指すレコード(API が消したものを除く = VS8) */
 function ReferencedBy({ record }: { record: RecordDetail }) {
   const modules = useModules()
   const all = modules.data?.modules ?? []
-  const items = record.referencedBy.flatMap((x) => {
+  const items = record.referencedBy.map((x) => {
     const m = all.find((y) => y.id === x.moduleId)
     const f = m?.fields.find((y) => y.id === x.fieldId)
-    return m && f && !m.archived && !f.archived ? [{ ...x, where: `${m.label}・${f.label}` }] : []
+    return { ...x, where: [m?.label, f?.label].filter((v) => v !== undefined).join('・') }
   })
   if (items.length === 0) return null
   return (
@@ -123,18 +120,23 @@ function Actions({ record }: { record: RecordDetail }) {
       const self = ['GET /api/records/:recordId', record.id]
       await Promise.all([
         client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== record.id }),
-        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records'] }),
-        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
+        // 一覧と検索は今の画面に出ていないので、読み直しを待ってから移る(既定の読み直しは出ている読みだけ = 古い一覧で消したレコードを押せてしまう)
+        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records'], refetchType: 'all' }),
+        client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' }),
       ])
       await navigate(`/m/${record.moduleId}`, { replace: true })
       client.removeQueries({ queryKey: self })
     },
+    // 断られたら今の内容を読み直す(バージョンが新しくなり、確かめてから消し直せる)
+    onError: () => client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] }),
   })
   return (
     <>
       {remove.isError && (
         <p className="error" role="alert">
-          {errorText(remove.error)}
+          {remove.error instanceof ApiError && remove.error.body?.error === 'version_conflict'
+            ? 'ほかの人が先に直しました。今の内容を読み直したので、確かめてからもう一度削除してください。'
+            : errorText(remove.error)}
         </p>
       )}
       <p className="row">
@@ -144,9 +146,14 @@ function Actions({ record }: { record: RecordDetail }) {
         <Link className="button secondary" to={`/m/${record.moduleId}/new?copy=${record.id}`}>
           複製
         </Link>
-        <button type="button" className="danger" disabled={remove.isPending} onClick={() => {
+        <button
+          type="button"
+          className="danger"
+          disabled={remove.isPending}
+          onClick={() => {
             if (window.confirm('削除しますか?')) remove.mutate()
-          }}>
+          }}
+        >
           削除
         </button>
       </p>

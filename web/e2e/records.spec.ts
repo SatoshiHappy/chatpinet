@@ -137,7 +137,9 @@ test('削除: 確かめてから消し、一覧へ戻る(やめれば消さな�
   const moduleId = await addModule(request, `e2e_del_${suffix}`, `削除 ${suffix}`, [])
   const { id } = (await (await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: `消す ${suffix}`, vals: {} } })).json()) as { id: number }
 
-  await page.goto(`/r/${id}`)
+  // 一覧を読んでから開く(古い一覧の読みが残っていても、消した後に出さない)
+  await page.goto(`/m/${moduleId}`)
+  await page.getByRole('link', { name: `消す ${suffix}` }).click()
   page.once('dialog', (d) => {
     expect(d.message()).toBe('削除しますか?')
     void d.dismiss()
@@ -149,6 +151,7 @@ test('削除: 確かめてから消し、一覧へ戻る(やめれば消さな�
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: '削除' }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
+  expect(await page.getByRole('link', { name: `消す ${suffix}` }).count()).toBe(0) // 移った時点で出ていない(待たずに数える)
   await expect(page.getByText('レコードがまだありません。')).toBeVisible()
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
 })
@@ -163,8 +166,25 @@ test('削除: 開いた後にほかの人が直していれば断りを出す(�
   expect((await request.put(`/api/records/${id}`, { headers, data: { title: 'b', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })).status()).toBe(200)
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: '削除' }).click()
-  await expect(page.getByRole('alert')).toContainText('ほかの人が先に直しました')
+  await expect(page.getByRole('alert')).toContainText('もう一度削除してください')
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
+  // 断られた後は今の内容を読み直すので、確かめてから消し直せる
+  await expect(page.getByRole('heading', { name: 'b' })).toBeVisible()
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: '削除' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
+})
+
+test('複製: URL のモジュールと元のレコードのモジュールが違えばフォームを出さない', async ({ page, request }) => {
+  const suffix = Date.now().toString(36)
+  const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
+  const moduleId = await addModule(request, `e2e_cpm_${suffix}`, `複製元 ${suffix}`, [])
+  const other = await addModule(request, `e2e_cpo_${suffix}`, `ほか ${suffix}`, [])
+  const { id } = (await (await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: 'a', vals: {} } })).json()) as { id: number }
+  await page.goto(`/m/${other}/new?copy=${id}`)
+  await expect(page.getByRole('alert')).toContainText('このモジュールのレコードではないので複製できません')
+  await expect(page.getByRole('button', { name: '保存する' })).toHaveCount(0)
 })
 
 test('使えない値は、どのフィールドとタグかを出す(テーブル RW の RW5)', async ({ page, request }) => {

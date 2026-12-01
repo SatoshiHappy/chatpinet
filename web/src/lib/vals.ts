@@ -14,7 +14,7 @@ export const isListInput = (f: Pick<Field, 'type' | 'config'>) => f.type === 're
 
 export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> = { yes: 'あり', no: 'なし', unknown: '不明' }
 
-/** 保存した値を入力欄の値にする(relation は refs から = recordForm が渡す) */
+/** 保存した vals の値を入力欄の値にする(relation は vals に無いので formValues が refs から作る) */
 function inputOf(f: Field, stored: unknown): FieldInput {
   if (isListInput(f)) return Array.isArray(stored) ? (stored as number[]) : []
   if (stored === undefined || stored === null) return ''

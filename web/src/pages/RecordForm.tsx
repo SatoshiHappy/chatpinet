@@ -16,7 +16,7 @@ type RecordDetail = Res<'GET /api/records/:recordId'>
 /**
  * フォームを開いた時の内容(保存までこの 1 組を変えない。読み直しで定義やバージョンだけが新しくなると、
  * 古い入力で人の変更を上書きしたり、入力欄の組が変わって値を消したりするため)。
- * editing = 入力欄を出すフィールド(開いた時に有効なもの = テーブル VS の VS3・VS4)。form.keep = 入力欄の無い値(廃止したフィールドの値・補足・関連)で、
+ * 入力欄を出すのは開いた時の定義(module)で有効なフィールド(editingOf = テーブル VS の VS3・VS4)。form.keep = 入力欄の無い値(廃止したフィールドの値・補足・関連)で、
  * 保存のときそのまま送り返す(PUT は全部を置き換えるので、送らないと消える)
  */
 type Opened = {
@@ -49,7 +49,7 @@ function openedOf(target: Opened['target'], mod: Module, stored: RecordDetail | 
 export function NewRecord() {
   const moduleId = Number(useParams().moduleId)
   const raw = useSearchParams()[0].get('copy')
-  if (raw !== null) return <CopyRecord key={raw} recordId={Number(raw)} />
+  if (raw !== null) return <CopyRecord key={raw} moduleId={moduleId} recordId={Number(raw)} />
   return (
     <WithModule key={moduleId} moduleId={moduleId} back={`/m/${moduleId}`}>
       {/* key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す */}
@@ -58,14 +58,23 @@ export function NewRecord() {
   )
 }
 
-function CopyRecord({ recordId }: { recordId: number }) {
+function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number }) {
   return (
     <WithRecord recordId={recordId}>
-      {(r) => (
+      {(r) =>
+        // URL のモジュールと元のレコードのモジュールが違えば作らない(URL と違うモジュールに黙って作らない)
+        r.moduleId !== moduleId ? (
+          <Screen title="" back={`/m/${moduleId}`}>
+            <p className="error" role="alert">
+              このモジュールのレコードではないので複製できません。
+            </p>
+          </Screen>
+        ) : (
         <WithModule key={r.id} moduleId={r.moduleId} back={`/r/${r.id}`}>
           {(mod) => <RecordForm key={`copy-${r.id}`} opened={openedOf({ kind: 'create', moduleId: r.moduleId, copyOf: r.id }, mod, r)} />}
         </WithModule>
-      )}
+        )
+      }
     </WithRecord>
   )
 }
@@ -155,8 +164,9 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
       // 書いたレコード・そのモジュールの一覧・検索と、関連の指す先(指される側の一覧)を読み直す(移った先の画面が古い内容を出さないよう待つ)
       await Promise.all([
         client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'] }),
-        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', target.moduleId] }),
-        client.invalidateQueries({ queryKey: ['GET /api/search'] }),
+        // 一覧と検索は今の画面に出ていないので、読み直しを待つ(既定の読み直しは出ている読みだけ)
+        client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', target.moduleId], refetchType: 'all' }),
+        client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' }),
       ])
       void navigate(`/r/${written.id}`, { replace: true })
     },
