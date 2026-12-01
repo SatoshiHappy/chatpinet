@@ -11,6 +11,10 @@ export const CONDITION_TEXT_MAX = 1_000
 /** 共通項目のうち条件と並びの対象にできるもの(field の文字の値) */
 export const CONDITION_COMMON_ITEMS = ['title', 'body', 'created_at', 'updated_at'] as const
 export const TRISTATE_STATES = ['yes', 'no', 'unknown', 'blank'] as const
+/** 比べる葉の演算子 */
+export const COMPARE_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'] as const
+/** 共通項目のうち並べられるもの(sortField の文字の値) */
+export const SORT_COMMON_ITEMS = ['title', 'created_at', 'updated_at'] as const
 
 const id = z.number().int().positive()
 /** フィールドの id(数)か共通項目の名前。数字の文字は断る(JSON の型だけで見分ける) */
@@ -26,7 +30,7 @@ const terms = text.refine((s) => splitTerms(s).length <= TERMS_MAX, `${TERMS_MAX
 const value = z.union([text, z.number().int()])
 
 const leaf = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.enum(['eq', 'ne', 'gt', 'lt', 'gte', 'lte']), field, value }),
+  z.strictObject({ op: z.enum(COMPARE_OPS), field, value }),
   z.strictObject({ op: z.enum(['contains', 'not_contains']), field, value: terms }),
   z.strictObject({
     op: z.literal('state'),
@@ -78,18 +82,23 @@ export function withinConditionLimits(root: unknown): boolean {
 const OVER_LIMITS = Symbol('over_limits')
 
 /**
- * 条件木(根はグループ。and の children が空 = 全件)。preprocess の入力の型は unknown なので(実行のときは何の JSON も来る)、
- * 書き出す型を ConditionGroup に戻す(画面が送る体を tsc が見る)
+ * 木の形の schema の前に、深さと節の上限の打ち切りを付ける(id の条件木と MCP の名前の条件木が使う)。
+ * preprocess の入力の型は unknown なので(実行のときは何の JSON も来る)、書き出す型を木の型に戻す(画面が送る体を tsc が見る)
  */
-export const condition = z.preprocess((v: unknown, ctx) => {
-  if (withinConditionLimits(v)) return v
-  ctx.addIssue({ code: 'custom', message: `深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで` })
-  return OVER_LIMITS
-}, groupShape) as z.ZodType<ConditionGroup, ConditionGroup>
+export function limitedTree<T>(shape: z.ZodType<T, T>): z.ZodType<T, T> {
+  return z.preprocess((v: unknown, ctx) => {
+    if (withinConditionLimits(v)) return v
+    ctx.addIssue({ code: 'custom', message: `深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで` })
+    return OVER_LIMITS
+  }, shape) as unknown as z.ZodType<T, T>
+}
+
+/** 条件木(根はグループ。and の children が空 = 全件) */
+export const condition = limitedTree(groupShape)
 
 /** 並びの対象(共通項目か、text・integer・rating のフィールドの id の 10 進の文字。並べられるかは CD3)。refine は契約の版の hash に入らない(形の JSON Schema に出ないため) */
 export const sortField = z.union([
-  z.enum(['title', 'created_at', 'updated_at']),
+  z.enum(SORT_COMMON_ITEMS),
   z
     .string()
     .regex(/^[1-9]\d{0,15}$/)

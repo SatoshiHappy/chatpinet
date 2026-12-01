@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
-import { CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, TRISTATE_STATES, withinConditionLimits, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
+import { COMPARE_OPS, CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, limitedTree, SORT_COMMON_ITEMS, TRISTATE_STATES, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
 import { pathOf } from '../../shared/contracts/paths'
 import { tagName } from '../../shared/field-types'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
@@ -11,7 +11,6 @@ import { Defs, okBody, toNames, type Field, type Mod } from './names'
 
 // ---- 名前の条件木(§2.14: field = フィールドの name か共通項目・enum の値 = ラベル・タグ = 名前) ----
 
-const COMPARE_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'] as const
 const fieldName = z.string().describe('フィールドの name か title・body・created_at・updated_at')
 const namedLeaf = z.discriminatedUnion('op', [
   z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe('文字・整数・日付(YYYY-MM-DD)・enum は選択肢のラベル') }),
@@ -30,23 +29,15 @@ const namedGroupShape: z.ZodType<NamedGroup, NamedGroup> = z.strictObject({
   },
 })
 const namedNode: z.ZodType<NamedNode, NamedNode> = z.union([namedGroupShape, namedLeaf])
-/** 上限を超えた木の代わりに渡す値(どの形にも合わないので、木を読まずに断る) */
-const OVER_LIMITS = Symbol('over_limits')
-const namedCondition = z
-  .preprocess((v: unknown, ctx) => {
-    if (withinConditionLimits(v)) return v
-    ctx.addIssue({ code: 'custom', message: `深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで` })
-    return OVER_LIMITS
-  }, namedGroupShape)
-  .describe(
+const namedCondition = limitedTree(namedGroupShape).describe(
     `条件木。根は { op: "and" | "or", children: [...] }(入れ子にできる。深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで。and の children が空 = 全件)。` +
       '葉: 比べる { op: "eq"|"ne"|"gt"|"lt"|"gte"|"lte", field, value }・含む { op: "contains"|"not_contains", field, value }・三値 { op: "state", field, states }・' +
       'タグ { op: "tag"|"not_tag", value: タグの名前 }・全文 { op: "text", value }。否定(ne・not_contains・not_tag)は未記入にも当たる。日付は日本時間の日(YYYY-MM-DD)',
-  ) as unknown as z.ZodType<NamedGroup, NamedGroup>
+  )
 
 const sortFieldArg = z.string().describe('並べるフィールドの name(text・integer・rating)か title・created_at・updated_at(既定 updated_at)')
 const sortDirectionArg = z.enum(['asc', 'desc']).describe('既定 desc(未記入は向きによらず後ろ)')
-const SORT_COMMON = ['title', 'created_at', 'updated_at']
+const SORT_COMMON: readonly string[] = SORT_COMMON_ITEMS
 
 type SavedSearch = Res<'GET /api/saved-searches'>['savedSearches'][number]
 
