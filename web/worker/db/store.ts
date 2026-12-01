@@ -8,8 +8,11 @@ const CREATE_INTERNAL = `
 CREATE TABLE IF NOT EXISTS _chatpinet_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS _chatpinet_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;`
 
-/** DO の生まれ(取り込みファイルの頭)。書き出しの頭はいつも export。v1 からの取り込みはスライス 4 で足す */
-export const SOURCES = ['export', 'blank'] as const
+/**
+ * DO の生まれ(取り込みファイルの頭)。書き出しの頭はいつも export。v1 = v1 の書き出しから作った取り込みファイル(scripts/import-v1。データモデル §4)。
+ * 取り込みは出どころで分かれない(どれも同じ照らしで入れ、出どころは _chatpinet_meta に残すだけ)
+ */
+export const SOURCES = ['export', 'blank', 'v1'] as const
 
 /** 器の表(ちょうどこの 2 つ) */
 export const INTERNAL_TABLES = ['_chatpinet_migrations', '_chatpinet_meta'] as const
