@@ -22,7 +22,9 @@ export function caller(api: Hono<AppEnv>, c: Context<AppEnv>): Call {
     try {
       body = JSON.parse(raw)
     } catch {
-      refuse('internal', { status: res.status, body: raw.slice(0, 500) })
+      // 中身(要求の値を含みうる)は AI に返さず、種類だけを記録する(worker/app.ts の onError と同じ)
+      console.error('mcp: JSON でない応答', res.status)
+      refuse('internal', { status: res.status })
     }
     return { status: res.status, body }
   }

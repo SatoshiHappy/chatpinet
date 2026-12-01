@@ -362,8 +362,10 @@ describe('search_records の条件木', () => {
     const listed = (await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'mcp_ss1')
     expect(listed).toEqual({ name: 'mcp_ss1', module: 'mcp_ss', condition: cond, sortField: 'area', sortDirection: 'desc', showOnHome: true, homeCount: 3 })
     expect((await ok<Found>('search_records', { savedSearch: 'mcp_ss1' })).total).toBe(1)
-    // モジュールだけを替えると、前のモジュールのフィールドを指す条件と並びが残るので断る
-    expect(await refused('update_saved_search', { savedSearch: 'mcp_ss1', module: null })).toMatchObject({ error: 'invalid_arguments', detail: { arguments: ['condition', 'sortField'] } })
+    // モジュールだけを替えると、前のモジュールのフィールドを指す条件と並びが残るので、API が直した後の全体を検査して断る(テーブル SS の SS5)
+    const stale = await refused('update_saved_search', { savedSearch: 'mcp_ss1', module: null })
+    expect(stale).toMatchObject({ error: 'invalid_condition', detail: { issues: [{ path: 'condition.children.0.field', reason: 'unknown_field' }, { path: 'sortField', reason: 'unknown_field' }] } })
+    expect(stale.hint).toContain('sortField')
     expect(await ok('update_saved_search', { savedSearch: 'mcp_ss1', name: 'mcp_ss2', module: null, condition: where({ op: 'text', value: 'x' }), sortField: 'updated_at' })).toEqual({ savedSearch: 'mcp_ss2' })
     expect((await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'mcp_ss2')).toMatchObject({ module: null })
     expect(await ok('delete_saved_search', { savedSearch: 'mcp_ss2' })).toEqual({ deleted: 'mcp_ss2' })
