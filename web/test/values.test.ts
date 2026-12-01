@@ -36,6 +36,9 @@ describe('テーブル VL vals', () => {
     expect(await tryValue(moduleId, memo, 'あ'.repeat(10_001))).toBe('invalid')
     expect(await tryValue(moduleId, memo, 1)).toBe('invalid')
     expect(await tryValue(moduleId, memo, [])).toBe('invalid') // 空の配列でキーを消すのは複数の enum だけ
+    // 空白だけの文字(空の文字を含む)は未記入 = キーを消す(画面と同じ規則)
+    const res = await create(moduleId, { vals: { [memo]: '  ' } })
+    expect((await get((await res.json<{ id: number }>()).id)).vals).toEqual({})
   })
   it('VL3 integer は JSON の整数を通す / VL4 小数・文字列・真偽値・範囲の外は断る', async () => {
     const { moduleId } = await addModule('vl_int')

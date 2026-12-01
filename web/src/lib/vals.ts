@@ -100,7 +100,8 @@ export function displayValue(f: Field, v: unknown): string {
 
 /** 一覧の列(有効なフィールドで list_order のあるもの。テーブル VS の VS3) */
 export const listColumns = (fields: readonly Field[]) =>
-  fields.filter((f) => !f.archived && f.listOrder !== null).sort((a, b) => (a.listOrder ?? 0) - (b.listOrder ?? 0) || a.id - b.id)
+  // relation は一覧の API が関連を返さないので列に出さない(テーブル VS の脚注)
+  fields.filter((f) => !f.archived && f.listOrder !== null && f.type !== 'relation').sort((a, b) => (a.listOrder ?? 0) - (b.listOrder ?? 0) || a.id - b.id)
 
 /** フィールドをブロックごとに分ける(ブロックの外 → ブロックの並び。フィールドが無いブロックは出さない = データモデル §2 の 3) */
 export function blockGroups(fields: readonly Field[], blocks: readonly Block[]): { block: Block | null; fields: Field[] }[] {

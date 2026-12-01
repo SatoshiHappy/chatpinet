@@ -36,17 +36,23 @@ function caller(api: Api, c: Context<AppEnv>) {
 
 type Modules = Res<'GET /api/modules'>['modules']
 
-/** 定義を AI に渡す形(id を隠さず、名前で選べるようにする) */
+/**
+ * AI の候補にするのは有効なモジュールとフィールドだけ(廃止は候補から外す = データモデル §2 の 9・テーブル VS)。
+ * 廃止したものの名前は、知らない名前と同じく断る(選び直させる)
+ */
+const activeModules = (ms: Modules) => ms.filter((m) => !m.archived).map((m) => ({ ...m, fields: m.fields.filter((f) => !f.archived) }))
+
+/** 定義を AI に渡す形(名前で選べるようにする) */
 const describeModule = (m: Modules[number]) => ({
   name: m.name,
   label: m.label,
   description: m.description,
-  archived: m.archived,
-  fields: m.fields.map((f) => ({ name: f.name, label: f.label, description: f.description, type: f.type, archived: f.archived })),
+  fields: m.fields.map((f) => ({ name: f.name, label: f.label, description: f.description, type: f.type })),
 })
 
-/** 名前でモジュールを引く(無ければ AI に選び直させるためモジュールの一覧を付けて断る) */
-function findModule(ms: Modules, name: string): Modules[number] | CallToolResult {
+/** 名前で有効なモジュールを引く(無ければ AI に選び直させるためモジュールの一覧を付けて断る) */
+function findModule(all: Modules, name: string): Modules[number] | CallToolResult {
+  const ms = activeModules(all)
   return ms.find((x) => x.name === name) ?? text({ error: 'unknown_module', modules: ms.map((x) => ({ name: x.name, label: x.label })) }, true)
 }
 const isModule = (m: Modules[number] | CallToolResult): m is Modules[number] => 'fields' in m
@@ -78,7 +84,7 @@ function buildServer(call: ReturnType<typeof caller>) {
     async () => {
       const ms = await modules()
       if (!Array.isArray(ms)) return text(ms, true)
-      return text({ modules: ms.map(describeModule) }, false)
+      return text({ modules: activeModules(ms).map(describeModule) }, false)
     },
   )
 
@@ -172,7 +178,10 @@ function buildServer(call: ReturnType<typeof caller>) {
       const ms = await modules()
       if (!Array.isArray(ms)) return text(ms, true)
       const named = fieldNamer(ms, rec.moduleId)
-      return text({ id: rec.id, module: named.module, title: rec.title, body: rec.body, values: named.keys(rec.vals), version: rec.version, updatedAt: rec.updatedAt }, false)
+      // 廃止したフィールドの値は出さない(画面の詳細と同じ = テーブル VS の VS4)
+      const archived = new Set((ms.find((m) => m.id === rec.moduleId)?.fields ?? []).filter((f) => f.archived).map((f) => String(f.id)))
+      const vals = Object.fromEntries(Object.entries(rec.vals).filter(([k]) => !archived.has(k)))
+      return text({ id: rec.id, module: named.module, title: rec.title, body: rec.body, values: named.keys(vals), version: rec.version, updatedAt: rec.updatedAt }, false)
     },
   )
 
@@ -180,7 +189,7 @@ function buildServer(call: ReturnType<typeof caller>) {
     'list_revisions',
     {
       description:
-        'レコードの変更の履歴(古い順。各版の内容の全体)。消したレコードも読める(get_record が not_found を返したレコードは、ここで deleted を確かめる)。戻すときは、戻したい版の version と、応答の version(今の版)を restore_record に渡す。',
+        'レコードの変更の履歴(古い順。各バージョンの内容の全体)。消したレコードも読める(get_record が not_found を返したレコードは、ここで deleted を確かめる)。戻すときは、戻したいバージョンの version と、応答の version(今のバージョン)を restore_record に渡す。',
       inputSchema: { id: z.number().int().positive().describe('レコードの id') },
       annotations: read,
     },
@@ -220,11 +229,11 @@ function buildServer(call: ReturnType<typeof caller>) {
     'restore_record',
     {
       description:
-        'レコードを履歴のある版の内容(タイトル・本文・値・補足・タグ・関連)に戻す。消したレコードも戻せる。戻すのも新しい版になる(履歴は消えない)。先に list_revisions を読み、version = 戻したい版、baseVersion = list_revisions の応答の version(今の版)を渡す。今の版が変わっていれば version_conflict で断る。',
+        'レコードを履歴のあるバージョンの内容(タイトル・本文・値・補足・タグ・関連)に戻す。消したレコードも戻せる。戻すのも新しいバージョンになる(履歴は消えない)。先に list_revisions を読み、version = 戻したいバージョン、baseVersion = list_revisions の応答の version(今のバージョン)を渡す。今のバージョンが変わっていれば version_conflict で断る。',
       inputSchema: {
         id: z.number().int().positive().describe('レコードの id'),
-        version: z.number().int().positive().describe('戻したい版'),
-        baseVersion: z.number().int().positive().describe('今の版(list_revisions の version)'),
+        version: z.number().int().positive().describe('戻したいバージョン'),
+        baseVersion: z.number().int().positive().describe('今のバージョン(list_revisions の version)'),
       },
     },
     async ({ id, version, baseVersion }) => {

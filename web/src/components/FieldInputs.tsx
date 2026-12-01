@@ -1,7 +1,7 @@
 // レコードのフォームの入力の部品(型ごとの入力欄・補足・タグ・関連)と、詳細の画面と共用の補足の見出し(NoteSummary)。値の形は src/lib/vals.ts、値の検査はサーバー(テーブル VL)
 import { useMemo, useState, type ReactNode } from 'react'
 import { MULTI_MAX, RATING_MAX, RATING_MIN, TRISTATE_VALUES } from '../../shared/field-types'
-import { useRecords } from '../lib/queries'
+import { useModule, useRecords } from '../lib/queries'
 import { archivedLabel, deletedTitle, isListInput, TRISTATE_LABELS, withTag, type Field, type FieldInput } from '../lib/vals'
 
 /** 選んである関連の指す先の題(開いたレコードの refs から。消した指す先は deleted = テーブル VS の VS8) */
@@ -119,12 +119,14 @@ function MultiEnumInput({ field, value, initial, onChange }: InputProps) {
 
 /**
  * 関連: 選んであるもの(外せる)と、足す候補の選び欄。候補は指す先のモジュールの消していないレコード(テーブル VS の VS7・VS8)。
+ * 指す先のモジュールが廃止なら選び欄を出さない(親から見る = VS2。選んであるものは残し、外せる)。
  * 1 つを指すフィールドは選ぶと置き換え、複数を指すフィールドは足す(上限 MULTI_MAX)
  */
 function RelationInput({ field, value, onChange, refTitles }: InputProps) {
   const ids = Array.isArray(value) ? value : NO_IDS
   // 指す先のモジュールは relation の config に必ずある(契約の newField)
   const candidates = useRecords(field.config.targetModuleId ?? 0)
+  const targetArchived = useModule(field.config.targetModuleId).module?.archived === true
   // 候補は数千件ありうるので、題の表と選び欄の候補は候補か選んだものが変わった時だけ作る(ほかの欄の入力のたびに作り直さない)
   const records = candidates.data?.records
   const titles = useMemo(() => new Map(records?.map((r) => [r.id, r.title])), [records])
@@ -138,7 +140,9 @@ function RelationInput({ field, value, onChange, refTitles }: InputProps) {
   return (
     <>
       <RemovableChips label={`${field.label}で選んだもの`} items={ids.map((id) => ({ key: id, text: titleOf(id) }))} onRemove={(id) => onChange(ids.filter((x) => x !== id))} />
-      {candidates.isPending ? (
+      {targetArchived ? (
+        <p className="hint">指す先のモジュールは廃止しています。</p>
+      ) : candidates.isPending ? (
         <p className="hint">候補を読み込み中…</p>
       ) : candidates.isError ? (
         <p className="error">候補を読み込めませんでした。</p>

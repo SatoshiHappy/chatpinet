@@ -1,6 +1,6 @@
 // MCP(基盤 §5): 受け付けの判定(テーブル EN)が掛かる・画面と同じ API の規則が掛かる・名前を id に直す・知らないフィールドを断る(要求 R9)
 import { assert, beforeEach, describe, expect, it } from 'vitest'
-import { addModule, deleteRecord, request, serveTestCerts } from './helpers'
+import { addModule, deleteRecord, json, request, serveTestCerts } from './helpers'
 import { query } from './db'
 
 let rpcId = 0
@@ -42,7 +42,7 @@ describe('MCP', () => {
     await addModule('mcp_list', ['area'])
     const { payload } = await callTool('list_modules', {})
     const m = (payload.modules as { name: string; fields: { name: string; type: string }[] }[]).find((x) => x.name === 'mcp_list')
-    expect(m?.fields).toEqual([{ name: 'area', label: 'area', description: '', type: 'text', archived: false }])
+    expect(m?.fields).toEqual([{ name: 'area', label: 'area', description: '', type: 'text' }])
   })
   it('create_record → get_record・search_records(名前で受けて id に直す。履歴の入口は mcp)', async () => {
     await addModule('mcp_sauna', ['area'])
@@ -55,6 +55,20 @@ describe('MCP', () => {
     expect(((found.payload as { body: { records: { id: number }[] } }).body.records).map((r) => r.id)).toEqual([id])
     const [rev] = await query('SELECT via, client FROM record_revision WHERE record_id = ?', id)
     expect(rev).toEqual({ via: 'mcp', client: null })
+  })
+  it('廃止したモジュールとフィールドは候補に出さず、名前で受けても断り、get_record に値を出さない(§2 の 9・VS2・VS4)', async () => {
+    const { moduleId, fieldIds } = await addModule('mcp_arch', ['keep', 'old'])
+    const { moduleId: gone } = await addModule('mcp_gone')
+    const created = await request(`/api/modules/${moduleId}/records`, json('POST', { title: 't', vals: { [`${fieldIds.keep}`]: 'a', [`${fieldIds.old}`]: 'b' } }))
+    const { id } = await created.json<{ id: number }>()
+    expect((await request(`/api/fields/${fieldIds.old}`, json('PATCH', { archived: true }))).status).toBe(200)
+    expect((await request(`/api/modules/${gone}`, json('PATCH', { archived: true }))).status).toBe(200)
+    const listed = (await callTool('list_modules', {})).payload as { modules: { name: string; fields: { name: string }[] }[] }
+    expect(listed.modules.map((m) => m.name)).not.toContain('mcp_gone')
+    expect(listed.modules.find((m) => m.name === 'mcp_arch')?.fields.map((f) => f.name)).toEqual(['keep'])
+    expect((await callTool('create_record', { module: 'mcp_arch', title: 'x', values: { old: 'z' } })).isError).toBe(true)
+    expect((await callTool('create_record', { module: 'mcp_gone', title: 'x' })).isError).toBe(true)
+    expect(((await callTool('get_record', { id })).payload as { values: object }).values).toEqual({ keep: 'a' })
   })
   it('知らないフィールドの名前は足さずに断り、フィールドの一覧を返す(要求 R9)', async () => {
     await addModule('mcp_r9', ['area'])

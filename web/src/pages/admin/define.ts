@@ -16,8 +16,8 @@ export const TYPE_LABELS: Record<FieldType, string> = {
   text: '文字',
   integer: '整数',
   rating: '評価(1〜5)',
-  tristate: 'はい・いいえ・不明',
-  enum: '選択肢',
+  tristate: 'あり・なし・不明',
+  enum: '選択(選択肢から選ぶ)',
   relation: '関連(ほかのレコードを指す)',
 }
 export const typeLabel = (type: string) => (isFieldType(type) ? TYPE_LABELS[type] : type)

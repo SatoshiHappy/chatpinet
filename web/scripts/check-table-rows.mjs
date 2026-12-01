@@ -20,9 +20,10 @@ const texts = ['test', 'e2e']
 
 const pending = new Set(readFileSync(join(root, 'scripts/pending-rows.txt'), 'utf8').split('\n').map((l) => l.trim()).filter(Boolean))
 const skipped = /\.(?:todo|fixme|skip)\b/
+// テストの題の行(it・test・describe の呼び出しの行)だけを見る(コメントに番号を書いても数えない)
 const done = texts
   .split('\n')
-  .filter((l) => !skipped.test(l))
+  .filter((l) => /\b(?:it|test|describe)\(/.test(l) && !skipped.test(l))
   .join('\n')
 const has = (text, r) => new RegExp(`\\b${r}\\b`).test(text)
 const missing = rows.filter((r) => !pending.has(r) && !has(done, r))

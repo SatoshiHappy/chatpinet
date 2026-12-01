@@ -50,7 +50,7 @@ export function RecordPage() {
               <div key={f.id}>
                 <dt>{f.label}</dt>
                 <dd>
-                  {f.type === 'relation' ? <RefList refs={refsOf(f)} /> : r.vals[String(f.id)] !== undefined && <span>{displayValue(f, r.vals[String(f.id)])}</span>}
+                  {f.type === 'relation' ? <RefList refs={refsOf(f)} targetModuleId={f.config.targetModuleId} /> : r.vals[String(f.id)] !== undefined && <span>{displayValue(f, r.vals[String(f.id)])}</span>}
                   {r.notes[String(f.id)] !== undefined && (
                     <details className="note">
                       <NoteSummary label={f.label} />
@@ -69,12 +69,15 @@ export function RecordPage() {
   )
 }
 
-/** 指す先(消したものは「削除済み」と添えてリンクにしない = VS8) */
-function RefList({ refs }: { refs: RecordDetail['refs'] }) {
+/** 指す先(消したものは「削除済み」と添えてリンクにしない = VS8。指す先のモジュールが廃止なら「廃止」と添える = VS2) */
+function RefList({ refs, targetModuleId }: { refs: RecordDetail['refs']; targetModuleId: number | undefined }) {
+  const archived = useModule(targetModuleId).module?.archived === true
   return (
     <ul className="refs">
       {refs.map((x) => (
-        <li key={x.recordId}>{x.deleted ? deletedTitle(x.title) : <Link to={`/r/${x.recordId}`}>{x.title}</Link>}</li>
+        <li key={x.recordId}>
+          {x.deleted ? deletedTitle(x.title) : <Link to={`/r/${x.recordId}`}>{archived ? archivedLabel({ label: x.title, archived }) : x.title}</Link>}
+        </li>
       ))}
     </ul>
   )

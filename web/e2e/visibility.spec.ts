@@ -262,3 +262,18 @@ test('VS8 消したレコードは関連の候補に出ず、指してあれば�
   await page.goto(`/r/${gone}`)
   await expect(page.getByText('読み込めませんでした。')).toBeVisible()
 })
+
+test('VS2 廃止したモジュールのレコードは関連の候補に出ず、指してあれば「廃止」と添えて出る', async ({ page, request }) => {
+  const target = await addModule(request, '店')
+  const from = await addModule(request, '行き先')
+  const rel = await addField(request, from, { name: 'shop', label: '店', type: 'relation', config: { targetModuleId: target, multiple: false } })
+  const shop = await addRecord(request, target, { title: '廃止前の店' })
+  const id = await addRecord(request, from, { title: '行く', refs: { [rel]: [shop] } })
+  await patch(request, `/api/modules/${target}`, { archived: true })
+
+  await page.goto(`/r/${id}`)
+  await expect(page.getByRole('link', { name: '廃止前の店(廃止)' })).toBeVisible()
+  await page.goto(`/m/${from}/new`)
+  await expect(page.getByText('指す先のモジュールは廃止しています。')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '店を選ぶ' })).toHaveCount(0)
+})

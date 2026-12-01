@@ -213,6 +213,8 @@ export function convertV1(files: V1Files, now: string): Converted {
     const extra = extras.get(info.id) ?? []
     const labels = [...info.choices.map((label) => ({ label, archived: false })), ...extra.map((label) => ({ label, archived: true }))]
     labels.forEach(({ label, archived }, i) => {
+      // 同じラベルは 1 つのフィールドに 2 つ置けない(テーブル DF の DF3)。一覧に出して止める
+      if (byLabel.has(label)) return void fail(`fields.jsonl(フィールド ${info.id})`, `選択肢「${label}」が重なっている`)
       if (archived && !passes(lineShapes.newOption, { label }, `records.jsonl の値(フィールド ${info.id} の今の選択肢に無い値)`)) return
       byLabel.set(label, nextOption)
       tables.field_option.push({ id: nextOption, field_id: info.id, label, sort_order: i + 1, archived_at: archived ? now : null, created_at: created, updated_at: updated })

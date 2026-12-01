@@ -12,7 +12,8 @@ export function ModulePage() {
   const columns = listColumns(mod?.fields ?? [])
   return (
     <Screen title={mod?.label ?? ''} back="/">
-      <SearchBox moduleId={moduleId} />
+      {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱を出さない */}
+      {mod?.archived !== true && <SearchBox moduleId={moduleId} />}
       <p>
         <Link className="button" to={`/m/${moduleId}/new`}>
           新しく作る

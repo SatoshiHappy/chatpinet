@@ -14,7 +14,7 @@ export function rebuildSearch(db: TxDb) {
   db.query('DROP TABLE IF EXISTS record_search')
   db.query(CREATE)
   const rows = db.query(
-    "SELECT r.id, r.title, r.body, COALESCE((SELECT group_concat(t.name, ' ') FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = r.id), '') AS tags FROM record r",
+    "SELECT r.id, r.title, r.body, COALESCE((SELECT group_concat(name, ' ') FROM (SELECT t.name FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = r.id ORDER BY t.id)), '') AS tags FROM record r",
   )
   // レコードを書くときと同じ文と同じ正規化(searchValues はタグを ' ' でつなぐ。ここは SQL で同じにつないだ 1 つを渡す)
   for (const r of rows) {

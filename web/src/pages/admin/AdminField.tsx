@@ -81,11 +81,14 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
             <textarea id="field-description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <BlockSelect blocks={m.blocks} value={blockId} onChange={setBlockId} />
-          <label className="check">
-            <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
-            一覧の列に出す
-          </label>
-          {listed && (
+          {/* relation は一覧の列に出せない(一覧の API が関連を返さない = テーブル VS の脚注) */}
+          {f.type !== 'relation' && (
+            <label className="check">
+              <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
+              一覧の列に出す
+            </label>
+          )}
+          {listed && f.type !== 'relation' && (
             <div className="field">
               <label htmlFor="field-list-order">一覧の列の並び(小さいほど左)</label>
               <input id="field-list-order" type="number" inputMode="numeric" step={1} required value={listOrder} onChange={(e) => setListOrder(e.target.value)} />

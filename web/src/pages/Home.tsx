@@ -18,7 +18,7 @@ export function Home() {
         <Loading />
       ) : modules.isError ? (
         <p className="error">読み込めませんでした。</p>
-      ) : modules.data.modules.length === 0 ? (
+      ) : modules.data.modules.every((m) => m.archived) ? (
         <p className="empty">モジュールがまだありません(管理の画面か AI から作れます)。</p>
       ) : (
         // 廃止したモジュールはメニューに出さない(テーブル VS の VS2。管理の画面には出す)
