@@ -1,11 +1,13 @@
-// 条件で探す(テーブル QS。データモデル §2.11)
+// 条件で探す(テーブル QS。データモデル §2.11)と、条件のタグの選び欄
 import { route } from '../http/define'
 import { moduleById } from '../db/modules'
-import { listRowsByIds } from '../db/query'
-import { ok, transact } from '../db/run'
+import { allTags, listRowsByIds } from '../db/query'
+import { ok, transact, transactOk } from '../db/run'
 import { conditionIssues, loadContext, runQuery } from '../services/condition'
 
 export const queryRoutes = [
+  route('GET /api/tags', (c) => ok({ tags: transactOk(c.get('db'), (t) => t.all(allTags())) })),
+
   route('POST /api/records/query', (c, { body }) =>
     transact(c.get('db'), (t) => {
       const moduleId = body.moduleId ?? null

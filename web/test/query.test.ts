@@ -192,6 +192,14 @@ describe('テーブル OT', () => {
   })
 })
 
+it('GET /api/tags は全部のタグを名前の順で返す(条件の選び欄)', async () => {
+  const { moduleId } = await addModule('tags_list')
+  await create(moduleId, { title: 'a', tags: ['tl_b', 'tl_a'] })
+  const { tags } = await (await request('/api/tags')).json<{ tags: { id: number; name: string }[] }>()
+  const mine = tags.filter((t) => t.name.startsWith('tl_'))
+  expect(mine.map((t) => t.name)).toEqual(['tl_a', 'tl_b'])
+})
+
 describe('テーブル CD', () => {
   it('CD1 形が合わない → 400 invalid_body', async () => {
     const { moduleId } = await addModule('cd1')
@@ -259,7 +267,6 @@ describe('テーブル CD', () => {
       { op: 'eq', field: fx.f.kind, value: 'a' },
       { op: 'gte', field: 'created_at', value: '2026-1-01' },
       { op: 'gte', field: 'created_at', value: '2026-02-30' },
-      { op: 'gte', field: 'created_at', value: '0050-01-01' },
       { op: 'gte', field: 'created_at', value: 20260101 },
       { op: 'eq', field: fx.f.price, value: '10' },
       { op: 'eq', field: fx.f.memo, value: 10 },
@@ -277,7 +284,9 @@ describe('テーブル CD', () => {
     // 書ける日の両端(9999-12-31 の次の日の 0 時は日本時間なので 9999-12-31T15:00Z = 4 桁の年の文字のまま比べられる)
     expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gt', field: 'created_at', value: '9999-12-31' }) })).toEqual([])
     expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'lte', field: 'updated_at', value: '9999-12-31' }) })).toHaveLength(4)
-    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gte', field: 'created_at', value: '0100-01-01' }) })).toHaveLength(4)
+    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gte', field: 'created_at', value: '0000-01-01' }) })).toHaveLength(4)
+    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'lt', field: 'created_at', value: '0000-01-01' }) })).toEqual([])
+    expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'lte', field: 'created_at', value: '0050-01-01' }) })).toEqual([])
     for (const sortField of ['title', 'created_at', 'updated_at', String(fx.f.memo), String(fx.f.price), String(fx.f.star)])
       expect((await post({ moduleId: fx.moduleId, condition: and(), sortField })).status).toBe(200)
   })
@@ -367,7 +376,8 @@ describe('テーブル QS', () => {
     const me = await (await request('/api/me')).json<{ id: number }>()
     await sql('INSERT INTO user_hidden_module (user_id, module_id) VALUES (?, ?)', me.id, hidden.moduleId)
     expect(await hits({ condition: word })).toEqual([a])
-    // 入口が MCP(中から API を呼ぶ = via ヘッダー。Worker は外からのものを消すので、DO に直に送る)なら非表示を除かない
+    // 入口が MCP(中から API を呼ぶ = via ヘッダー。Worker は外からのものを消すので、DO に直に送る)なら非表示を除かない。
+    // ここは API の via による分かれだけを見る(MCP のツールが via を付けて呼ぶことは、search_records のテスト = 線 3A が見る)
     const viaMcp = await storeStub(env, CURRENT_STORE).fetch(
       new Request(`${ORIGIN}/api/records/query`, {
         method: 'POST',

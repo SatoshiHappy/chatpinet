@@ -4,8 +4,16 @@ import { z } from 'zod'
 import { read } from './run'
 
 const idRow = z.strictObject({ id: z.number() })
-/** id の並びを 1 行の JSON の配列で返す(数千の行を 1 行ずつ読んで schema に通すと CPU の時間が嵩むため = 基盤 §12) */
-const idsRow = z.strictObject({ ids: z.string() })
+/**
+ * id の並びを 1 行の JSON の配列で返す(数千の行を 1 行ずつ読んで schema に通すと CPU の時間が嵩むため = 基盤 §12)。
+ * 1 つの id は 16 桁まで(+ 区切り)なので、DO の文字の上限(8 MB)に当たるのは数十万件の後。値の文字は 1 行ずつ読む(fieldTextValues)
+ */
+const idsRow = z.strictObject({
+  ids: z
+    .string()
+    .transform((s) => JSON.parse(s) as unknown)
+    .pipe(z.array(z.number())),
+})
 
 /**
  * 母集団(テーブル QS の QS4・QS5)の id を並びの順で返す。moduleId = null は横断(廃止したモジュールを除き、hiddenFor のユーザーが非表示にしたモジュールも除く)。
@@ -52,10 +60,10 @@ export const fieldStateIds = read(
   idsRow,
   (moduleId: number | null, path: string, states: string[], blank: boolean) => [moduleId, path, JSON.stringify(states), blank ? 1 : 0],
 )
-/** text のフィールドの値(含むの判定は正規化してから呼び手が見る = §2 の 13) */
+/** text のフィールドの値(含むの判定は正規化してから呼び手が見る = §2 の 13)。値は 1 万字までありうるので 1 つの文字にまとめない */
 export const fieldTextValues = read(
-  `SELECT json_group_array(json_array(r.id, json_extract(r.vals, ?2))) AS pairs FROM record r WHERE ${SCOPE} AND json_type(r.vals, ?2) = 'text'`,
-  z.strictObject({ pairs: z.string() }),
+  `SELECT r.id, json_extract(r.vals, ?2) AS v FROM record r WHERE ${SCOPE} AND json_type(r.vals, ?2) = 'text'`,
+  z.strictObject({ id: z.number(), v: z.string() }),
   (moduleId: number | null, path: string) => [moduleId, path],
 )
 /** タイトルの一致(正規化しない完全一致) */
@@ -81,6 +89,8 @@ export const termLikeIds = read(
 
 // ---- 検査の読み(テーブル CD) ----
 
+/** 全部のタグ(条件の選び欄) */
+export const allTags = read('SELECT id, name FROM tag ORDER BY name, id', z.strictObject({ id: z.number(), name: z.string() }))
 /** 渡したタグの id のうち、あるもの */
 export const existingTagIds = read('SELECT id FROM tag WHERE id IN (SELECT value FROM json_each(?))', idRow, (ids: number[]) => [JSON.stringify(ids)])
 

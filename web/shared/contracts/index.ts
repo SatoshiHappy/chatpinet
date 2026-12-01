@@ -276,6 +276,8 @@ export const contracts = {
   },
   // テーブル QS(線 2A)。moduleId を省くと横断
   'POST /api/records/query': { body: lineShapes.query.body, response: json(lineShapes.query.response) },
+  // 条件のタグの選び欄(線 2A)。全部のタグを名前の順で
+  'GET /api/tags': { response: json(z.strictObject({ tags: z.array(z.strictObject({ id, name: z.string() })) })) },
   // テーブル SS(線 2A)。自分の保存条件だけ
   'GET /api/saved-searches': { response: json(lineShapes.savedSearches) },
   'POST /api/saved-searches': { body: lineShapes.newSavedSearch, response: json(lineShapes.defined, 201) },

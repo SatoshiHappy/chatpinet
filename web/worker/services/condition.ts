@@ -47,18 +47,25 @@ const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number']
 const FIELD_TARGET: Record<string, Target> = { text: 'text', integer: 'number', rating: 'number', tristate: 'tristate', enum: 'enum' }
 const fieldTarget = (type: string): Target => FIELD_TARGET[type] ?? 'none'
 
-/** YYYY-MM-DD の実在する日か(0 から 99 の年は Date.UTC が 1900 年代に読むので外れる) */
+/** YYYY-MM-DD の実在する日か(0000〜9999 年) */
 export function isDay(s: string): boolean {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return false
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
-  return d.toISOString().slice(0, 10) === s
+  return utcDay(Number(m[1]), Number(m[2]), Number(m[3])).toISOString().slice(0, 10) === s
+}
+
+/** UTC のその日の 0 時(Date.UTC は 0〜99 年を 1900 年代に読むので、年は setUTCFullYear で置く) */
+function utcDay(y: number, m: number, d: number): Date {
+  const date = new Date(0)
+  date.setUTCFullYear(y, m - 1, d)
+  return date
 }
 
 /** 日本時間のその日(+ addDays 日)の 0 時を UTC の ISO 8601 で(§2.8 の日付の値) */
 export function jstDayStart(day: string, addDays = 0): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
-  return new Date(Date.UTC(y, m - 1, d + addDays) - 9 * 3600_000).toISOString()
+  // 0000-01-01 の 0 時(日本時間)は -000001 年の UTC になる。'-' は数字より前なので、日時の列との文字の比べは日の順のまま
+  return new Date(utcDay(y, m, d + addDays).getTime() - 9 * 3600_000).toISOString()
 }
 
 /** 木の中のタグの id(検査の前に、あるものを読むため) */
@@ -177,9 +184,9 @@ function allTermsIds(t: Tx, value: string, column: 'all' | 'title' | 'body'): Se
 }
 
 const intersect = (a: ReadonlySet<number>, b: ReadonlySet<number>) => new Set([...a].filter((x) => b.has(x)))
-/** 葉の文の結果(1 行の JSON の id の配列)を集合に */
-const idList = (rows: { ids: string }[]) => JSON.parse(rows[0]?.ids ?? '[]') as number[]
-const ids = (rows: { ids: string }[]) => new Set(idList(rows))
+/** 葉の文の結果(集める文なので行はいつも 1 つ)の id */
+const idList = (rows: { ids: number[] }[]) => rows[0]?.ids ?? []
+const ids = (rows: { ids: number[] }[]) => new Set(idList(rows))
 
 /** 肯定の葉に当たるレコードの id(母集団の外を含みうる。積は呼び手が取る) */
 function positiveIds(t: Tx, leaf: Leaf, moduleId: number | null): Set<number> {
@@ -204,14 +211,14 @@ function positiveIds(t: Tx, leaf: Leaf, moduleId: number | null): Set<number> {
     case 'not_contains': {
       if (leaf.field === 'title' || leaf.field === 'body') return allTermsIds(t, leaf.value, leaf.field)
       const terms = splitTerms(leaf.value)
-      const pairs = JSON.parse(t.all(fieldTextValues(moduleId, valsPath(leaf.field as number)))[0]?.pairs ?? '[]') as [number, string][]
       return new Set(
-        pairs
-          .filter(([, raw]) => {
-            const v = normalizeText(raw)
+        t
+          .all(fieldTextValues(moduleId, valsPath(leaf.field as number)))
+          .filter((r) => {
+            const v = normalizeText(r.v)
             return terms.every((term) => v.includes(term))
           })
-          .map(([id]) => id),
+          .map((r) => r.id),
       )
     }
     case 'eq':

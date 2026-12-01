@@ -64,6 +64,7 @@ describe('契約', () => {
     await request('/api/records/query', json('POST', { moduleId, condition: { op: 'and', children: [] } }))
     const saved = await (await request('/api/saved-searches', json('POST', { name: 'contract_all', moduleId, condition: { op: 'and', children: [] } }))).json<{ id: number }>()
     await request('/api/saved-searches')
+    await request('/api/tags')
     await request(`/api/saved-searches/${saved.id}`, json('PATCH', { showOnHome: true }))
     await request(`/api/saved-searches/${saved.id}`, { method: 'DELETE' })
     await request(`/api/records/${id}`, json('DELETE', { baseVersion: 3 }))
