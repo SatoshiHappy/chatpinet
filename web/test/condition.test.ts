@@ -1,6 +1,8 @@
-// 条件木の形(データモデル §2.8・テーブル CD の CD1 の上限と空白・語の数)と検索語の語の分け方(§2 の 13)
-import { describe, expect, it } from 'vitest'
-import { condition, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX } from '../shared/contracts/condition'
+// 条件木の契約の形(データモデル §2.8 の上限・空白・語の数)と検索語の語の分け方(§2 の 13)の単体テスト。
+// テーブル CD の CD1 の行は、線 2A が API を通して test/query.test.ts で通す(ここは形の部品だけを見る)
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { z } from 'zod'
+import { condition, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, type ConditionGroup } from '../shared/contracts/condition'
 import { splitTerms, TERMS_MAX } from '../shared/normalize'
 
 /** 根から深さ depth の and の鎖(根 = 1。いちばん下は検索語の葉) */
@@ -19,9 +21,11 @@ describe('条件木の形', () => {
     expect(ok(chain(CONDITION_DEPTH_MAX))).toBe(true)
     expect(ok(chain(CONDITION_DEPTH_MAX + 1))).toBe(false)
   })
-  it('深さ 20,000 でも投げずに断る(zod の再帰の前に打ち切る)', () => {
+  it('深さ 20,000 でも投げずに断る(zod の再帰の前に打ち切る)。誤りの文は上限', () => {
     expect(() => condition.safeParse(chain(20_000))).not.toThrow()
-    expect(ok(chain(20_000))).toBe(false)
+    const r = condition.safeParse(chain(20_000))
+    expect(r.success).toBe(false)
+    expect(r.error?.issues.map((i) => i.message)).toContain(`深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで`)
   })
   it('節は 100 まで(101 は断る)', () => {
     expect(ok(wide(CONDITION_NODES_MAX - 1))).toBe(true)
@@ -42,6 +46,9 @@ describe('条件木の形', () => {
   it('整数の値は安全な整数まで(2^53 は形で断る)', () => {
     expect(ok(one({ op: 'eq', field: 1, value: Number.MAX_SAFE_INTEGER }))).toBe(true)
     expect(ok(one({ op: 'eq', field: 1, value: 2 ** 53 }))).toBe(false)
+  })
+  it('入力の型は ConditionGroup(画面が送る体を tsc が見る)', () => {
+    expectTypeOf<z.input<typeof condition>>().toEqualTypeOf<ConditionGroup>()
   })
   it('field の数字の文字は断る', () => {
     expect(ok(one({ op: 'eq', field: '1', value: 'x' }))).toBe(false)

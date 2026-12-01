@@ -44,15 +44,15 @@ type Leaf = z.output<typeof leaf>
 export type ConditionGroup = { op: 'and' | 'or'; children: ConditionNode[] }
 export type ConditionNode = ConditionGroup | Leaf
 
-const groupShape: z.ZodType<ConditionGroup> = z
+const groupShape: z.ZodType<ConditionGroup, ConditionGroup> = z
   .strictObject({
     op: z.enum(['and', 'or']),
-    get children(): z.ZodArray<z.ZodType<ConditionNode>> {
+    get children(): z.ZodArray<z.ZodType<ConditionNode, ConditionNode>> {
       return z.array(node)
     },
   })
   .refine((g) => g.op === 'and' || g.children.length > 0, '空の or')
-const node: z.ZodType<ConditionNode> = z.union([groupShape, leaf])
+const node: z.ZodType<ConditionNode, ConditionNode> = z.union([groupShape, leaf])
 
 /**
  * 深さ(根 = 1)と節の数が上限の中か(形を読む前の打ち切り)。zod の再帰の前に、繰り返しで数えて上限を超えたらすぐ止める
@@ -77,9 +77,19 @@ export function withinConditionLimits(root: unknown): boolean {
 /** 上限を超えた木の代わりに渡す値(どの形にも合わないので、木を読まずに形の誤り = CD1 になる) */
 const OVER_LIMITS = Symbol('over_limits')
 
-/** 条件木(根はグループ。and の children が空 = 全件) */
-export const condition = z.preprocess((v) => (withinConditionLimits(v) ? v : OVER_LIMITS), groupShape)
+/** 条件木(根はグループ。and の children が空 = 全件)。入力の型は ConditionGroup(画面が送る体を tsc が見る) */
+export const condition = z.preprocess((v: ConditionGroup, ctx) => {
+  if (withinConditionLimits(v)) return v
+  ctx.addIssue({ code: 'custom', message: `深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで` })
+  return OVER_LIMITS
+}, groupShape)
 
 /** 並びの対象(共通項目か、text・integer・rating のフィールドの id の 10 進の文字。並べられるかは CD3) */
-export const sortField = z.union([z.enum(['title', 'created_at', 'updated_at']), z.string().regex(/^[1-9]\d{0,15}$/)])
+export const sortField = z.union([
+  z.enum(['title', 'created_at', 'updated_at']),
+  z
+    .string()
+    .regex(/^[1-9]\d{0,15}$/)
+    .refine((v) => Number.isSafeInteger(Number(v)), '安全な整数でない'),
+])
 export const sortDirection = z.enum(['asc', 'desc'])
