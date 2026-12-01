@@ -21,7 +21,10 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedIndexedAccess": true
+    "noUncheckedIndexedAccess": true,
+
+    /* shadcn/ui の置き場(components.json の aliases) */
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src", "shared"]
 }

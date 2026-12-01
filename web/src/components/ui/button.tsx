@@ -1,0 +1,38 @@
+// ボタンの 4 種(docs の 仕様/見た目.md の「ボタン」)。shadcn/ui の Button(radix-nova)を写し、種類を規則の 4 つだけにした。
+// 画面から色・字・角・高さを上書きさせないため className と style を受けない(見た目.md の「部品」)
+import { cva, type VariantProps } from 'class-variance-authority'
+import { cn } from 'cn'
+import { Slot } from 'radix-ui'
+import type { ComponentProps } from 'react'
+
+const buttonVariants = cva(
+  // 押したときの沈み(動きを減らす設定では沈まない)・キーボードの焦点の輪
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-medium select-none transition-transform active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  {
+    variants: {
+      variant: {
+        // 主: 緑の地・白い字・高さ 56。1 画面に 1 つ(新しく作る・直す・保存)
+        primary: 'h-14 rounded-control bg-primary px-6 text-body text-primary-foreground',
+        // 控えめ: 薄緑の地・緑の字・高さ 44(検索・複製)
+        tonal: 'h-11 rounded-control bg-secondary px-4 text-label text-secondary-foreground',
+        // 字: 地なし・緑の字(取り消し・補足)
+        text: 'h-11 px-1 text-label text-primary',
+        // アイコン: 地なし・主の字・44 の丸(戻る・…)。名前は aria-label で付ける
+        icon: 'size-11 rounded-full text-foreground',
+      },
+    },
+  },
+)
+
+type Props = Omit<ComponentProps<'button'>, 'className' | 'style'> &
+  Required<VariantProps<typeof buttonVariants>> & {
+    /** 子の要素(リンクなど)をボタンの見た目で描く */
+    asChild?: boolean
+  }
+
+function Button({ variant, asChild = false, ...props }: Props) {
+  const Comp = asChild ? Slot.Root : 'button'
+  return <Comp data-slot="button" data-variant={variant} className={cn(buttonVariants({ variant }))} {...props} />
+}
+
+export { Button }

@@ -1,21 +1,53 @@
-/* 色・字の量はこのトークンだけを使う(色の値は要求.md の R7 の仮の値。承認前) */
+/* 色・字の大きさ・角はこのトークンだけを使う(値と使い方の正本 = docs の 仕様/見た目.md。配色と比率は 2026-12-02 利用者の確定) */
+/* Tailwind は theme と utilities だけを読む(preflight を入れない = 今の画面の見た目を変えない。全画面の載せ替えで入れる) */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f8fbf9, #121513);
-  --surface: light-dark(#ffffff, #1c221e);
-  --fg: light-dark(#202522, #e8ece9);
-  --muted: light-dark(#66716a, #9aa69e);
-  --line: light-dark(#e5ebe7, #323d36);
-  /* 入力欄・選択の枠(境界線より濃い) */
-  --line-strong: light-dark(#858f88, #7a857e);
-  --accent: light-dark(#246747, #7cc093);
-  --accent-fg: light-dark(#ffffff, #0e1a13);
-  --danger: light-dark(#a8321f, #f2a090);
+  --bg: light-dark(#ffffff, #1c221e); /* 白(地) */
+  --surface: light-dark(#ffffff, #1c221e); /* 今の画面の面(載せ替えで --bg にまとめる) */
+  --soft: light-dark(#e8f5ec, #1f3127); /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・印 */
+  --fg: light-dark(#202522, #e8ece9); /* 主の字 */
+  --muted: light-dark(#66716a, #9aa69e); /* 補助の字 */
+  --line: light-dark(#e5ebe7, #323d36); /* 区切りの線 */
+  --line-strong: light-dark(#8a958e, #7a857e); /* 入力欄の枠 */
+  --accent: light-dark(#246747, #7cc093); /* 緑: 主ボタンの地・緑の字 */
+  --accent-fg: light-dark(#ffffff, #0e1a13); /* 主ボタンの上の字 */
+  --danger: light-dark(#a8321f, #f2a090); /* 危険の字 */
   --radius: 10px;
   --target-size: 44px;
   accent-color: var(--accent);
   font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
   line-height: 1.5;
+}
+
+/* Tailwind の名前(bg-primary・text-label・rounded-control など)は上のトークンだけを指す。既定の色・字の大きさ・角は消す(見た目.md の外の値を使わせない) */
+@theme inline {
+  --color-*: initial;
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-fg);
+  --color-secondary: var(--soft);
+  --color-secondary-foreground: var(--accent);
+  --color-muted-foreground: var(--muted);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--accent);
+  --text-*: initial;
+  --text-num: 40px;
+  --text-title: 32px;
+  --text-head: 20px;
+  --text-body: 17px;
+  --text-label: 15px;
+  --text-note: 13px;
+  --radius-*: initial;
+  --radius-surface: 24px;
+  --radius-control: 16px;
+  --radius-full: calc(infinity * 1px);
 }
 body {
   margin: 0;

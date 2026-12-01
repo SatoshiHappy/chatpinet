@@ -169,11 +169,60 @@
                   "**/worker"
                 ],
                 "message": "画面と shared は Worker を読まない(画面の束に Worker のコードを入れない)(基盤 §9 の置き場と依存の向き)"
+              },
+              {
+                "group": [
+                  "radix-ui",
+                  "radix-ui/**",
+                  "vaul",
+                  "vaul/**",
+                  "sonner",
+                  "sonner/**"
+                ],
+                "message": "部品のライブラリ(radix-ui・vaul・sonner)は src/components/ui/ の中だけで読む。画面はその部品を使う(docs の 仕様/見た目.md の「部品」)"
               }
             ]
           }
         ],
         "typescript/no-import-type-side-effects": "error"
+      }
+    },
+    {
+      "files": [
+        "src/components/ui/**/*.ts",
+        "src/components/ui/**/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/shared/contracts",
+                  "**/shared/contracts/index"
+                ],
+                "message": "契約は型だけ読む(import type。zod を画面の束に入れない)。パスの部品は shared/contracts/paths(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "zod",
+                  "zod/**"
+                ],
+                "message": "画面と shared の計算は zod を値で読まない(画面の束に入れない)(基盤 §9 の置き場と依存の向き)",
+                "allowTypeImports": true
+              },
+              {
+                "group": [
+                  "**/worker/**",
+                  "**/worker"
+                ],
+                "message": "画面と shared は Worker を読まない(画面の束に Worker のコードを入れない)(基盤 §9 の置き場と依存の向き)"
+              }
+            ]
+          }
+        ]
       }
     },
     {
