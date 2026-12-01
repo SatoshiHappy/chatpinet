@@ -67,9 +67,10 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
     if ('children' in n) return { op: n.op, children: n.children.map(walk) }
     if (!('field' in n)) {
       if (n.op === 'text') return n
-      tagNames.add(n.value)
+      const name = n.value.trim() // 書くときと同じく前後の空白を除く(shared/field-types.ts の tagName)
+      tagNames.add(name)
       const node = { op: n.op, tagId: 0 }
-      leaves.push({ node, name: n.value })
+      leaves.push({ node, name })
       return node
     }
     const field = fieldOf(n.field)
@@ -101,6 +102,9 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
   }
   return { condition, sortField: sortId }
 }
+
+/** 条件木がフィールドを指すか(保存条件のモジュールを替えるときの検査) */
+const usesFields = (n: ConditionNode): boolean => ('children' in n ? n.children.some(usesFields) : 'field' in n && typeof n.field === 'number')
 
 /** id の条件木を名前に直す(保存条件の一覧)。廃止したフィールド・選択肢も名前で出す(保存した条件は有効のまま = §2 の 9) */
 function toNamedCondition(defs: Defs, tags: Map<number, string>, n: ConditionNode): unknown {
@@ -243,6 +247,11 @@ export function registerSearchTools(server: McpServer, call: Call) {
       const defs = await Defs.load(call)
       const m = module === undefined || module === null ? module : defs.module(module, { archived: false }) // MN1
       const s = await savedSearchNamed(defs, savedSearch) // MN10
+      // モジュールを替えるのに、今の条件か並びが前のモジュールのフィールドを指したままなら、送り直させる(API は直した後の全体を検査して断る = テーブル SS)
+      if (m !== undefined && (m?.id ?? null) !== s.moduleId) {
+        const stale = [...(condition === undefined && usesFields(s.condition) ? ['condition'] : []), ...(sortField === undefined && s.sortField !== null && !SORT_COMMON.includes(s.sortField) ? ['sortField'] : [])]
+        if (stale.length > 0) refuse('invalid_arguments', { arguments: stale }, 'モジュールを替えるときは、新しいモジュールのフィールドで condition(と sortField)も送る')
+      }
       // 名前の条件と並びは、直した後のモジュールのフィールドで引く
       const target = m === undefined ? (s.moduleId === null ? null : defs.moduleById(s.moduleId)) : m
       const c = condition === undefined && sortField === undefined ? null : await toIdCondition(call, defs, target, condition ?? { op: 'and', children: [] }, sortField)

@@ -14,7 +14,8 @@ const nameArg = z.string().describe('英小文字・数字・_(先頭は英小�
 const blockArg = z.string().describe('置くブロックの名前(画面の見出し)。無ければ末尾に作る')
 
 /** ブロックを名前で引き、無ければ末尾に作る(MN7。後の書き込みが断られてもブロックは残る = 代償) */
-async function blockId(call: Call, defs: Defs, m: Mod, name: string): Promise<number> {
+async function blockId(call: Call, defs: Defs, m: Mod, raw: string): Promise<number> {
+  const name = raw.trim() // API が名前の前後の空白を除いて持つので、引くときも除く
   const b = m.blocks.find((x) => x.name === name)
   if (b) return b.id
   return okBody<{ id: number }>(defs, await call(pathOf('POST /api/modules/:moduleId/blocks', { moduleId: m.id }), { method: 'POST', json: { name } })).id
@@ -146,8 +147,9 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
     tool(async ({ module, field, block, ...patch }) => {
       const defs = await Defs.load(call)
       const m = defs.module(module, { archived: true })
-      const blockIdValue = block === undefined || block === null ? block : await blockId(call, defs, m, block)
+      // フィールドを先に引く(無い名前で断るときにブロックを作らない。MN7 の代償は、後のフィールドの書き込みが断られたときだけ)
       const f = defs.definedField(m, field)
+      const blockIdValue = block === undefined || block === null ? block : await blockId(call, defs, m, block)
       okBody(defs, await call(pathOf('PATCH /api/fields/:fieldId', { fieldId: f.id }), { method: 'PATCH', json: { ...patch, blockId: blockIdValue } }))
       const after = await Defs.load(call)
       return { field: after.describeField(after.fieldById(f.id) ?? f) }

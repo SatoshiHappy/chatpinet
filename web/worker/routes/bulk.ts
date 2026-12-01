@@ -28,8 +28,10 @@ async function sha256Hex(text: string) {
 
 export const bulkRoutes = [
   route('POST /api/modules/:moduleId/records/bulk', async (c, { params, body }) => {
-    // hash は tx の外で作る(tx の callback は同期)。体 = モジュールの id と件の並び(リクエスト ID は含めない)
-    const bodyHash = await sha256Hex(canonicalJson({ moduleId: params.moduleId, records: body.records }))
+    // hash は tx の外で作る(tx の callback は同期)。体 = モジュールの id と件の並び(リクエスト ID は含めない)。
+    // 省いた値は書くときと同じ既定の値で埋めてから比べる(省くのと空を送るのは同じ依頼 = BK2)
+    const records = body.records.map((r) => ({ title: r.title, body: r.body ?? '', vals: r.vals, notes: r.notes ?? {}, tags: r.tags ?? [], refs: r.refs ?? {} }))
+    const bodyHash = await sha256Hex(canonicalJson({ moduleId: params.moduleId, records }))
     const userId = c.get('user').id
     const actor = actorOf(c)
     return transact(c.get('db'), (t) => {
@@ -45,14 +47,8 @@ export const bulkRoutes = [
       // 全部の件を見る(断った件の後も続ける。断りを返せば書いた件も全部戻る = BK5)
       const refused: InvalidRecordsDetail['records'] = []
       const written: { id: number; version: number }[] = []
-      body.records.forEach((r, index) => {
-        const w = writeRecord(
-          t,
-          { kind: 'create', moduleId: params.moduleId },
-          { title: r.title, body: r.body ?? '', vals: r.vals, notes: r.notes ?? {}, tags: r.tags ?? [], refs: r.refs ?? {} },
-          actor,
-          now,
-        )
+      records.forEach((r, index) => {
+        const w = writeRecord(t, { kind: 'create', moduleId: params.moduleId }, r, actor, now)
         if (w.ok) written.push(w.value)
         else refused.push(w.detail === undefined ? { index, error: w.error } : { index, error: w.error, detail: w.detail })
       })

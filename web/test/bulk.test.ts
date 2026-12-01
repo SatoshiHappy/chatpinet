@@ -45,6 +45,11 @@ describe('テーブル BK', () => {
     const again = await bulk(moduleId, { records: [{ tags: ['x'], vals: { [String(fieldIds.area)]: '赤坂' }, title: 'a' }, { vals: {}, title: 'b' }], requestId: 'bk2-1' })
     expect(again.status).toBe(201)
     expect(await again.json()).toEqual(firstBody)
+    // 省いた値と空の値(body・notes・refs・tags)は同じ依頼
+    const filled = { ...body, records: body.records.map((r) => ({ body: '', notes: {}, refs: {}, tags: [], ...r })) }
+    const third = await bulk(moduleId, filled)
+    expect(third.status).toBe(201)
+    expect(await third.json()).toEqual(firstBody)
     expect(await countOf(moduleId)).toBe(2)
   })
 

@@ -26,6 +26,7 @@ const HINTS: Partial<Record<string, string>> = {
   version_conflict: '読んだ後にレコードが変わった。get_record(消したレコードは list_revisions)で今の version を読み直し、内容を確かめてからやり直す',
   unknown_field: 'フィールドを足さず、fields の中から同じ意味のものを選び直す。どれにも当たらない値は本文(body)に書く。足すのは利用者が頼んだときだけ(add_field)',
   duplicate_name: '同じ名前が既にある(廃止したものを含む)。廃止したものなら、足さずに update_* で archived: false にして使う',
+  invalid_condition: 'detail の issues の path(条件木の中の場所)の葉を、reason に合わせて直す(op_not_allowed = その型に使えない演算子・invalid_value = 型に合わない値)',
 }
 const hintOf = (error: string) => HINTS[error]
 

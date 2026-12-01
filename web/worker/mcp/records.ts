@@ -180,7 +180,7 @@ export function registerRecordTools(server: McpServer, call: Call) {
       const defs = await Defs.load(call)
       const params = new URLSearchParams()
       if (module !== undefined) params.set('moduleId', String(defs.module(module, { archived: true }).id)) // MN2
-      if (query !== undefined) params.set('q', query)
+      if (query !== undefined && query.trim() !== '') params.set('q', query) // 空白だけは絞らない(全部)
       if (limit !== undefined) params.set('limit', String(limit))
       if (offset !== undefined) params.set('offset', String(offset))
       const out = okBody<Res<'GET /api/deleted-records'>>(defs, await call(`${pathOf('GET /api/deleted-records', {})}?${params}`))

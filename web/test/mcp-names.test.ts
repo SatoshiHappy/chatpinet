@@ -96,6 +96,9 @@ describe('テーブル MN', () => {
     expect(await ok('update_field', { module: 'mn7', field: 'area', block: '場所' })).toMatchObject({ field: { block: '場所' } })
     expect(await ok('update_field', { module: 'mn7', field: 'area', block: null })).toMatchObject({ field: { name: 'area' } })
     expect((await refused('add_field', { module: 'mn7', name: 'memo', label: 'x', type: 'text', block: '残る' })).error).toBe('duplicate_name')
+    // 無いフィールドで断るときは作らない・前後の空白を除いて既にあるブロックを引く
+    expect((await refused('update_field', { module: 'mn7', field: 'nothing', block: '作らない' })).error).toBe('unknown_field')
+    expect(await ok('update_field', { module: 'mn7', field: 'memo', block: ' 場所 ' })).toMatchObject({ field: { block: '場所' } })
     const { modules } = await (await request('/api/modules')).json<{ modules: { id: number; blocks: { name: string }[] }[] }>()
     expect(modules.find((m) => m.id === moduleId)?.blocks.map((b) => b.name)).toEqual(['新しい', '場所', '残る'])
   })
@@ -108,7 +111,10 @@ describe('テーブル MN', () => {
     expect(await ok('get_record', { id })).toMatchObject({ tags: ['mn8_new', 'mn8_new2'] })
   })
 
-  it('MN9 条件木の無いタグ → unknown_tag', async () => {
+  it('MN9 条件木の無いタグ → unknown_tag(名前は書くときと同じく前後の空白を除いて引く)', async () => {
+    await addModule('mn9')
+    const { id } = await ok<Created>('create_record', { module: 'mn9', title: 't', tags: [' mn9_tag '] })
+    expect((await ok<Found>('search_records', { module: 'mn9', condition: where({ op: 'tag', value: ' mn9_tag ' }) })).records.map((r) => r.id)).toEqual([id])
     expect(await refused('search_records', { condition: where({ op: 'tag', value: 'mn9_nothing' }, { op: 'not_tag', value: 'mn9_nothing2' }) })).toMatchObject({
       error: 'unknown_tag',
       detail: { unknown: ['mn9_nothing', 'mn9_nothing2'] },

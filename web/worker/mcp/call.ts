@@ -1,7 +1,7 @@
 // MCP のツールの土台: 画面の API を DO の中から同じ人で呼ぶ・ツールの応答と断りの形(データモデル §2.14)
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Context, Hono } from 'hono'
-import type { ErrorCode } from '../../shared/errors'
+import type { ErrorCode, McpOnlyErrorCode } from '../../shared/errors'
 import { STORE_USER_HEADER, VIA_HEADER } from '../http/via'
 import type { AppEnv } from '../types'
 
@@ -16,16 +16,20 @@ export function caller(api: Hono<AppEnv>, c: Context<AppEnv>): Call {
     if (init.json !== undefined) headers.set('content-type', 'application/json')
     const res = await api.request(`${origin}${path}`, { method: init.method ?? 'GET', headers, body: init.json === undefined ? undefined : JSON.stringify(init.json) }, c.env)
     const raw = await res.text()
-    // 中の API は JSON を返す(誤りの応答も)。読めなければ投げる(SDK がツールの誤りにする)
-    return { status: res.status, body: raw === '' ? null : (JSON.parse(raw) as unknown) }
+    if (raw === '') return { status: res.status, body: null }
+    // 中の API は JSON を返す(誤りの応答も)。読めなければ状態の番号と本文の頭を付けて断る
+    let body: unknown
+    try {
+      body = JSON.parse(raw)
+    } catch {
+      refuse('internal', { status: res.status, body: raw.slice(0, 500) })
+    }
+    return { status: res.status, body }
   }
 }
 
-/**
- * MCP の断りのコード。API の誤りのコードに、名前を id に直すときの断り(テーブル MN)と引数の組み合わせの断り(テーブル SR)を足したもの。
- * HTTP の状態の番号を持たない(ツールの応答の isError で返す)
- */
-export type McpErrorCode = ErrorCode | 'unknown_module' | 'unknown_option' | 'unknown_tag' | 'unknown_saved_search' | 'invalid_arguments'
+/** MCP の断りのコード = API の誤りのコードと、MCP だけのコード(どちらも shared/errors.ts の目録) */
+export type McpErrorCode = ErrorCode | McpOnlyErrorCode
 
 const textResult = (payload: unknown, isError: boolean): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(payload) }], isError })
 

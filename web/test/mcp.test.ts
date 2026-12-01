@@ -115,6 +115,7 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
     expect(await ok('delete_record', { id, baseVersion: 1 })).toEqual({ id, version: 2 })
     expect((await refused('get_record', { id })).error).toBe('not_found')
     expect(await ok('list_deleted_records', { module: 'mcp_rev', query: 'はじめ' })).toMatchObject({ total: 1, records: [{ id, module: 'mcp_rev', title: 'はじめ' }] })
+    expect(await ok('list_deleted_records', { module: 'mcp_rev', query: ' ' })).toMatchObject({ total: 1 }) // 空白だけは絞らない
 
     const list = await ok<{ revisions: unknown[] }>('list_revisions', { id })
     expect(list).toMatchObject({ id, module: 'mcp_rev', version: 2, deleted: true })
@@ -361,6 +362,8 @@ describe('search_records の条件木', () => {
     const listed = (await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'mcp_ss1')
     expect(listed).toEqual({ name: 'mcp_ss1', module: 'mcp_ss', condition: cond, sortField: 'area', sortDirection: 'desc', showOnHome: true, homeCount: 3 })
     expect((await ok<Found>('search_records', { savedSearch: 'mcp_ss1' })).total).toBe(1)
+    // モジュールだけを替えると、前のモジュールのフィールドを指す条件と並びが残るので断る
+    expect(await refused('update_saved_search', { savedSearch: 'mcp_ss1', module: null })).toMatchObject({ error: 'invalid_arguments', detail: { arguments: ['condition', 'sortField'] } })
     expect(await ok('update_saved_search', { savedSearch: 'mcp_ss1', name: 'mcp_ss2', module: null, condition: where({ op: 'text', value: 'x' }), sortField: 'updated_at' })).toEqual({ savedSearch: 'mcp_ss2' })
     expect((await ok<{ savedSearches: { name: string }[] }>('list_saved_searches', {})).savedSearches.find((s) => s.name === 'mcp_ss2')).toMatchObject({ module: null })
     expect(await ok('delete_saved_search', { savedSearch: 'mcp_ss2' })).toEqual({ deleted: 'mcp_ss2' })
