@@ -14,7 +14,7 @@
 import { z } from 'zod'
 import { contracts, lineShapes } from '../../shared/contracts'
 import { revisionSnapshot } from '../../shared/contracts/snapshot'
-import { TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
+import { NOTE_MAX, TAG_NAME_MAX, TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
 
 export const V1_FILES = ['modules', 'blocks', 'fields', 'tags', 'records', 'saved_searches'] as const
 export type V1FileName = (typeof V1_FILES)[number]
@@ -127,33 +127,33 @@ export function convertV1(files: V1Files, now: string): Converted {
     moduleIds.set(row.name, row.id)
     tables.module.push({ id: row.id, name: row.name, label: row.label, description: '', category: row.category, sort_order: row.sort_order, archived_at: archived, created_at: created, updated_at: updated })
   }
+  /** モジュールの中の名前のキー(ブロックとフィールド) */
+  const key = (moduleId: number, name: string) => `${moduleId}\u0000${name}`
   const moduleOf = (name: string, where: string) => moduleIds.get(name) ?? bad(where, `モジュール ${name} が modules.jsonl に無い(か通らなかった)`)
 
   // ---- ブロック ----
   const blockIds = new Map<string, number>()
-  const blockKey = (moduleId: number, name: string) => `${moduleId}\u0000${name}`
   for (const { where, row } of lines('blocks', v1Rows.blocks)) {
     const moduleId = moduleOf(row.module, `${where}.module`)
     const okDef = passes(lineShapes.updateBlock, { name: row.name, sortOrder: row.sort_order }, where)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (moduleId === null || !okDef || !created || !updated) continue
-    blockIds.set(blockKey(moduleId, row.name), row.id)
+    blockIds.set(key(moduleId, row.name), row.id)
     tables.block.push({ id: row.id, module_id: moduleId, name: row.name, sort_order: row.sort_order, created_at: created, updated_at: updated })
   }
 
   // ---- フィールド(選択肢の行は、レコードの値を見た後に作る) ----
   const fields = new Map<string, FieldInfo>() // キー = モジュールの id + フィールドの name
-  const fieldKey = (moduleId: number, name: string) => `${moduleId}\u0000${name}`
   const enumFields: { info: FieldInfo; created: string; updated: string }[] = []
   for (const { where, row } of lines('fields', v1Rows.fields)) {
     const moduleId = moduleOf(row.module, `${where}.module`)
-    const blockId = moduleId === null ? undefined : blockIds.get(blockKey(moduleId, row.block))
+    const blockId = moduleId === null ? undefined : blockIds.get(key(moduleId, row.block))
     if (moduleId !== null && blockId === undefined) fail(`${where}.block`, `ブロック ${row.block} が blocks.jsonl に無い(か通らなかった)`)
     const okDef = passes(lineShapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
     const okType = V1_TYPES.has(row.type) || fail(`${where}.type`, `型 ${row.type} は移せない`)
     const okConfig = okType && passes(row.type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
-    const choices = row.type === 'enum' && okConfig ? v1EnumConfig.parse(row.config).choices : []
+    const choices = (row.type === 'enum' && okConfig && v1EnumConfig.safeParse(row.config).data?.choices) || []
     const okChoices = choices.every((label, i) => passes(lineShapes.newOption, { label }, `${where}.config.choices[${i}]`))
     const archived = isoOrNull(row.archived_at, `${where}.archived_at`)
     const created = iso(row.created_at, `${where}.created_at`)
@@ -161,7 +161,7 @@ export function convertV1(files: V1Files, now: string): Converted {
     if (moduleId === null || blockId === undefined || !okDef || !okConfig || !okChoices || archived === undefined || !created || !updated) continue
     const config: FieldConfig = row.type === 'enum' ? { multiple: false } : {}
     const info: FieldInfo = { id: row.id, moduleId, type: row.type, config, choices }
-    fields.set(fieldKey(moduleId, row.name), info)
+    fields.set(key(moduleId, row.name), info)
     if (row.type === 'enum') enumFields.push({ info, created, updated })
     tables.field.push({
       id: row.id,
@@ -183,7 +183,7 @@ export function convertV1(files: V1Files, now: string): Converted {
   // ---- タグ ----
   const tagIds = new Map<string, number>()
   for (const { where, row } of lines('tags', v1Rows.tags)) {
-    const okName = tagName(row.name) === row.name || fail(`${where}.name`, `タグの名前に使えない(空・カンマ・前後の空白・101 文字以上): ${row.name}`)
+    const okName = tagName(row.name) === row.name || fail(`${where}.name`, `タグの名前に使えない(空・カンマ・前後の空白・${TAG_NAME_MAX + 1} 文字以上): ${row.name}`)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (!okName || !created || !updated) continue
@@ -198,7 +198,7 @@ export function convertV1(files: V1Files, now: string): Converted {
     const moduleId = moduleIds.get(row.module)
     if (moduleId === undefined) continue
     for (const [name, value] of Object.entries(row.values)) {
-      const f = fields.get(fieldKey(moduleId, name))
+      const f = fields.get(key(moduleId, name))
       if (f?.type !== 'enum' || typeof value !== 'string' || f.choices.includes(value)) continue
       const list = extras.get(f.id) ?? []
       if (!list.includes(value)) list.push(value)
@@ -206,8 +206,9 @@ export function convertV1(files: V1Files, now: string): Converted {
     }
   }
   const optionIds = new Map<number, Map<string, number>>() // フィールドの id → ラベル → 選択肢の id
+  const optionIdSets = new Map<number, ReadonlySet<number>>() // フィールドの id → 選択肢の id(値の検査に渡す)
   let nextOption = 1
-  for (const { info, created, updated } of [...enumFields].sort((a, b) => a.info.id - b.info.id)) {
+  for (const { info, created, updated } of enumFields.sort((a, b) => a.info.id - b.info.id)) {
     const byLabel = new Map<string, number>()
     const extra = extras.get(info.id) ?? []
     const labels = [...info.choices.map((label) => ({ label, archived: false })), ...extra.map((label) => ({ label, archived: true }))]
@@ -218,6 +219,7 @@ export function convertV1(files: V1Files, now: string): Converted {
       nextOption++
     })
     optionIds.set(info.id, byLabel)
+    optionIdSets.set(info.id, new Set(byLabel.values()))
   }
 
   // ---- レコード(移した時点の内容で、履歴を version 1・import の 1 行) ----
@@ -232,24 +234,23 @@ export function convertV1(files: V1Files, now: string): Converted {
     let okValues = true
     const vals: Record<string, unknown> = {}
     for (const [name, value] of Object.entries(row.values)) {
-      const f = fields.get(fieldKey(moduleId, name))
+      const f = fields.get(key(moduleId, name))
       if (!f) {
         okValues = fail(`${where}.values.${name}`, 'そのモジュールのフィールドに無い(か通らなかった)')
         continue
       }
       if (value === null) continue // 未記入(§2 の 6)
       const stored = f.type === 'enum' ? (typeof value === 'string' ? optionIds.get(f.id)?.get(value) : undefined) : value
-      const options = new Set(optionIds.get(f.id)?.values() ?? [])
-      if (stored === undefined || !validValue(f.type, f.config, stored, { optionIds: options })) okValues = fail(`${where}.values.${name}`, `型 ${f.type} の値に合わない: ${JSON.stringify(value)}`)
+      if (stored === undefined || !validValue(f.type, f.config, stored, { optionIds: optionIdSets.get(f.id) ?? new Set() })) okValues = fail(`${where}.values.${name}`, `型 ${f.type} の値に合わない: ${JSON.stringify(value)}`)
       else vals[String(f.id)] = stored
     }
     const notes: Record<string, string> = {}
     for (const [name, value] of Object.entries(row.notes)) {
-      const f = fields.get(fieldKey(moduleId, name))
+      const f = fields.get(key(moduleId, name))
       if (!f) okValues = fail(`${where}.notes.${name}`, 'そのモジュールのフィールドに無い(か通らなかった)')
       else if (value === null || value === '') continue // 空はキーを消す(VL18)
       else if (validNote(value)) notes[String(f.id)] = value
-      else okValues = fail(`${where}.notes.${name}`, '補足は 2,000 文字までの文字')
+      else okValues = fail(`${where}.notes.${name}`, `補足は ${NOTE_MAX.toLocaleString('en-US')} 文字までの文字`)
     }
     const recordTagIds: number[] = []
     for (const name of new Set(row.tags)) {

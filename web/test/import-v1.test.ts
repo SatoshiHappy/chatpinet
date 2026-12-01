@@ -9,7 +9,7 @@ import { snapshotSchema, type Snapshot } from '../worker/db/store'
 import { STORE_USER_HEADER } from '../worker/http/via'
 import { storeStub } from '../worker/store'
 import { queryIn } from './db'
-import { blankImport, json } from './helpers'
+import { blankImport, json, ORIGIN } from './helpers'
 
 const T0 = '2026-08-30T00:00:00Z'
 const T1 = '2026-09-01T12:34:56.789012+09:00'
@@ -82,8 +82,8 @@ async function call(name: string, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   headers.set(STORE_USER_HEADER, 'alice@example.com')
   headers.set(CONTRACT_VERSION_HEADER, CONTRACT_VERSION)
-  headers.set('origin', 'http://chatpinet.test')
-  return storeStub(env, name).fetch(new Request(`http://chatpinet.test${path}`, { ...init, headers }))
+  headers.set('origin', ORIGIN)
+  return storeStub(env, name).fetch(new Request(`${ORIGIN}${path}`, { ...init, headers }))
 }
 
 describe('v1 の書き出しを取り込む(データモデル §4)', () => {

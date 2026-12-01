@@ -21,7 +21,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 /** web/ からのパスの TS を読む(Worker のファイルの import.meta.glob をそのまま通す。設定のファイルは読まない = Cloudflare の部品を通さない) */
 const load = async (path) => (await runnerImport(join(root, path), { configFile: false, root, logLevel: 'error' })).module
 
-const { storeNumber } = await load('worker/domain/store.ts')
+const { importFileFromV1, storeNumber, V1_FILES } = await load('scripts/import-v1/local.ts')
 const [dirArg, name] = process.argv.slice(2)
 if (!dirArg || !name || storeNumber(name) === null) {
   console.error('使い方: npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)>')
@@ -37,9 +37,6 @@ if (!isAbsolute(outDir)) {
   process.exit(2)
 }
 
-const { V1_FILES } = await load('scripts/import-v1/convert.ts')
-const { importFileFromV1 } = await load('scripts/import-v1/local.ts')
-
 const files = Object.fromEntries(V1_FILES.map((f) => [f, readFileSync(join(dir, `${f}.jsonl`), 'utf8')]))
 const now = new Date().toISOString()
 const { converted, snapshot, counts } = await importFileFromV1(files, now)
@@ -49,13 +46,13 @@ if (snapshot === null) {
   for (const i of converted.issues) console.error(`  ${i.at}\t${i.message}`)
   process.exitCode = 1
 } else {
-  // 家族の記録なので、持ち主だけが読める形で作る(umask は上で 077)。前からあるファイルは置き換える(同じ置き場の一時のファイルに書いてから rename =
+  // 家族の記録なので、持ち主だけが読める形で作る(umask 077 = 置き場は 0700・ファイルは 0600)。前からあるファイルは置き換える(同じ置き場の一時のファイルに書いてから rename =
   // 書いている間も前のファイルの権限で読ませない)。作る置き場は 0700。前からある置き場の権限は変えない(ほかの物が使う置き場を壊さない)
-  mkdirSync(outDir, { recursive: true, mode: 0o700 })
+  mkdirSync(outDir, { recursive: true })
   const out = join(outDir, `${name}.json`)
   const tmp = join(outDir, `.${name}.json.${process.pid}.tmp`)
   try {
-    writeFileSync(tmp, JSON.stringify(snapshot), { mode: 0o600, flag: 'wx' })
+    writeFileSync(tmp, JSON.stringify(snapshot), { flag: 'wx' })
     renameSync(tmp, out)
   } finally {
     rmSync(tmp, { force: true }) // 書けなかったときに家族の記録の一時のファイルを残さない(誤りはそのまま投げる)

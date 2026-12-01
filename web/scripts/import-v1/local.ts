@@ -9,6 +9,10 @@ import { isPrefix } from '../../worker/domain/store'
 import { convertV1, type Converted, type V1Files } from './convert'
 import { buildSnapshot } from './snapshot'
 
+// スクリプト(index.mjs)は、このファイルだけを読む(Vite の runnerImport を 1 回にする)
+export { V1_FILES } from './convert'
+export { storeNumber } from '../../worker/domain/store'
+
 /** 注釈・空白・; を除いた文字(空なら文が無い) */
 const withoutComments = (sql: string) => sql.replace(/--[^\n]*|\/\*[\s\S]*?\*\/|[\s;]/g, '')
 
