@@ -117,7 +117,7 @@ function Actions({ record }: { record: RecordDetail }) {
   /**
    * 消せた後(もう消されていた = DL2 も、消したいという結果は同じなので同じに扱う)は一覧へ移る。
    * 待つのは、移る先のモジュールの一覧の読み直し(今の画面に出ていないので既定では読み直されず、古い一覧で消したレコードを押せてしまう)と、
-   * 出ている読み(指していたレコード)だけ。検索は読み直しを始めて待たない。ほかのモジュールの一覧は古い印だけを付ける(消したレコードは出ない)。
+   * 出ている読み(指していたレコード)だけ。検索は読み直しを始めて待たない。ほかのモジュールの一覧は触らない(消したレコードはそのモジュールの一覧にしか出ない)。
    * 消したレコードの読みは読み直さずに捨てる(読み直すと 404 を出すため)
    */
   const gone = async () => {
@@ -137,7 +137,12 @@ function Actions({ record }: { record: RecordDetail }) {
     onError: async (e) => {
       if (!(e instanceof ApiError)) return
       if (e.body?.error === 'not_found') await gone()
-      else if (e.body?.error === 'version_conflict') await client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
+      else if (e.body?.error === 'version_conflict') {
+        await client.invalidateQueries({ queryKey: ['GET /api/records/:recordId', record.id] })
+        // 直された後に消されていたら(読み直しが 404)、消せた時と同じ
+        const read = client.getQueryState(['GET /api/records/:recordId', record.id])
+        if (read?.error instanceof ApiError && read.error.body?.error === 'not_found') await gone()
+      }
     },
   })
   return (
