@@ -185,7 +185,7 @@
                 "group": [
                   "cn/**"
                 ],
-                "message": "cn の設定や中の関数(cn/config・cn/engine)は src/components/ui/cn.ts だけで読む。画面は components/ui/cn.ts の cn を使う(styles.css の独自の名前を知らせてある)"
+                "message": "cn の設定や中の関数(cn/config・cn/engine)は src/components/ui の中だけで読む。画面は components/ui/cn.ts の cn を使う(styles.css の独自の名前を知らせてある)"
               }
             ],
             "paths": [

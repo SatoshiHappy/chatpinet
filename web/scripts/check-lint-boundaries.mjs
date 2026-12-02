@@ -67,7 +67,7 @@ const PROBES = [
 ]
 
 
-// components/ui の override は、src の override の禁止を写して部品のライブラリだけを外したもの(oxlint は override ごとに規則の設定を丸ごと置き換えるため)。
+// components/ui の override は、src の override の禁止を写して UI_ONLY(部品のライブラリと cn の中身)だけを外したもの(oxlint は override ごとに規則の設定を丸ごと置き換えるため)。
 // src の側に禁止を足して写し忘れると、components/ui だけで黙って外れるので、2 つの組が合うかを見る
 // components/ui の中だけで読んでよいもの(部品のライブラリと cn の中身)は、ui の側に無くてよい
 const UI_ONLY = ['radix-ui', 'cn/**']
@@ -79,7 +79,7 @@ const uiOpt = optionsOf('src/components/ui/**/*.tsx')
 const groups = (opt) => JSON.stringify([opt.patterns, opt.paths ?? []])
 const expected = groups({ ...srcOpt, patterns: srcOpt.patterns.filter((p) => !p.group.some((g) => UI_ONLY.includes(g))) })
 if (groups(uiOpt) !== expected) {
-  console.error(`components/ui の override の禁止が、src の override(部品のライブラリを除く)と合わない:\n  src: ${expected}\n  ui:  ${groups(uiOpt)}`)
+  console.error(`components/ui の override の禁止が、src の override(UI_ONLY = 部品のライブラリと cn の中身を除く)と合わない:\n  src: ${expected}\n  ui:  ${groups(uiOpt)}`)
   process.exitCode = 1
 }
 
