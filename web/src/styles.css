@@ -1,21 +1,22 @@
-/* 色・字の大きさ・角はこのトークンだけを使う(値と使い方の正本 = docs の 仕様/見た目.md。配色と比率は 2026-12-02 利用者の確定) */
+/* 色・字の大きさ・角はこのトークンだけを使う(値と使い方の正本 = docs の 仕様/見た目.md。配色と比率は 2026-12-02、ライト固定は 2026-12-03 の利用者の確定) */
 /* Tailwind は theme と utilities だけを読む(preflight を入れない = 今の画面の見た目を変えない。全画面の載せ替えで入れる) */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #1c221e); /* 白(地) */
-  --surface: light-dark(#ffffff, #1c221e); /* 今の画面の面(載せ替えで --bg にまとめる) */
-  --soft: light-dark(#e8f5ec, #1f3127); /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・印 */
-  --fg: light-dark(#202522, #e8ece9); /* 主の字 */
-  --muted: light-dark(#66716a, #9aa69e); /* 補助の字 */
-  --line: light-dark(#e5ebe7, #323d36); /* 区切りの線 */
-  --line-strong: light-dark(#8a958e, #7a857e); /* 入力欄の枠 */
-  --accent: light-dark(#246747, #7cc093); /* 緑: 主ボタンの地・緑の字 */
-  --accent-fg: light-dark(#ffffff, #0e1a13); /* 主ボタンの上の字 */
-  --danger: light-dark(#a8321f, #f2a090); /* 危険の字 */
+  color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
+  --bg: #ffffff; /* 白(地) */
+  --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
+  --soft: #e8f5ec; /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・印 */
+  --fg: #202522; /* 主の字 */
+  --muted: #66716a; /* 補助の字 */
+  --line: #e5ebe7; /* 区切りの線 */
+  --line-strong: #8a958e; /* 入力欄の枠 */
+  --accent: #246747; /* 緑: 主ボタンの地・緑の字 */
+  --accent-fg: #ffffff; /* 主ボタンの上の字 */
+  --accent-deep: #1a4d35; /* ぷっくり: 主ボタンの下の影 */
+  --danger: #a8321f; /* 危険の字 */
   --radius: 10px;
   --target-size: 44px;
   accent-color: var(--accent);
@@ -37,17 +38,21 @@
   --color-border: var(--line);
   --color-input: var(--line-strong);
   --color-ring: var(--accent);
+  --color-primary-deep: var(--accent-deep);
   --text-*: initial;
-  --text-num: 40px;
-  --text-title: 32px;
-  --text-head: 20px;
-  --text-body: 17px;
-  --text-label: 15px;
-  --text-note: 13px;
+  --text-title: 34px; /* 画面の題(HIG の Large Title。太字) */
+  --text-head: 22px; /* まとまりの見出し(Title 2。太字) */
+  --text-body: 17px; /* 本文・一覧の題・入力(Body) */
+  --text-label: 15px; /* 補足・ラベル・ボタン(Subhead) */
+  --text-note: 13px; /* 注記・タブ・タグ(Footnote) */
   --radius-*: initial;
   --radius-surface: 24px;
   --radius-control: 16px;
   --radius-full: calc(infinity * 1px);
+  /* ぷっくり(見た目.md の「崩し」の 4): 面・ボタン・入力欄・チップの下の影。押すと沈んで影が消える */
+  --shadow-*: initial;
+  --shadow-puffy: 0 4px 0 var(--line);
+  --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
 }
 body {
   margin: 0;

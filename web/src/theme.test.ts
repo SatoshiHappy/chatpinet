@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import css from './styles.css?raw'
 
-const tokens = new Map([...css.matchAll(/--([a-z-]+): light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/g)].map((m) => [m[1], [m[2], m[3]] as const]))
+// 画面はライト固定(見た目.md の「配色」)なので、トークンの値は 1 つ
+const tokens = new Map([...css.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]] as const))
 
 // WCAG 2.2 の相対輝度とコントラスト比
 const channel = (hex: string, i: number) => {
@@ -36,12 +37,11 @@ const pairs: [string, string, number][] = [
 ]
 
 describe('テーマのコントラスト', () => {
-  for (const [mode, i] of [['ライト', 0], ['ダーク', 1]] as const)
-    it.each(pairs)(`${mode}: %s / %s が %s:1 以上`, (fg, bg, min) => {
-      const f = tokens.get(fg)?.[i]
-      const b = tokens.get(bg)?.[i]
-      expect(f, `--${fg}`).toBeDefined()
-      expect(b, `--${bg}`).toBeDefined()
-      expect(contrast(f!, b!)).toBeGreaterThanOrEqual(min)
-    })
+  it.each(pairs)('%s / %s が %s:1 以上', (fg, bg, min) => {
+    const f = tokens.get(fg)
+    const b = tokens.get(bg)
+    expect(f, `--${fg}`).toBeDefined()
+    expect(b, `--${bg}`).toBeDefined()
+    expect(contrast(f!, b!)).toBeGreaterThanOrEqual(min)
+  })
 })
