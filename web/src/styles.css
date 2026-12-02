@@ -40,7 +40,6 @@
   --color-border: var(--line);
   --color-input: var(--line-strong);
   --color-ring: var(--accent);
-  --color-primary-deep: var(--accent-deep);
   --text-*: initial;
   --text-title: 34px; /* 画面の題(HIG の Large Title。太字) */
   --text-head: 22px; /* まとまりの見出し(Title 2。太字) */
@@ -56,32 +55,38 @@
   --shadow-puffy: 0 4px 0 var(--line);
   --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
 }
-/* 今の画面の見た目。部品(components/ui)の Tailwind の見た目を上書きしないよう、base の層に置く(層に入っていない規則は層の中の規則に必ず勝つため)。
-   素の button・input・textarea・select・a だけを選ぶ規則は部品(data-slot を持つ要素)に当てない(部品が地を持たない種類で、今の画面の緑の地が透けて出るため)。
-   それ以外の規則(body・dl などの素の要素・.topbar a などの入れ物の中・.button・[aria-invalid])は部品にも当たりうるので、部品は載せ替えた画面にだけ置き、今の画面の入れ物の中に置かない */
+/* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定と今の画面の規則を消す。
+   components の層は base の層(今の画面)より強いので、今の画面の規則はここで消す性質では部品に効かない。Tailwind の class(utilities の層)はこの上に効く */
+@layer components {
+  :where([data-slot]) {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+  }
+  /* ボタンの中のアイコンは押せる所を奪わず、縮まない */
+  [data-slot='button'] svg {
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+}
+/* 今の画面の見た目。部品の Tailwind の見た目に勝たないよう、base の層に置く(層に入っていない規則は層の中の規則に必ず勝つため)。
+   下地が消さない性質(display・gap など)は部品にも当たりうるので、部品は載せ替えた画面にだけ置き、今の画面の入れ物の中に置かない */
 @layer base {
-/* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定のボタンの地と枠を消す(Tailwind の class はこの上に効く) */
-:where([data-slot]) {
-  margin: 0;
-  padding: 0;
-  border: 0 solid;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-decoration: none;
-}
-/* ボタンの中のアイコンは押せる所を奪わず、縮まない */
-[data-slot='button'] svg {
-  pointer-events: none;
-  flex-shrink: 0;
-}
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
   overflow-wrap: break-word;
 }
-a:where(:not([data-slot])) {
+a {
   color: var(--accent);
 }
 .topbar {
@@ -147,26 +152,26 @@ main {
   gap: 0.25rem;
   margin-block-end: 1rem;
 }
-input:where(:not([data-slot])),
-textarea:where(:not([data-slot])),
-button:where(:not([data-slot])) {
+input,
+textarea,
+button {
   font: inherit;
   font-size: max(1rem, 1em);
   box-sizing: border-box;
   min-block-size: var(--target-size);
 }
-input:where(:not([data-slot])),
-textarea:where(:not([data-slot])) {
+input,
+textarea {
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: var(--surface);
   color: var(--fg);
 }
-textarea:where(:not([data-slot])) {
+textarea {
   min-block-size: 8rem;
 }
-button:where(:not([data-slot])),
+button,
 .button {
   display: inline-flex;
   align-items: center;
@@ -218,7 +223,7 @@ dd {
   white-space: nowrap;
 }
 /* レコードのフォームと詳細の部品(線 1B) */
-select:where(:not([data-slot])) {
+select {
   font: inherit;
   font-size: max(1rem, 1em);
   min-block-size: var(--target-size);

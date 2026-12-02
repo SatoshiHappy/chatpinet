@@ -3,7 +3,6 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 import type { ComponentProps } from 'react'
-import { cn } from './cn'
 
 const buttonVariants = cva(
   // キーボードの焦点の輪・押せないときの薄さ
@@ -33,7 +32,7 @@ type Props = Omit<ComponentProps<'button'>, 'className' | 'style'> &
 
 function Button({ variant, asChild = false, ...props }: Props) {
   const Comp = asChild ? Slot.Root : 'button'
-  return <Comp data-slot="button" data-variant={variant} className={cn(buttonVariants({ variant }))} {...props} />
+  return <Comp data-slot="button" data-variant={variant} className={buttonVariants({ variant })} {...props} />
 }
 
 export { Button }

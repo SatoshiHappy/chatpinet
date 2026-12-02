@@ -57,7 +57,7 @@ button.secondary {
   color: var(--accent);
   border: 1px solid var(--line);
 }
-button:where(:not([data-slot])):disabled {
+button:disabled {
   opacity: 0.5;
 }
 .badge {
@@ -69,7 +69,7 @@ button:where(:not([data-slot])):disabled {
   font-size: 0.75rem;
   vertical-align: middle;
 }
-select:where(:not([data-slot])) {
+select {
   font: inherit;
   font-size: max(1rem, 1em);
   min-block-size: var(--target-size);
