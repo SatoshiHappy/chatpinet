@@ -2,7 +2,7 @@
 // 違反の見本で毎回確かめる(npm test の最初のステップ)。override の files の直し・規則の重なりで黙って外れたら落ちる。
 // 見本のファイルをその置き場に一時に作り、oxlint を掛けて、破る見本は落ち、許す見本は通ることを見る(終わったら必ず消す)
 import { execFileSync } from 'node:child_process'
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +24,10 @@ const PROBES = [
   ['src/components/ui', "import { toast } from 'sonner'", false],
   ['src/components/ui', "import { x } from '../../../worker/app'", true],
   ['src/components/ui', "import { z } from 'zod'", true],
+  // cn は components/ui/cn.ts の設定済みのものだけ(パッケージの cn は styles.css の独自の字の大きさを消す)
+  ['src/pages', "import { cn } from 'cn'", true],
+  ['src/components/ui', "import { cn } from 'cn'", true],
+  ['src/components/ui', "import { createCn } from 'cn/config'", false],
   ['shared', "import { x } from '../worker/app'", true],
   ['shared', "import { x } from '../src/lib/x'", true],
   ['shared', "import { z } from 'zod'", true],
@@ -60,6 +64,21 @@ const PROBES = [
   ['worker/db', 'declare const ctx: { storage: unknown }\nexport const s = ctx.storage', true, 'no-restricted-properties'],
   ['worker', 'declare const s: { exec(): void }\ns.exec()\nexport {}', true, 'no-restricted-properties'],
 ]
+
+
+// components/ui の override は、src の override の禁止を写して部品のライブラリだけを外したもの(oxlint は override ごとに規則の設定を丸ごと置き換えるため)。
+// src の側に禁止を足して写し忘れると、components/ui だけで黙って外れるので、2 つの組が合うかを見る
+const LIBS = 'radix-ui'
+const overrides = JSON.parse(readFileSync(join(root, '.oxlintrc.json'), 'utf8')).overrides
+const optionsOf = (glob) => overrides.find((o) => o.files.includes(glob)).rules['no-restricted-imports'][1]
+const srcOpt = optionsOf('src/**/*.tsx')
+const uiOpt = optionsOf('src/components/ui/**/*.tsx')
+const groups = (opt) => JSON.stringify([opt.patterns.map((p) => p.group), (opt.paths ?? []).map((p) => p.name)])
+const expected = groups({ ...srcOpt, patterns: srcOpt.patterns.filter((p) => !p.group.includes(LIBS)) })
+if (groups(uiOpt) !== expected) {
+  console.error(`components/ui の override の禁止が、src の override(部品のライブラリを除く)と合わない:\n  src: ${expected}\n  ui:  ${groups(uiOpt)}`)
+  process.exitCode = 1
+}
 
 const files = PROBES.map(([dir], i) => join(dir, `${NAME}${i}.ts`))
 try {

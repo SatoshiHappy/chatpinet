@@ -2,7 +2,9 @@
 /* Tailwind は theme と utilities だけを読む(preflight を入れない = 今の画面の見た目を変えない。全画面の載せ替えで入れる) */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+/* utilities は Tailwind で書いた所(components/ui)だけを読んで作る。今の画面の class(block・inline など)を読むと、同じ名前の utility が今の画面の規則に勝って見た目を変えるため。載せ替えた画面の置き場はここに足す */
+@source './components/ui';
 
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
@@ -54,13 +56,31 @@
   --shadow-puffy: 0 4px 0 var(--line);
   --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
 }
+/* 今の画面の見た目。部品(components/ui)の Tailwind の見た目を上書きしないよう、base の層に置く(層に入っていない規則は層の中の規則に必ず勝つため)。
+   素の要素の規則は部品(data-slot を持つ要素)に当てない(部品が地を持たない種類で、今の画面の緑の地が透けて出るため) */
+@layer base {
+/* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定のボタンの地と枠を消す(Tailwind の class はこの上に効く) */
+:where([data-slot]) {
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+/* 部品の中のアイコンは押せる所を奪わず、縮まない */
+[data-slot] svg {
+  pointer-events: none;
+  flex-shrink: 0;
+}
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
   overflow-wrap: break-word;
 }
-a {
+a:where(:not([data-slot])) {
   color: var(--accent);
 }
 .topbar {
@@ -126,26 +146,26 @@ main {
   gap: 0.25rem;
   margin-block-end: 1rem;
 }
-input,
-textarea,
-button {
+input:where(:not([data-slot])),
+textarea:where(:not([data-slot])),
+button:where(:not([data-slot])) {
   font: inherit;
   font-size: max(1rem, 1em);
   box-sizing: border-box;
   min-block-size: var(--target-size);
 }
-input,
-textarea {
+input:where(:not([data-slot])),
+textarea:where(:not([data-slot])) {
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: var(--surface);
   color: var(--fg);
 }
-textarea {
+textarea:where(:not([data-slot])) {
   min-block-size: 8rem;
 }
-button,
+button:where(:not([data-slot])),
 .button {
   display: inline-flex;
   align-items: center;
@@ -197,7 +217,7 @@ dd {
   white-space: nowrap;
 }
 /* レコードのフォームと詳細の部品(線 1B) */
-select {
+select:where(:not([data-slot])) {
   font: inherit;
   font-size: max(1rem, 1em);
   min-block-size: var(--target-size);
@@ -352,4 +372,5 @@ section > h2 {
 }
 .drawer section + section {
   margin-block-start: 0.5rem;
+}
 }

@@ -181,6 +181,12 @@
                 ],
                 "message": "部品のライブラリ(radix-ui・vaul・sonner)は src/components/ui/ の中だけで読む。画面はその部品を使う(docs の 仕様/見た目.md の「部品」)"
               }
+            ],
+            "paths": [
+              {
+                "name": "cn",
+                "message": "cn は src/components/ui/cn.ts のものを使う(styles.css の独自の名前を知らせてある。パッケージの cn は text-body を字の色とみなして消す)"
+              }
             ]
           }
         ],
@@ -219,6 +225,12 @@
                   "**/worker"
                 ],
                 "message": "画面と shared は Worker を読まない(画面の束に Worker のコードを入れない)(基盤 §9 の置き場と依存の向き)"
+              }
+            ],
+            "paths": [
+              {
+                "name": "cn",
+                "message": "cn は src/components/ui/cn.ts のものを使う(styles.css の独自の名前を知らせてある。パッケージの cn は text-body を字の色とみなして消す)"
               }
             ]
           }

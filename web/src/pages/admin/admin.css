@@ -1,4 +1,6 @@
 /* 管理の画面だけの見た目(色と字の量は styles.css のトークンだけを使う) */
+/* 部品(components/ui)の見た目を上書きしないよう、styles.css の今の画面の規則と同じ base の層に置く */
+@layer base {
 .admin-section {
   margin-block-end: 1.5rem;
 }
@@ -55,7 +57,7 @@ button.secondary {
   color: var(--accent);
   border: 1px solid var(--line);
 }
-button:disabled {
+button:where(:not([data-slot])):disabled {
   opacity: 0.5;
 }
 .badge {
@@ -67,7 +69,7 @@ button:disabled {
   font-size: 0.75rem;
   vertical-align: middle;
 }
-select {
+select:where(:not([data-slot])) {
   font: inherit;
   font-size: max(1rem, 1em);
   min-block-size: var(--target-size);
@@ -94,4 +96,5 @@ fieldset.plain {
   margin: 0;
   padding: 0;
   min-inline-size: 0;
+}
 }
