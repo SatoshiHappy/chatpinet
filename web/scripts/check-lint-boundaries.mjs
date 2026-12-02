@@ -28,6 +28,7 @@ const PROBES = [
   ['src/pages', "import { cn } from 'cn'", true],
   ['src/components/ui', "import { cn } from 'cn'", true],
   ['src/components/ui', "import { createCn } from 'cn/config'", false],
+  ['src/pages', "import { twMerge } from 'cn/config'", true],
   ['shared', "import { x } from '../worker/app'", true],
   ['shared', "import { x } from '../src/lib/x'", true],
   ['shared', "import { z } from 'zod'", true],
@@ -68,13 +69,15 @@ const PROBES = [
 
 // components/ui の override は、src の override の禁止を写して部品のライブラリだけを外したもの(oxlint は override ごとに規則の設定を丸ごと置き換えるため)。
 // src の側に禁止を足して写し忘れると、components/ui だけで黙って外れるので、2 つの組が合うかを見る
-const LIBS = 'radix-ui'
+// components/ui の中だけで読んでよいもの(部品のライブラリと cn の中身)は、ui の側に無くてよい
+const UI_ONLY = ['radix-ui', 'cn/**']
 const overrides = JSON.parse(readFileSync(join(root, '.oxlintrc.json'), 'utf8')).overrides
 const optionsOf = (glob) => overrides.find((o) => o.files.includes(glob)).rules['no-restricted-imports'][1]
 const srcOpt = optionsOf('src/**/*.tsx')
 const uiOpt = optionsOf('src/components/ui/**/*.tsx')
-const groups = (opt) => JSON.stringify([opt.patterns.map((p) => p.group), (opt.paths ?? []).map((p) => p.name)])
-const expected = groups({ ...srcOpt, patterns: srcOpt.patterns.filter((p) => !p.group.includes(LIBS)) })
+// group と名前だけでなく、allowTypeImports・importNames・message まで同じかを見る
+const groups = (opt) => JSON.stringify([opt.patterns, opt.paths ?? []])
+const expected = groups({ ...srcOpt, patterns: srcOpt.patterns.filter((p) => !p.group.some((g) => UI_ONLY.includes(g))) })
 if (groups(uiOpt) !== expected) {
   console.error(`components/ui の override の禁止が、src の override(部品のライブラリを除く)と合わない:\n  src: ${expected}\n  ui:  ${groups(uiOpt)}`)
   process.exitCode = 1

@@ -57,7 +57,8 @@
   --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
 }
 /* 今の画面の見た目。部品(components/ui)の Tailwind の見た目を上書きしないよう、base の層に置く(層に入っていない規則は層の中の規則に必ず勝つため)。
-   素の要素の規則は部品(data-slot を持つ要素)に当てない(部品が地を持たない種類で、今の画面の緑の地が透けて出るため) */
+   素の要素だけを選ぶ規則(button・input など)は部品(data-slot を持つ要素)に当てない(部品が地を持たない種類で、今の画面の緑の地が透けて出るため)。
+   入れ物の中の要素を選ぶ規則(.topbar a など)は部品にも当たるので、部品は載せ替えた画面にだけ置き、今の画面の入れ物の中に置かない */
 @layer base {
 /* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定のボタンの地と枠を消す(Tailwind の class はこの上に効く) */
 :where([data-slot]) {
@@ -69,8 +70,8 @@
   font: inherit;
   text-decoration: none;
 }
-/* 部品の中のアイコンは押せる所を奪わず、縮まない */
-[data-slot] svg {
+/* ボタンの中のアイコンは押せる所を奪わず、縮まない */
+[data-slot='button'] svg {
   pointer-events: none;
   flex-shrink: 0;
 }

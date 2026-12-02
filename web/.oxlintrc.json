@@ -180,6 +180,12 @@
                   "sonner/**"
                 ],
                 "message": "部品のライブラリ(radix-ui・vaul・sonner)は src/components/ui/ の中だけで読む。画面はその部品を使う(docs の 仕様/見た目.md の「部品」)"
+              },
+              {
+                "group": [
+                  "cn/**"
+                ],
+                "message": "cn の設定や中の関数(cn/config・cn/engine)は src/components/ui/cn.ts だけで読む。画面は components/ui/cn.ts の cn を使う(styles.css の独自の名前を知らせてある)"
               }
             ],
             "paths": [
