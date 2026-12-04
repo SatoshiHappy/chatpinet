@@ -6,7 +6,7 @@ import { useMe } from '../lib/queries'
 export function Home() {
   const me = useMe()
   return (
-    <Screen title="ChatPinet">
+    <Screen title="ChatPinet" tabs={null}>
       {me.data?.backupStale && (
         <p className="notice" role="alert">
           バックアップが 2 日以上取れていません。

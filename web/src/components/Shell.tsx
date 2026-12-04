@@ -1,19 +1,24 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { menuGroups } from '../lib/menu'
+import { useHideOnScroll } from '../lib/hide-on-scroll'
 import { useMe, useModules, useUsers } from '../lib/queries'
+import { BottomTabs } from './app/BottomTabs'
 
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
- * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト
+ * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト。
+ * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)は下のタブを出し、下へ読み進める間は上のバーと下のタブを隠す
  */
-export function Screen({ title, back, children }: { title: string; back?: string; children: ReactNode }) {
+export function Screen({ title, back, tabs, children }: { title: string; back?: string; tabs?: number | null; children: ReactNode }) {
+  const withTabs = tabs !== undefined
+  const hidden = useHideOnScroll(44) && withTabs
   const drawer = useRef<HTMLDialogElement>(null)
   // 開いている間だけ中身を出す(閉じたままなら、メニューの読み込みを画面ごとにしない)
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <>
-      <header className="topbar">
+      <header className="topbar" data-hidden={hidden}>
         <button type="button" className="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
             setMenuOpen(true)
             drawer.current?.showModal()
@@ -34,7 +39,8 @@ export function Screen({ title, back, children }: { title: string; back?: string
       {/* ドロワーとポップオーバーは上のバーの外に置く(上のバーの字の大きさを受けない) */}
       <ModuleMenu ref={drawer} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <SettingsMenu />
-      <main>{children}</main>
+      <main data-tabs={withTabs || undefined}>{children}</main>
+      {withTabs && <BottomTabs current={tabs} hidden={hidden} />}
     </>
   )
 }

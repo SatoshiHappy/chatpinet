@@ -11,7 +11,7 @@ export function ModulePage() {
   // 一覧の列(テーブル VS の VS3)。関連は一覧の行に値を持たないので出さない(vals に無い = データモデル §2 の 6)
   const columns = listColumns(mod?.fields ?? [])
   return (
-    <Screen title={mod?.label ?? ''} back="/">
+    <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱を出さない */}
       {mod?.archived !== true && <SearchBox moduleId={moduleId} />}
       <p>

@@ -5,6 +5,7 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 /* utilities は Tailwind で書いた所(components/ui)だけを読んで作る。今の画面の class(block・inline など)を読むと、同じ名前の utility が今の画面の規則に勝って見た目を変えるため。載せ替えた画面の置き場はここに足す */
 @source './components/ui';
+@source './components/app';
 
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
@@ -379,4 +380,33 @@ section > h2 {
 .drawer section + section {
   margin-block-start: 0.5rem;
 }
+}
+
+/* モジュールの色(データモデル §2 の 16。淡い地と濃い字の組。字は地と白に対して 4.5:1 以上 = 見た目.md)。キーは shared/module-looks.ts の一式 */
+@layer components {
+  [data-module-color='orange'] { --mc-bg: #fde8d7; --mc-fg: #8a3b0c; }
+  [data-module-color='blue'] { --mc-bg: #e1ecfa; --mc-fg: #1e4c86; }
+  [data-module-color='red'] { --mc-bg: #fce4e6; --mc-fg: #8e2433; }
+  [data-module-color='teal'] { --mc-bg: #ddf3f1; --mc-fg: #0f5e58; }
+  [data-module-color='purple'] { --mc-bg: #eee6f8; --mc-fg: #5a3488; }
+  [data-module-color='yellow'] { --mc-bg: #fbf1cf; --mc-fg: #6b4f00; }
+  [data-module-color='pink'] { --mc-bg: #fbe3f1; --mc-fg: #8a2361; }
+  [data-module-color='brown'] { --mc-bg: #efe5dc; --mc-fg: #6b4226; }
+  /* 選んでいない = 灰色の丸に頭文字 */
+  [data-module-color='unset'] { --mc-bg: #eceeed; --mc-fg: #5f6862; }
+  .module-mark { color: var(--mc-fg); }
+  .module-initial { background: var(--mc-bg); }
+  .module-initial::before { content: attr(data-initial); }
+
+  /* 下へ読み進める間は上のバーと下のタブを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
+  .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
+  .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(100%); }
+  .topbar { transition: transform 0.2s; }
+  .topbar[data-hidden='true']:not(:focus-within) { transform: translateY(-100%); }
+  /* 下のタブの分だけ中身の下を空け、焦点の要素がタブの下に隠れないようにする */
+  main[data-tabs] { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  html:has(main[data-tabs]) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  @media (prefers-reduced-motion: reduce) {
+    .bottom-tabs, .topbar { transition: none; }
+  }
 }
