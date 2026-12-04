@@ -160,7 +160,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (!okDef || archived === undefined || !created || !updated) continue
     moduleIds.set(row.name, row.id)
-    tables.module.push({ id: row.id, name: row.name, label: row.label, description: '', category: row.category, sort_order: row.sort_order, archived_at: archived, created_at: created, updated_at: updated })
+    tables.module.push({ id: row.id, name: row.name, label: row.label, description: '', category: row.category, icon: null, color: null, sort_order: row.sort_order, archived_at: archived, created_at: created, updated_at: updated })
   }
   /** モジュールの中の名前のキー(ブロックとフィールド) */
   const key = (moduleId: number, name: string) => `${moduleId}\u0000${name}`

@@ -2,6 +2,7 @@
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
 import { COMMON_ITEM_NAMES, MULTI_MAX } from '../field-types'
+import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
 import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
 import { revisionSnapshot } from './snapshot'
@@ -38,6 +39,9 @@ const searchTerms = z
   .max(200)
   .refine((q) => splitTerms(q).length <= TERMS_MAX, `${TERMS_MAX} 語まで`)
 const body = z.string().max(100_000)
+/** モジュールの印を書く値(一式のキー・null = 選んでいない に戻す。データモデル §2 の 16) */
+const icon = z.enum(MODULE_ICONS).nullable()
+const color = z.enum(MODULE_COLORS).nullable()
 
 /** フィールドを作る体(テーブル DF)。型と config は作った後に変えない(データモデル §2 の 6・8)。blockId = 置くブロック(無ければブロックの外) */
 const fieldCommon = { name: fieldName, label, description: description.optional(), blockId: id.optional() }
@@ -75,6 +79,9 @@ const moduleRow = z.strictObject({
   label: z.string(),
   description: z.string(),
   category: z.string(),
+  /** モジュールの印(null = 選んでいない。データモデル §2 の 16)。読むときは文字のまま(一式からキーを消しても読める) */
+  icon: z.string().nullable(),
+  color: z.string().nullable(),
   sortOrder: z.number().int(),
   archived: z.boolean(),
   blocks: z.array(blockRow),
@@ -130,7 +137,16 @@ export const BULK_MAX = 50
  */
 export const lineShapes = {
   /** 線 1A(テーブル DF)。PATCH /api/modules/:moduleId → 200 { id } */
-  updateModule: z.strictObject({ name: name.optional(), label: label.optional(), description: description.optional(), category: category.optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
+  updateModule: z.strictObject({
+    name: name.optional(),
+    label: label.optional(),
+    description: description.optional(),
+    category: category.optional(),
+    icon: icon.optional(),
+    color: color.optional(),
+    sortOrder: z.number().int().optional(),
+    archived: z.boolean().optional(),
+  }),
   /** 線 1A。POST /api/modules/:moduleId/blocks → 201 { id } */
   newBlock: z.strictObject({ name: label }),
   /** 線 1A。PATCH /api/blocks/:blockId → 200 { id } */
@@ -210,12 +226,19 @@ export const lineShapes = {
     sortOrder: z.number().int().optional(),
   }),
   /** 線 2B(テーブル HD)。GET /api/users → 200(全員。画面は自分の分を GET /api/me の id で選ぶ) */
-  users: z.strictObject({ users: z.array(z.strictObject({ id, name: z.string(), hiddenModuleIds: z.array(id) })) }),
+  users: z.strictObject({ users: z.array(z.strictObject({ id, name: z.string(), hiddenModuleIds: z.array(id), tabModuleIds: z.array(id) })) }),
   /** 線 2B。PUT /api/users/:userId/hidden-modules → 200 defined(id = ユーザーの id)。一覧で置き換える */
   hiddenModules: z.strictObject({
     moduleIds: z
       .array(id)
       .max(RAW_LIST_MAX)
+      .refine((xs) => new Set(xs).size === xs.length, 'id が重なる'),
+  }),
+  /** ホームの共通の段(テーブル TB)。PUT /api/users/:userId/tab-modules → 200 defined(id = ユーザーの id)。一覧(この順)で置き換える。空 = 選んでいない */
+  tabModules: z.strictObject({
+    moduleIds: z
+      .array(id)
+      .max(TAB_MODULES_MAX)
       .refine((xs) => new Set(xs).size === xs.length, 'id が重なる'),
   }),
   /** 線 3A(テーブル BK)。POST /api/modules/:moduleId/records/bulk → 201(送り直しの BK2 も前の結果を 201 で返す) */
@@ -245,7 +268,7 @@ export const contracts = {
   },
   'GET /api/modules': { response: json(z.strictObject({ modules: z.array(moduleRow) })) },
   'POST /api/modules': {
-    body: z.strictObject({ name, label, description: description.optional(), category: category.optional() }),
+    body: z.strictObject({ name, label, description: description.optional(), category: category.optional(), icon: icon.optional(), color: color.optional() }),
     response: json(z.strictObject({ id }), 201),
   },
   'POST /api/modules/:moduleId/fields': {
@@ -288,6 +311,7 @@ export const contracts = {
   // テーブル HD(線 2B)。誰でもどのユーザーの分でも書ける(要求 R4)
   'GET /api/users': { response: json(lineShapes.users) },
   'PUT /api/users/:userId/hidden-modules': { body: lineShapes.hiddenModules, response: json(lineShapes.defined) },
+  'PUT /api/users/:userId/tab-modules': { body: lineShapes.tabModules, response: json(lineShapes.defined) },
   // テーブル BK(線 3A)。MCP の create_records が呼ぶ
   'POST /api/modules/:moduleId/records/bulk': { body: lineShapes.bulk.body, response: json(lineShapes.bulk.response, 201) },
   // 消したレコードを探す(線 3A。データモデル §2.14)。MCP の list_deleted_records が呼ぶ

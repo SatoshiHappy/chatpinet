@@ -209,6 +209,13 @@ describe('定義のツール', () => {
     ])
   })
 
+  it('モジュールの印(icon・color)を add_module で付け、update_module で替え・null で外す(データモデル §2 の 16)', async () => {
+    expect(await ok('add_module', { name: 'mcp_look', label: '印', icon: 'book-open', color: 'purple' })).toMatchObject({ module: { name: 'mcp_look', icon: 'book-open', color: 'purple' } })
+    expect(await ok('update_module', { module: 'mcp_look', color: 'blue', icon: null })).toMatchObject({ module: { icon: null, color: 'blue' } })
+    const { modules } = await ok<{ modules: { name: string; icon: string | null; color: string | null }[] }>('list_modules', {})
+    expect(modules.find((m) => m.name === 'mcp_look')).toMatchObject({ icon: null, color: 'blue' })
+  })
+
   it('型に合わない引数(text の multiple・text の options・relation の targetModule 抜け)は API の契約が断る(invalid_body)・同じ名前は duplicate_name', async () => {
     await ok('add_module', { name: 'mcp_def_bad', label: 'x' })
     for (const extra of [{ type: 'text', multiple: true }, { type: 'text', options: ['a'] }, { type: 'relation' }, { type: 'enum', targetModule: 'mcp_def_bad' }])

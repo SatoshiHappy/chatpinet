@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
 import { FIELD_TYPE_NAMES } from '../../shared/field-types'
+import { MODULE_COLORS, MODULE_ICONS } from '../../shared/module-looks'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
 import { Defs, okBody, similarFields, type Field, type Mod } from './names'
 
@@ -12,6 +13,9 @@ const moduleArg = z.string().describe('モジュールの name')
 const fieldArg = z.string().describe('フィールドの name')
 const nameArg = z.string().describe('英小文字・数字・_(先頭は英小文字)。後から変えられる')
 const blockArg = z.string().describe('置くブロックの名前(画面の見出し)。無ければ末尾に作る')
+// モジュールの印(データモデル §2 の 16)。AI がモジュールを足すとき、中身に合うものをその場で選んで付ける。null = 選んでいない(灰色の丸に頭文字)に戻す
+const iconArg = z.enum(MODULE_ICONS).describe('画面に出す線のアイコン(lucide の名前)')
+const colorArg = z.enum(MODULE_COLORS).describe('画面に出すモジュールの色')
 
 /** ブロックを名前で引き、無ければ末尾に作る(MN7。後の書き込みが断られてもブロックは残る = 代償) */
 async function blockId(call: Call, defs: Defs, m: Mod, raw: string): Promise<number> {
@@ -45,12 +49,14 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
   server.registerTool(
     'add_module',
     {
-      description: 'モジュール(レコードの種類)を足す。先に list_modules で同じ意味のモジュールが無いかを確かめ、利用者が頼んだとき・足してよいと確かめたときだけ使う。',
+      description: 'モジュール(レコードの種類)を足す。先に list_modules で同じ意味のモジュールが無いかを確かめ、利用者が頼んだとき・足してよいと確かめたときだけ使う。icon と color は中身に合うものを選んで付ける(ほかのモジュールと色が重ならないように)。',
       inputSchema: {
         name: nameArg,
         label: z.string().describe('画面に出す名前'),
         description: z.string().optional().describe('何を入れるモジュールか(AI への説明)'),
         category: z.string().optional().describe('画面のメニューのまとまり(空 = まとめない)'),
+        icon: iconArg.optional(),
+        color: colorArg.optional(),
       },
       annotations: ADD,
     },
@@ -65,13 +71,15 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
     'update_module',
     {
       description:
-        'モジュールの name・表示名・説明・まとまりを直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止はレコードを消さず、AI と画面の候補から外すだけ。送らないものは変えない。名前・表示名・説明の直しは履歴に残らない。',
+        'モジュールの name・表示名・説明・まとまり・アイコンと色(null = 選んでいない に戻す)を直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止はレコードを消さず、AI と画面の候補から外すだけ。送らないものは変えない。名前・表示名・説明の直しは履歴に残らない。',
       inputSchema: {
         module: moduleArg.describe('モジュールの今の name(廃止したものも)'),
         name: nameArg.optional(),
         label: z.string().optional(),
         description: z.string().optional(),
         category: z.string().optional(),
+        icon: iconArg.nullable().optional(),
+        color: colorArg.nullable().optional(),
         archived: z.boolean().optional(),
       },
       annotations: REPLACE,

@@ -74,6 +74,7 @@ describe('契約', () => {
     // 非表示(テーブル HD)
     const me = await (await request('/api/me')).json<{ id: number }>()
     await request(`/api/users/${me.id}/hidden-modules`, json('PUT', { moduleIds: [moduleId] }))
+    await request(`/api/users/${me.id}/tab-modules`, json('PUT', { moduleIds: [moduleId] }))
     await request('/api/users')
     const jsonKeys = (Object.keys(contracts) as ContractKey[]).filter((k) => contracts[k].response.kind === 'json')
     expect(jsonKeys.filter((k) => !calledContracts.has(k))).toEqual([])

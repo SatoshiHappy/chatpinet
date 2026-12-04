@@ -42,6 +42,8 @@ export const moduleRoutes = [
         label: m.label,
         description: m.description,
         category: m.category,
+        icon: m.icon,
+        color: m.color,
         sortOrder: m.sort_order,
         archived: m.archived_at !== null,
         blocks: blocks.filter((b) => b.module_id === m.id).map((b) => ({ id: b.id, name: b.name, sortOrder: b.sort_order })),
@@ -54,7 +56,7 @@ export const moduleRoutes = [
   route('POST /api/modules', (c, { body }) =>
     transact(c.get('db'), (t) => {
       if (t.first(moduleByName(body.name))) return t.refuse('duplicate_name')
-      const [meta] = t.run(insertModule({ name: body.name, label: body.label, description: body.description ?? '', category: body.category ?? '' }, nowIso()))
+      const [meta] = t.run(insertModule({ name: body.name, label: body.label, description: body.description ?? '', category: body.category ?? '', icon: body.icon ?? null, color: body.color ?? null }, nowIso()))
       return ok({ id: meta.lastRowId })
     }),
   ),
@@ -97,6 +99,8 @@ export const moduleRoutes = [
             label: keep(body.label, m.label),
             description: keep(body.description, m.description),
             category: keep(body.category, m.category),
+            icon: keep(body.icon, m.icon),
+            color: keep(body.color, m.color),
             sort_order: keep(body.sortOrder, m.sort_order),
             archived_at: nextArchivedAt(m.archived_at, body.archived, now),
           },

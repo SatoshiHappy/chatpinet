@@ -1,4 +1,4 @@
-// ユーザーとモジュールの非表示(データモデル §2 の 15・テーブル HD)。非表示はユーザーごとに行を持ち、書くときは一覧で置き換える(行を消す = §2 の 3)
+// ユーザーとモジュールの非表示・下のタブ(データモデル §2 の 15・17・テーブル HD・TB)。どちらもユーザーごとに行を持ち、書くときは一覧で置き換える(行を消す = §2 の 3)
 import { z } from 'zod'
 import { read, write } from './run'
 
@@ -14,6 +14,18 @@ export const existingModuleIds = read('SELECT id FROM module WHERE id IN (SELECT
 
 export const clearHidden = write('DELETE FROM user_hidden_module WHERE user_id = ?', (userId: number) => [userId])
 export const insertHidden = write('INSERT INTO user_hidden_module (user_id, module_id) SELECT ?, value FROM json_each(?)', (userId: number, moduleIds: readonly number[]) => [
+  userId,
+  JSON.stringify(moduleIds),
+])
+
+/** 下のタブ(ユーザーごとに position の順) */
+export const allTabs = read(
+  'SELECT user_id AS userId, module_id AS moduleId FROM user_tab_module ORDER BY user_id, position',
+  z.strictObject({ userId: z.number(), moduleId: z.number() }),
+)
+export const clearTabs = write('DELETE FROM user_tab_module WHERE user_id = ?', (userId: number) => [userId])
+/** 並べた順を position(0 から)にする */
+export const insertTabs = write('INSERT INTO user_tab_module (user_id, module_id, position) SELECT ?, value, key FROM json_each(?)', (userId: number, moduleIds: readonly number[]) => [
   userId,
   JSON.stringify(moduleIds),
 ])

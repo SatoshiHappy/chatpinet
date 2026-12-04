@@ -7,6 +7,8 @@ const moduleRow = z.strictObject({
   label: z.string(),
   description: z.string(),
   category: z.string(),
+  icon: z.string().nullable(),
+  color: z.string().nullable(),
   sort_order: z.number(),
   archived_at: z.string().nullable(),
 })
@@ -27,7 +29,7 @@ const fieldRow = z.strictObject({
 const blockRow = z.strictObject({ id: z.number(), module_id: z.number(), name: z.string(), sort_order: z.number() })
 const optionRow = z.strictObject({ id: z.number(), field_id: z.number(), label: z.string(), sort_order: z.number(), archived_at: z.string().nullable() })
 
-const MODULE_COLS = 'id, name, label, description, category, sort_order, archived_at'
+const MODULE_COLS = 'id, name, label, description, category, icon, color, sort_order, archived_at'
 const FIELD_COLS = 'id, module_id, block_id, name, label, description, type, config, sort_order, list_order, archived_at'
 const BLOCK_COLS = 'id, module_id, name, sort_order'
 const OPTION_COLS = 'id, field_id, label, sort_order, archived_at'
@@ -49,8 +51,17 @@ export const optionsOfModule = read(
 
 /** 並びは足した順(sort_order = 今の最大 + 1)。名前の重なりは呼び手が読みで断る(UNIQUE は最後の守り) */
 export const insertModule = write(
-  'INSERT INTO module (name, label, description, category, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM module), ?, ?)',
-  (v: { name: string; label: string; description: string; category: string }, now: string) => [v.name, v.label, v.description, v.category, now, now],
+  'INSERT INTO module (name, label, description, category, icon, color, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM module), ?, ?)',
+  (v: { name: string; label: string; description: string; category: string; icon: string | null; color: string | null }, now: string) => [
+    v.name,
+    v.label,
+    v.description,
+    v.category,
+    v.icon,
+    v.color,
+    now,
+    now,
+  ],
 )
 export const insertField = write(
   'INSERT INTO field (module_id, block_id, name, label, description, type, config, sort_order, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM field WHERE module_id = ?1), ?8, ?8)',
@@ -74,12 +85,17 @@ export const insertOption = write(
 // ---- 定義を直す・ブロックと選択肢を足す(テーブル DF。線 1A)。直すは呼び手が行を読んで変える列を重ね、全部の列を書く ----
 
 export const updateModule = write(
-  'UPDATE module SET name = ?, label = ?, description = ?, category = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
-  (v: { id: number; name: string; label: string; description: string; category: string; sort_order: number; archived_at: string | null }, now: string) => [
+  'UPDATE module SET name = ?, label = ?, description = ?, category = ?, icon = ?, color = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  (
+    v: { id: number; name: string; label: string; description: string; category: string; icon: string | null; color: string | null; sort_order: number; archived_at: string | null },
+    now: string,
+  ) => [
     v.name,
     v.label,
     v.description,
     v.category,
+    v.icon,
+    v.color,
     v.sort_order,
     v.archived_at,
     now,
