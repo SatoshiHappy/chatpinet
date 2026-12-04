@@ -22,6 +22,12 @@ const notes = z.record(fieldIdKey, z.unknown())
 const RAW_LIST_MAX = 1_000
 /** タグの名前(VL20・VL21 は書き込みの処理が見る) */
 const tags = z.array(z.string()).max(RAW_LIST_MAX)
+/** 重ならない id の一覧(max 個まで) */
+const uniqueIds = (max: number) =>
+  z
+    .array(id)
+    .max(max)
+    .refine((xs) => new Set(xs).size === xs.length, 'id が重なる')
 /** 関連: キーは relation のフィールドの id、値は指す先のレコードの id の配列(全部を置き換える。VL14〜VL17) */
 const refs = z.record(fieldIdKey, z.array(z.unknown()).max(RAW_LIST_MAX))
 const title = z.string().trim().min(1).max(500)
@@ -228,19 +234,9 @@ export const lineShapes = {
   /** 線 2B(テーブル HD)。GET /api/users → 200(全員。画面は自分の分を GET /api/me の id で選ぶ) */
   users: z.strictObject({ users: z.array(z.strictObject({ id, name: z.string(), hiddenModuleIds: z.array(id), tabModuleIds: z.array(id) })) }),
   /** 線 2B。PUT /api/users/:userId/hidden-modules → 200 defined(id = ユーザーの id)。一覧で置き換える */
-  hiddenModules: z.strictObject({
-    moduleIds: z
-      .array(id)
-      .max(RAW_LIST_MAX)
-      .refine((xs) => new Set(xs).size === xs.length, 'id が重なる'),
-  }),
+  hiddenModules: z.strictObject({ moduleIds: uniqueIds(RAW_LIST_MAX) }),
   /** ホームの共通の段(テーブル TB)。PUT /api/users/:userId/tab-modules → 200 defined(id = ユーザーの id)。一覧(この順)で置き換える。空 = 選んでいない */
-  tabModules: z.strictObject({
-    moduleIds: z
-      .array(id)
-      .max(TAB_MODULES_MAX)
-      .refine((xs) => new Set(xs).size === xs.length, 'id が重なる'),
-  }),
+  tabModules: z.strictObject({ moduleIds: uniqueIds(TAB_MODULES_MAX) }),
   /** 線 3A(テーブル BK)。POST /api/modules/:moduleId/records/bulk → 201(送り直しの BK2 も前の結果を 201 で返す) */
   bulk: {
     body: z.strictObject({ requestId: z.string().min(1).max(100), records: z.array(newRecord).min(1).max(BULK_MAX) }),

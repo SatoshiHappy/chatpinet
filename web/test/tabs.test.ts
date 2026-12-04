@@ -1,19 +1,13 @@
 // テーブル TB(下のタブ。データモデル §2.18・§2 の 17)と、モジュールの印(§2 の 16。テーブル DF の DF1・DF5)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../shared/module-looks'
-import { addModule, json, request, serveTestCerts } from './helpers'
+import { addModule, BOB, json, meOf, moduleDef, request, serveTestCerts, userModuleIds } from './helpers'
 
 beforeEach(() => serveTestCerts())
 
-const BOB = 'bob@example.com'
-const meOf = async (as?: string) => (await (await request('/api/me', as ? { as } : {})).json<{ id: number }>()).id
 const putTabs = (userId: number | string, body: unknown) => request(`/api/users/${userId}/tab-modules`, json('PUT', body))
-const tabsOf = async (userId: number) => {
-  const { users } = await (await request('/api/users')).json<{ users: { id: number; tabModuleIds: number[] }[] }>()
-  return users.find((u) => u.id === userId)?.tabModuleIds
-}
-type Look = { id: number; icon: string | null; color: string | null }
-const lookOf = async (moduleId: number) => (await (await request('/api/modules')).json<{ modules: Look[] }>()).modules.find((m) => m.id === moduleId)
+const tabsOf = (userId: number) => userModuleIds(userId, 'tabModuleIds')
+const lookOf = moduleDef
 
 describe('テーブル TB', () => {
   it('TB0 パスの id が正の整数でない → 404', async () => {
@@ -54,13 +48,11 @@ describe('テーブル TB', () => {
   it('TB4 全部ある(廃止・非表示を含む)→ 200・この順の一覧で置き換える・ほかのユーザーの分も書ける・空 = 選んでいない', async () => {
     const me = await meOf()
     const bob = await meOf(BOB)
-    const ids = []
-    for (const n of ['tb4_a', 'tb4_b', 'tb4_c', 'tb4_d', 'tb4_e']) ids.push((await addModule(n)).moduleId)
+    const ids = await Promise.all(Array.from({ length: TAB_MODULES_MAX }, async (_, i) => (await addModule(`tb4_${i}`)).moduleId))
     const [a, b, c, d, e] = ids as [number, number, number, number, number]
     expect((await request(`/api/modules/${b}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect((await request(`/api/users/${me}/hidden-modules`, json('PUT', { moduleIds: [c] }))).status).toBe(200)
-    // 上限の数(DB の position の CHECK と同じ)・並べた順のまま(id の順でなく)
-    expect(ids).toHaveLength(TAB_MODULES_MAX)
+    // 上限の数まで・並べた順のまま(id の順でなく)
     const res = await putTabs(me, { moduleIds: [e, b, c, a, d] })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ id: me })
@@ -93,8 +85,8 @@ describe('モジュールの印(データモデル §2 の 16)', () => {
     const { moduleId } = await addModule('look_none')
     expect(await lookOf(moduleId)).toMatchObject({ icon: null, color: null })
     // 一式のキーは全部書ける
-    for (const icon of MODULE_ICONS) expect((await request(`/api/modules/${id}`, json('PATCH', { icon }))).status, icon).toBe(200)
-    for (const color of MODULE_COLORS) expect((await request(`/api/modules/${id}`, json('PATCH', { color }))).status, color).toBe(200)
+    const statuses = await Promise.all([...MODULE_ICONS.map((icon) => ({ icon })), ...MODULE_COLORS.map((color) => ({ color }))].map(async (b) => (await request(`/api/modules/${id}`, json('PATCH', b))).status))
+    expect(new Set(statuses)).toEqual(new Set([200]))
   })
   it('DF1 一式に無いキー・空の文字 → 400 invalid_body(書かない)', async () => {
     const { moduleId } = await addModule('look_bad')

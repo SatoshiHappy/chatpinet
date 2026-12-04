@@ -102,8 +102,8 @@ export class Defs {
       label: m.label,
       description: m.description,
       category: m.category,
-      icon: m.icon,
-      color: m.color,
+      ...(m.icon === null ? {} : { icon: m.icon }),
+      ...(m.color === null ? {} : { color: m.color }),
       ...(m.archived ? { archived: true } : {}),
       fields: this.activeFields(m).map((f) => this.describeField(f)),
     }

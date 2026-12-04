@@ -1,16 +1,11 @@
 // テーブル HD・VS9(非表示。データモデル §2.13・§2.7・§2 の 15)
 import { assert, beforeEach, describe, expect, it } from 'vitest'
-import { addModule, json, request, serveTestCerts } from './helpers'
+import { addModule, BOB, json, meOf, request, serveTestCerts, userModuleIds } from './helpers'
 
 beforeEach(() => serveTestCerts())
 
-const BOB = 'bob@example.com'
-const meOf = async (as?: string) => (await (await request('/api/me', as ? { as } : {})).json<{ id: number }>()).id
 const putHidden = (userId: number | string, body: unknown, as?: string) => request(`/api/users/${userId}/hidden-modules`, { ...json('PUT', body), ...(as ? { as } : {}) })
-const hiddenOf = async (userId: number) => {
-  const { users } = await (await request('/api/users')).json<{ users: { id: number; hiddenModuleIds: number[] }[] }>()
-  return users.find((u) => u.id === userId)?.hiddenModuleIds
-}
+const hiddenOf = (userId: number) => userModuleIds(userId, 'hiddenModuleIds')
 const createRecord = async (moduleId: number, title: string) => (await (await request(`/api/modules/${moduleId}/records`, json('POST', { title, vals: {} }))).json<{ id: number }>()).id
 const searchIds = async (q: string, opts: { moduleId?: number; as?: string } = {}) => {
   const params = new URLSearchParams({ q, ...(opts.moduleId === undefined ? {} : { moduleId: String(opts.moduleId) }) })

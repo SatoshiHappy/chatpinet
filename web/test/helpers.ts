@@ -109,13 +109,23 @@ export async function addField(moduleId: number, field: Record<string, unknown>)
   return (await r.json<{ id: number }>()).id
 }
 
-/** モジュールの定義を読む(選択肢の id を引くのに使う) */
+/** モジュールの定義を読む(選択肢の id・モジュールの印を引くのに使う) */
 export async function moduleDef(moduleId: number) {
   const res = await request('/api/modules')
-  const { modules } = await res.json<{ modules: { id: number; fields: { id: number; options: { id: number; label: string }[] }[] }[] }>()
+  const { modules } = await res.json<{ modules: { id: number; icon: string | null; color: string | null; fields: { id: number; options: { id: number; label: string }[] }[] }[] }>()
   const m = modules.find((x) => x.id === moduleId)
   if (!m) throw new Error('moduleDef: 無い')
   return m
+}
+
+/** 2 人目のユーザー(テストの証明のメール) */
+export const BOB = 'bob@example.com'
+/** ログインしたユーザーの id(as = 証明のメール。省けば alice) */
+export const meOf = async (as?: string) => (await (await request('/api/me', as ? { as } : {})).json<{ id: number }>()).id
+/** ユーザーごとのモジュールの一覧(GET /api/users の hiddenModuleIds・tabModuleIds) */
+export async function userModuleIds(userId: number, key: 'hiddenModuleIds' | 'tabModuleIds') {
+  const { users } = await (await request('/api/users')).json<{ users: ({ id: number } & Record<typeof key, number[]>)[] }>()
+  return users.find((u) => u.id === userId)?.[key]
 }
 
 /** レコードを消す(API で。今の version を読んで渡す = テーブル DL の DL4)。消した後の version を返す */

@@ -211,10 +211,15 @@ describe('定義のツール', () => {
 
   it('モジュールの印(icon・color)を add_module で付け、update_module で替え・null で外す(データモデル §2 の 16)', async () => {
     expect(await ok('add_module', { name: 'mcp_look', label: '印', icon: 'book-open', color: 'purple' })).toMatchObject({ module: { name: 'mcp_look', icon: 'book-open', color: 'purple' } })
-    expect(await ok('update_module', { module: 'mcp_look', color: 'blue', icon: null })).toMatchObject({ module: { icon: null, color: 'blue' } })
-    expect(await ok('add_module', { name: 'mcp_look_none', label: '印なし', icon: null, color: null })).toMatchObject({ module: { icon: null, color: null } })
-    const { modules } = await ok<{ modules: { name: string; icon: string | null; color: string | null }[] }>('list_modules', {})
-    expect(modules.find((m) => m.name === 'mcp_look')).toMatchObject({ icon: null, color: 'blue' })
+    // 選んでいない印は出さない(list_modules の量を増やさない)
+    const updated = await ok<{ module: Record<string, unknown> }>('update_module', { module: 'mcp_look', color: 'blue', icon: null })
+    expect(updated.module).toMatchObject({ color: 'blue' })
+    expect(updated.module).not.toHaveProperty('icon')
+    const none = await ok<{ module: Record<string, unknown> }>('add_module', { name: 'mcp_look_none', label: '印なし', icon: null, color: null })
+    expect(none.module).not.toHaveProperty('icon')
+    expect(none.module).not.toHaveProperty('color')
+    const { modules } = await ok<{ modules: { name: string; icon?: string; color?: string }[] }>('list_modules', {})
+    expect(modules.find((m) => m.name === 'mcp_look')).toEqual(expect.objectContaining({ color: 'blue' }))
   })
 
   it('型に合わない引数(text の multiple・text の options・relation の targetModule 抜け)は API の契約が断る(invalid_body)・同じ名前は duplicate_name', async () => {

@@ -4,11 +4,12 @@
 ALTER TABLE module ADD COLUMN icon TEXT CHECK (icon IS NULL OR icon <> '');
 ALTER TABLE module ADD COLUMN color TEXT CHECK (color IS NULL OR color <> '');
 
--- 下のタブ: ユーザーごとに最大 5 つを並べて持つ。書くときは一覧で置き換える(行を消す = §2 の 3)
+-- 下のタブ: ユーザーごとに並べて持つ。書くときは一覧で置き換える(行を消す = §2 の 3)。
+-- 上限の数(5)は画面の決まりなので DB に置かず、書く API の契約(shared/module-looks.ts の TAB_MODULES_MAX)だけが守る
 CREATE TABLE user_tab_module (
   user_id INTEGER NOT NULL REFERENCES user (id),
   module_id INTEGER NOT NULL REFERENCES module (id),
-  position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 4),
+  position INTEGER NOT NULL CHECK (position >= 0),
   PRIMARY KEY (user_id, module_id),
   UNIQUE (user_id, position)
 ) STRICT;
