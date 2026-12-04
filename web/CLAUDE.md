@@ -16,7 +16,7 @@
 | 契約の形を変えた後のバージョンの上げ忘れ・呼んでいない鍵 | `test/contracts.test.ts` |
 | SQL の文の誤り | `test/statements.test.ts`(全部の文に EXPLAIN) |
 | 画面の振る舞い・値を黙って失う画面の流れ | E2E(WebKit 390px) |
-| 秘密の値 | gitleaks(コミットの前) |
+| 秘密の値 | gitleaks(CI の `secrets` の仕事。手元ではコミットの前にも) |
 | 名前・コメント・責務の置き方・場合の抜け・時間差・検査を黙って外す(disable・ts-ignore・skip・only) | レビュー(/code-review・codex。いつ機械に上げるかは `~/.claude/ops/review-ops.md`) |
 
 ## 開発
@@ -25,6 +25,7 @@
 
 ## 出す
 - `npm run deploy`(ビルド → `wrangler deploy --secrets-file .prod.secrets.json`)。`.prod.secrets.json` は git の外に置く本番の値(`ACCESS_TEAM_DOMAIN`・`ACCESS_AUD`)。このリポジトリは公開なので、個人の情報と運用の値(アカウント・ドメイン・Access の値・利用者のメール)をコミットしない。
+- 手元に `.prod.secrets.json` が無いとき(クラウドのセッション): GitHub Actions の `deploy`(`.github/workflows/deploy.yml`。手で起こす。Access の値は前に出した Worker の secret を引き継ぐ)。
 
 ## API を足す・変える
 - 契約(`shared/contracts/index.ts`)に鍵を足してから、`worker/routes/` に `route(鍵, ハンドラー)` を書き、`worker/app.ts` の束ねに並びを足す。パスとメソッドは鍵から作るので、ルーターに書かない。

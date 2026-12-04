@@ -1,6 +1,7 @@
 # push と pull request のたびに、web/CLAUDE.md の「検査のコマンド」を全部走らせる。
 # 表の行の検査が設計の文書を読むので、テストの仕事だけ非公開の SatoshiHappy/chatpinet-docs を docs/ に読み込む
 # (読むだけのデプロイキー。秘密の半分は Actions の secret の DOCS_DEPLOY_KEY)。
+# 秘密の値の検査(gitleaks)も、手元のコミットの前の検査の代わりにここで走らせる(公開のリポジトリなので。2026-12-04 利用者の決定)。
 name: ci
 
 on:
@@ -19,6 +20,21 @@ defaults:
     working-directory: web
 
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

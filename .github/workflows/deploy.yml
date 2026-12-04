@@ -1,0 +1,44 @@
+# 本番に出す(手で起こしたときだけ。main に入っても自動では出ない)。出す前に利用者の許可を得る(docs の 引き継ぎ.md)。
+# 手元の `npm run deploy` は .prod.secrets.json で Access の値を渡すが、ここでは渡さない: wrangler.jsonc の secrets.required は、
+# 前に出した Worker の secret を引き継ぐ(無ければ wrangler が落とす)。アカウントはトークンから決める(運用の値を公開のリポジトリに置かない)。
+# 起こし方: gh api -X POST repos/SatoshiHappy/chatpinet/actions/workflows/deploy.yml/dispatches -f ref=main -f inputs[ref]=<完全なコミット>
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 出すコミット(既定は main の先)
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx wrangler deploy
