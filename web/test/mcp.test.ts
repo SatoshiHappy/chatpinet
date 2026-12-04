@@ -212,6 +212,7 @@ describe('定義のツール', () => {
   it('モジュールの印(icon・color)を add_module で付け、update_module で替え・null で外す(データモデル §2 の 16)', async () => {
     expect(await ok('add_module', { name: 'mcp_look', label: '印', icon: 'book-open', color: 'purple' })).toMatchObject({ module: { name: 'mcp_look', icon: 'book-open', color: 'purple' } })
     expect(await ok('update_module', { module: 'mcp_look', color: 'blue', icon: null })).toMatchObject({ module: { icon: null, color: 'blue' } })
+    expect(await ok('add_module', { name: 'mcp_look_none', label: '印なし', icon: null, color: null })).toMatchObject({ module: { icon: null, color: null } })
     const { modules } = await ok<{ modules: { name: string; icon: string | null; color: string | null }[] }>('list_modules', {})
     expect(modules.find((m) => m.name === 'mcp_look')).toMatchObject({ icon: null, color: 'blue' })
   })

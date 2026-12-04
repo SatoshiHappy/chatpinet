@@ -1,6 +1,6 @@
 // テーブル TB(下のタブ。データモデル §2.18・§2 の 17)と、モジュールの印(§2 の 16。テーブル DF の DF1・DF5)
 import { beforeEach, describe, expect, it } from 'vitest'
-import { MODULE_COLORS, MODULE_ICONS } from '../shared/module-looks'
+import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../shared/module-looks'
 import { addModule, json, request, serveTestCerts } from './helpers'
 
 beforeEach(() => serveTestCerts())
@@ -59,7 +59,8 @@ describe('テーブル TB', () => {
     const [a, b, c, d, e] = ids as [number, number, number, number, number]
     expect((await request(`/api/modules/${b}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect((await request(`/api/users/${me}/hidden-modules`, json('PUT', { moduleIds: [c] }))).status).toBe(200)
-    // 5 つ・並べた順のまま(id の順でなく)
+    // 上限の数(DB の position の CHECK と同じ)・並べた順のまま(id の順でなく)
+    expect(ids).toHaveLength(TAB_MODULES_MAX)
     const res = await putTabs(me, { moduleIds: [e, b, c, a, d] })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ id: me })

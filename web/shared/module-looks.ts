@@ -31,5 +31,6 @@ export const MODULE_ICONS = [
 /** 色(淡い地と濃い字の組の名前。値は画面のトークン。字は地に対して 4.5:1 以上 = 仕様/見た目.md) */
 export const MODULE_COLORS = ['orange', 'blue', 'red', 'teal', 'purple', 'yellow', 'pink', 'brown'] as const
 
-/** 下のタブに並べられる数(データモデル §2 の 17) */
+/** 下のタブに並べられる数(データモデル §2 の 17)。DB の CHECK(migrations/0003_home.sql の position BETWEEN 0 AND 4)と同じ値で、
+ * 変えるには表の作り直しが要る(§2 の 2)。test/tabs.test.ts の TB4 が両方を 1 つの値で確かめる */
 export const TAB_MODULES_MAX = 5
