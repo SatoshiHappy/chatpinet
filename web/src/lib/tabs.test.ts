@@ -5,16 +5,20 @@ import { tabChoices, tabModules } from './tabs'
 const mod = (id: number, o: { category?: string; sortOrder?: number; archived?: boolean } = {}) => ({ id, label: `m${id}`, category: '', sortOrder: id, archived: false, ...o })
 
 describe('tabModules', () => {
-  it('選んでいなければメニューの順(カテゴリのまとめ)の先頭 5 つ。廃止と非表示を除く', () => {
+  it('選んでいなければメニューの順(カテゴリのまとめ)の先頭 4 つ。廃止と非表示を除く', () => {
     const modules = [mod(1, { category: 'b' }), mod(2, { category: 'a' }), mod(3, { category: 'b' }), mod(4, { archived: true }), mod(5), mod(6), mod(7), mod(8)]
     // メニュー: カテゴリ b(1・3)→ a(2)→ 空(5・6・7・8)。4 は廃止・6 は非表示
-    expect(tabModules(modules, [6], []).map((m) => m.id)).toEqual([1, 3, 2, 5, 7])
+    expect(tabModules(modules, [6], []).map((m) => m.id)).toEqual([1, 3, 2, 5])
+  })
+  it('前に上限より多く選んでいたら、先頭から上限の数まで', () => {
+    const modules = [mod(1), mod(2), mod(3), mod(4), mod(5)]
+    expect(tabModules(modules, [], [5, 4, 3, 2, 1]).map((m) => m.id)).toEqual([5, 4, 3, 2])
   })
   it('選んであればその順。廃止・非表示・無いものは除き、埋めない', () => {
     const modules = [mod(1), mod(2), mod(3, { archived: true }), mod(4), mod(5)]
     expect(tabModules(modules, [4], [5, 3, 4, 99, 1]).map((m) => m.id)).toEqual([5, 1])
   })
-  it('モジュールが 5 つより少なければ全部', () => {
+  it('モジュールが 4 つより少なければ全部', () => {
     expect(tabModules([mod(1), mod(2)], [], []).map((m) => m.id)).toEqual([1, 2])
   })
 })
@@ -26,10 +30,10 @@ describe('tabChoices', () => {
     expect(chosen.map((m) => m.id)).toEqual([5, 1])
     expect(rest.map((m) => m.id)).toEqual([2, 6])
   })
-  it('選んでいなければ既定の 5 つが並びで、残りが足せる', () => {
+  it('選んでいなければ既定の 4 つが並びで、残りが足せる', () => {
     const modules = [mod(1), mod(2), mod(3), mod(4), mod(5), mod(6)]
     const { chosen, rest } = tabChoices(modules, [], [])
-    expect(chosen.map((m) => m.id)).toEqual([1, 2, 3, 4, 5])
-    expect(rest.map((m) => m.id)).toEqual([6])
+    expect(chosen.map((m) => m.id)).toEqual([1, 2, 3, 4])
+    expect(rest.map((m) => m.id)).toEqual([5, 6])
   })
 })

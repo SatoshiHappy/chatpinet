@@ -1,3 +1,4 @@
+import { ChevronLeft, Menu, Settings } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { menuGroups } from '../lib/menu'
@@ -8,12 +9,13 @@ import { BottomTabs } from './app/BottomTabs'
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
  * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト。
- * tone = 'soft': 上のバーを中身の一番上の薄緑の面(ホームの検索の面)とつなげる。
- * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)は画面下部のメニューを出し、下へ読み進める間は上のバーと画面下部のメニューを隠す
+ * 上のバーは薄い緑の面で下の縁が波(見た目.md の崩しの 1)。固定せず中身と一緒に流れる。題は左寄せ・ボタンは地の無いアイコン(一覧とレコードのモック 18 版)。
+ * tone = 'soft'(ホーム): 上のバーを上に固定して中身の一番上の薄緑の面(検索の面。こちらが波)とつなげ、下へ読み進める間は上のバーと画面下部のメニューを隠す。
+ * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)は画面下部のメニューを出す
  */
 export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: number | null; tone?: 'soft'; children: ReactNode }) {
   const withTabs = tabs !== undefined
-  const hidden = useHideOnScroll(44) && withTabs
+  const hidden = useHideOnScroll(44) && withTabs && tone === 'soft'
   const drawer = useRef<HTMLDialogElement>(null)
   // 開いている間だけ中身を出す(閉じたままなら、メニューの読み込みを画面ごとにしない)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -25,16 +27,16 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
             drawer.current?.showModal()
           }}
         >
-          ☰
+          <Menu className="size-5.5" strokeWidth={2.2} aria-hidden />
         </button>
         {back !== undefined && (
-          <Link to={back} aria-label="戻る">
-            ‹
+          <Link to={back} className="icon" aria-label="戻る">
+            <ChevronLeft className="size-5.5" strokeWidth={2.4} aria-hidden />
           </Link>
         )}
         <h1>{title}</h1>
         <button type="button" className="icon" aria-label="管理と設定" popoverTarget="settings-menu">
-          ⚙
+          <Settings className="size-5.5" strokeWidth={2} aria-hidden />
         </button>
       </header>
       {/* ドロワーとポップオーバーは上のバーの外に置く(上のバーの字の大きさを受けない) */}

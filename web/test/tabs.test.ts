@@ -17,9 +17,9 @@ describe('テーブル TB', () => {
       expect(await res.json()).toEqual({ error: 'not_found' })
     }
   })
-  it('TB1 体が契約に合わない(id の配列でない・重なり・6 個以上)→ 400 invalid_body', async () => {
+  it('TB1 体が契約に合わない(id の配列でない・重なり・上限より多い)→ 400 invalid_body', async () => {
     const me = await meOf()
-    for (const body of [{}, { moduleIds: 'x' }, { moduleIds: [0] }, { moduleIds: [1, 1] }, { moduleIds: [1, 2, 3, 4, 5, 6] }, { moduleIds: [], extra: 1 }]) {
+    for (const body of [{}, { moduleIds: 'x' }, { moduleIds: [0] }, { moduleIds: [1, 1] }, { moduleIds: Array.from({ length: TAB_MODULES_MAX + 1 }, (_, i) => i + 1) }, { moduleIds: [], extra: 1 }]) {
       const res = await putTabs(me, body)
       expect(res.status, JSON.stringify(body)).toBe(400)
       expect((await res.json<{ error: string }>()).error).toBe('invalid_body')
@@ -49,14 +49,14 @@ describe('テーブル TB', () => {
     const me = await meOf()
     const bob = await meOf(BOB)
     const ids = await Promise.all(Array.from({ length: TAB_MODULES_MAX }, async (_, i) => (await addModule(`tb4_${i}`)).moduleId))
-    const [a, b, c, d, e] = ids as [number, number, number, number, number]
+    const [a, b, c, d] = ids as [number, number, number, number]
     expect((await request(`/api/modules/${b}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect((await request(`/api/users/${me}/hidden-modules`, json('PUT', { moduleIds: [c] }))).status).toBe(200)
     // 上限の数まで・並べた順のまま(id の順でなく)
-    const res = await putTabs(me, { moduleIds: [e, b, c, a, d] })
+    const res = await putTabs(me, { moduleIds: [d, b, c, a] })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ id: me })
-    expect(await tabsOf(me)).toEqual([e, b, c, a, d])
+    expect(await tabsOf(me)).toEqual([d, b, c, a])
     // 置き換える(足すのでなく)
     expect((await putTabs(me, { moduleIds: [d, a] })).status).toBe(200)
     expect(await tabsOf(me)).toEqual([d, a])
@@ -65,7 +65,7 @@ describe('テーブル TB', () => {
     expect((await putTabs(bob, { moduleIds: [a] })).status).toBe(200)
     expect(await tabsOf(bob)).toEqual([a])
     expect(await tabsOf(me)).toEqual([d, a])
-    // 空 = 選んでいない(画面はメニューの順の先頭 5 つを出す)
+    // 空 = 選んでいない(画面はメニューの順の先頭 4 つを出す)
     expect((await putTabs(me, { moduleIds: [] })).status).toBe(200)
     expect(await tabsOf(me)).toEqual([])
   })

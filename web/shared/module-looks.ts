@@ -32,4 +32,4 @@ export const MODULE_ICONS = [
 export const MODULE_COLORS = ['orange', 'blue', 'red', 'teal', 'purple', 'yellow', 'pink', 'brown'] as const
 
 /** 画面下部のメニューに並べられる数(データモデル §2 の 17)。守るのは書く API の契約だけ(DB は持たない) */
-export const TAB_MODULES_MAX = 5
+export const TAB_MODULES_MAX = 4
