@@ -43,7 +43,8 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
         remove.reset()
         onClose()
       }}
-      onClick={lightDismiss()}
+      // 中のリンク(編集・複製)を押したら閉じる(次の画面が描かれる前に戻っても、メニューを開いたままにしない)
+      onClick={lightDismiss({ links: true })}
     >
       {row !== null && (
         <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -63,6 +64,7 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
           <button
             type="button"
             className="danger"
+            data-variant="danger"
             disabled={remove.isPending}
             onClick={() => {
               if (window.confirm(`「${row.title}」を削除しますか?`)) remove.mutate(row)

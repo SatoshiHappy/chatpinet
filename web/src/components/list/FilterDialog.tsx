@@ -6,7 +6,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, errorText } from '../../lib/api'
 import { lightDismiss } from '../../lib/dialog'
-import { emptyFilter, filterPath, leafText, savedOfFilter, sortTargetsOf, targetsOf, type Filter, type Leaf, type Module } from '../../lib/filter'
+import { emptyFilter, filterPath, leafText, savedOfFilter, sortTargetsOf, targetsOf, withModule, type Filter, type Leaf, type Module } from '../../lib/filter'
 import { isShownModule } from '../../lib/menu'
 import { useModules, useMyUser, useTags } from '../../lib/queries'
 import { queryOf, savedListPath } from '../../lib/saved-search'
@@ -32,6 +32,7 @@ export function FilterButton({ initial }: { initial: Filter }) {
       <button
         type="button"
         className="filter-button"
+        data-variant="icon"
         aria-haspopup="dialog"
         aria-label={count === 0 ? '絞り込み' : `絞り込み(${count} 件の条件)`}
         onClick={() => {
@@ -40,7 +41,11 @@ export function FilterButton({ initial }: { initial: Filter }) {
         }}
       >
         <SlidersHorizontal aria-hidden="true" className="size-5" strokeWidth={2.2} />
-        {count > 0 && <span aria-hidden="true" className="filter-badge">{count}</span>}
+        {count > 0 && (
+          <span aria-hidden="true" className="filter-badge">
+            {count}
+          </span>
+        )}
       </button>
       <dialog ref={ref} className="filter-dialog" aria-labelledby="filter-title" onClick={lightDismiss()}>
         {/* 開くたびに今の絞り込みから始める */}
@@ -79,7 +84,7 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
   if (step.kind === 'mod') {
     const hidden = new Set(my.hiddenIds)
     const shown = (modules.data?.modules ?? []).filter((m) => isShownModule(m, hidden))
-    return <ModuleStep modules={shown} current={f.moduleId} onBack={() => setStep({ kind: 'main' })} onDone={(id) => (setF(id === f.moduleId ? f : emptyFilter(id)), setStep({ kind: 'main' }))} />
+    return <ModuleStep modules={shown} current={f.moduleId} onBack={() => setStep({ kind: 'main' })} onDone={(id) => (setF(withModule(f, id)), setStep({ kind: 'main' }))} />
   }
   if (step.kind === 'save') return <SaveStep filter={f} onBack={() => setStep({ kind: 'main' })} onSaved={(path) => (close(), void navigate(path))} />
   const known = sortTargetsOf(mod)
@@ -107,7 +112,7 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
     >
       <div className="grid gap-1">
         <span className="text-label font-bold">モジュール</span>
-        <button type="button" className="pick-button" onClick={() => setStep({ kind: 'mod' })}>
+        <button type="button" className="pick-button" data-variant="pick" onClick={() => setStep({ kind: 'mod' })}>
           <span className="size-6">
             <ModuleMark module={mod ?? ALL} size="head" />
           </span>
@@ -125,7 +130,7 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
               const text = leafText(l, targets, tags.data?.tags ?? [])
               return (
                 <li key={i} className="flex items-center gap-1 rounded-control bg-chip pl-3">
-                  <button type="button" className="cond-text" onClick={() => setStep({ kind: 'cond', index: i })}>
+                  <button type="button" className="cond-text" data-variant="row" onClick={() => setStep({ kind: 'cond', index: i })}>
                     {text}
                   </button>
                   <Button variant="icon" type="button" aria-label={`${text}を外す`} onClick={() => setF({ ...f, leaves: f.leaves.filter((_, j) => j !== i) })}>

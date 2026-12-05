@@ -1,4 +1,4 @@
-// 依存の向きの lint(.oxlintrc.json の no-restricted-imports・no-restricted-properties。基盤 §9)が効いているかを、
+// 依存の向きの lint(.oxlintrc.json の no-restricted-imports・no-restricted-properties。基盤 §9)と画面の lint(react/no-danger)が効いているかを、
 // 違反の見本で毎回確かめる(npm test の最初のステップ)。override の files の直し・規則の重なりで黙って外れたら落ちる。
 // 見本のファイルをその置き場に一時に作り、oxlint を掛けて、破る見本は落ち、許す見本は通ることを見る(終わったら必ず消す)
 import { execFileSync } from 'node:child_process'
@@ -64,8 +64,11 @@ const PROBES = [
   ['worker/routes', 'declare const env: { STORE: unknown }\nexport const s = env.STORE', true, 'no-restricted-properties'],
   ['worker/db', 'declare const ctx: { storage: unknown }\nexport const s = ctx.storage', true, 'no-restricted-properties'],
   ['worker', 'declare const s: { exec(): void }\ns.exec()\nexport {}', true, 'no-restricted-properties'],
+  // HTML の文字列を DOM に入れない(メモの Markdown も React の要素で描く = 見た目.md の表 MD)
+  ['src/components/list', 'export const Probe = () => <div dangerouslySetInnerHTML={{ __html: "<b>a</b>" }} />', true, 'no-danger'],
+  ['src/components/ui', 'export const Probe = () => <div dangerouslySetInnerHTML={{ __html: "<b>a</b>" }} />', true, 'no-danger'],
+  ['src/components/list', 'export const Probe = () => <div>a</div>', false, 'no-danger'],
 ]
-
 
 // components/ui の override は、src の override の禁止を写して UI_ONLY(部品のライブラリと cn の中身)だけを外したもの(oxlint は override ごとに規則の設定を丸ごと置き換えるため)。
 // src の側に禁止を足して写し忘れると、components/ui だけで黙って外れるので、2 つの組が合うかを見る
@@ -83,7 +86,8 @@ if (groups(uiOpt) !== expected) {
   process.exitCode = 1
 }
 
-const files = PROBES.map(([dir], i) => join(dir, `${NAME}${i}.ts`))
+// JSX の見本は .tsx に置く
+const files = PROBES.map(([dir, line], i) => join(dir, `${NAME}${i}.${line.includes('<') ? 'tsx' : 'ts'}`))
 try {
   PROBES.forEach(([, line], i) => writeFileSync(join(root, files[i]), `${line}\nexport const probe${i} = 1\n`))
   let out = ''

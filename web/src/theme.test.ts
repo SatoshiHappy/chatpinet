@@ -44,7 +44,7 @@ const pairs: [string, string, number][] = [
 ]
 
 // モジュールの色(選んでいない = unset も): 濃い字を淡い地(札)と白(札の無い画面下部のメニュー)の上に描く
-const moduleColor = (name: string) => /--mc-bg: (#[0-9a-f]{6}); --mc-fg: (#[0-9a-f]{6});/.exec(css.split(`[data-module-color='${name}']`)[1] ?? '')
+const moduleColor = (name: string) => new RegExp(`--mc-${name}-bg: (#[0-9a-f]{6}); --mc-${name}-fg: (#[0-9a-f]{6});`).exec(css)
 
 describe('テーマのコントラスト', () => {
   it.each(pairs)('%s / %s が %s:1 以上', (fg, bg, min) => {

@@ -22,7 +22,9 @@ export function SearchBox({ moduleId, children }: { moduleId?: number; children?
           検索
         </label>
         <input id="q" name="q" type="search" placeholder="検索" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-        <button type="submit">検索</button>
+        <button type="submit" data-variant="primary">
+          検索
+        </button>
       </form>
       {children}
     </search>

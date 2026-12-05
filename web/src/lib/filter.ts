@@ -18,6 +18,9 @@ export type Filter = { moduleId: number | null; leaves: Leaf[]; sortField: strin
 /** 何も絞らない形(並びの既定 = 直した日の新しい順 = 保存条件の既定と同じ) */
 export const emptyFilter = (moduleId: number | null): Filter => ({ moduleId, leaves: [], sortField: null, sortDirection: 'desc' })
 
+/** モジュールを選ぶ(替えたら条件と並びを始めに戻す = 表 FA の FA5。対象と並べられる項目がモジュールで変わるため) */
+export const withModule = (f: Filter, moduleId: number | null): Filter => (moduleId === f.moduleId ? f : emptyFilter(moduleId))
+
 /** 条件の対象の種類(テーブル OT の行ごと)。tag と words は対象を持たない葉 */
 type TargetKind = 'body' | 'date' | 'text' | 'number' | 'tristate' | 'enum' | 'tag' | 'words'
 export type Target = { key: string; label: string; kind: TargetKind; field?: Field }
@@ -87,6 +90,45 @@ export const STATE_LABELS = { ...TRISTATE_LABELS, blank: '未記入' } as const
 export function targetKeyOf(leaf: Leaf): string {
   if ('field' in leaf) return String(leaf.field)
   return leaf.op === 'text' ? 'words' : 'tag'
+}
+
+/** 直せる葉か(対象が今のモジュールで選べるか。選べなければ外すことだけできる = 表 FV の FV9) */
+export const canEditLeaf = (leaf: Leaf, targets: readonly Target[]) => targets.some((t) => t.key === targetKeyOf(leaf))
+
+/** 条件の段の下書き(対象・比べ方・値の欄の字・三値の状態) */
+export type Draft = { key: string; op: Leaf['op']; text: string; states: (keyof typeof STATE_LABELS)[] }
+
+/** 対象を選んだばかりの下書き(比べ方は先頭・値は空) */
+export const freshDraft = (t: Target): Draft => ({ key: t.key, op: OPS[t.kind][0].op, text: '', states: [] })
+
+export function draftOf(leaf: Leaf | undefined, targets: readonly Target[]): Draft {
+  if (leaf === undefined) return freshDraft(targets[0] ?? TITLE_TARGET)
+  const text = 'value' in leaf ? String(leaf.value) : 'tagId' in leaf ? String(leaf.tagId) : ''
+  return { key: targetKeyOf(leaf), op: leaf.op, text, states: leaf.op === 'state' ? [...leaf.states] : [] }
+}
+
+/** 下書きを葉にする(値が足りなければ undefined = 「足す」を押せない。表 FV) */
+export function leafOf(d: Draft, target: Target): Leaf | undefined {
+  const text = d.text.trim()
+  // 一致(eq・ne)は正規化しない完全一致なので、文字は前後の空白も残して送る(空白だけは送らない)
+  const exact = d.op === 'eq' || d.op === 'ne' ? d.text : text
+  switch (target.kind) {
+    case 'tristate':
+      return d.states.length === 0 ? undefined : { op: 'state', field: Number(target.key), states: d.states }
+    case 'tag':
+      return text === '' ? undefined : { op: d.op as 'tag' | 'not_tag', tagId: Number(text) }
+    case 'words':
+      return text === '' ? undefined : { op: 'text', value: text }
+    case 'number':
+    case 'enum':
+      return /^-?\d+$/.test(text) ? ({ op: d.op, field: Number(target.key), value: Number(text) } as Leaf) : undefined
+    case 'date':
+      return /^\d{4}-\d{2}-\d{2}$/.test(text) ? ({ op: d.op, field: target.key, value: text } as Leaf) : undefined
+    default: {
+      const field = target.field === undefined ? target.key : target.field.id
+      return text === '' ? undefined : ({ op: d.op, field, value: exact } as Leaf)
+    }
+  }
 }
 
 /** 条件の一覧に出す文(例: 地域 が 静岡・評価 以上 4)。対象が今のモジュールに無ければ「(読めない項目)」 */

@@ -6,12 +6,13 @@ import { useRef } from 'react'
 import { Link } from 'react-router'
 import { lightDismiss } from '../../lib/dialog'
 import { useSavedSearches } from '../../lib/queries'
-import type { SavedFilterState } from '../../lib/saved-filter'
+import { chipsOf, type SavedFilterState } from '../../lib/saved-filter'
 import { savedListPath } from '../../lib/saved-search'
+import { Button } from '../ui/button'
 
-/** チップの行に出す数(これより多いと「すべて(n)」) */
-const CHIPS_MAX = 6
-const CHIP = 'inline-flex h-7.5 flex-none items-center gap-1 rounded-full border-[1.5px] px-3 text-label font-bold whitespace-nowrap no-underline'
+const CHIP = 'inline-flex h-7.5 flex-none items-center gap-1 rounded-full border-[1.5px] px-3 text-label font-bold whitespace-nowrap'
+/** 押す所(見た目の札は高さ 30。押せる所は上下に広げて 44 = HIG) */
+const HIT = 'flex min-h-11 flex-none items-center no-underline'
 const OFF = `${CHIP} border-edge bg-background text-foreground`
 const ON = `${CHIP} border-primary bg-primary text-primary-foreground`
 
@@ -28,42 +29,38 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
   const saved = (list.data?.savedSearches ?? []).filter((s) => s.moduleId === moduleId)
   if (saved.length === 0) return null
   const on = state.kind === 'on' ? state.saved.id : null
-  // 当てている条件は、先頭に入らなくてもチップの行に出す
-  const shown = saved.slice(0, CHIPS_MAX)
-  const active = saved.find((s) => s.id === on)
-  if (active !== undefined && !shown.includes(active)) shown.splice(CHIPS_MAX - 1, 1, active)
+  const { shown, more } = chipsOf(saved, on)
   return (
     <>
-      <ul aria-label="保存した条件" className="chip-row m-0 mt-3.5 flex list-none gap-2 p-0">
+      <ul aria-label="保存した条件" className="chip-row m-0 mt-1.5 flex list-none gap-2 p-0">
         {shown.map((s) => (
           <li key={s.id} className="flex flex-none">
             {s.id === on ? (
-              <Link to={clearTo} className={ON} aria-current="true" aria-label={`${s.name}(当てている。押すと外す)`}>
-                {s.name}
-                <X aria-hidden="true" className="size-3.5" strokeWidth={2.6} />
+              <Link to={clearTo} className={HIT} aria-current="true" aria-label={`${s.name}(当てている。押すと外す)`}>
+                <span className={ON}>
+                  {s.name}
+                  <X aria-hidden="true" className="size-3.5" strokeWidth={2.6} />
+                </span>
               </Link>
             ) : (
-              <Link to={savedListPath(s)} className={OFF}>
-                {s.name}
+              <Link to={savedListPath(s)} className={HIT}>
+                <span className={OFF}>{s.name}</span>
               </Link>
             )}
           </li>
         ))}
-        {saved.length > CHIPS_MAX && (
+        {more && (
           <li className="flex flex-none">
-            <button type="button" className={`${CHIP} chip-plain border-dashed border-edge bg-transparent text-primary`} aria-haspopup="dialog" onClick={() => all.current?.showModal()}>
-              すべて({saved.length})
-              <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2.4} />
+            <button type="button" data-variant="chip" className={`${HIT} chip-plain bg-transparent p-0`} aria-haspopup="dialog" onClick={() => all.current?.showModal()}>
+              <span className={`${CHIP} border-dashed border-edge text-primary`}>
+                すべて({saved.length})
+                <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2.4} />
+              </span>
             </button>
           </li>
         )}
       </ul>
-      <dialog
-        ref={all}
-        className="row-menu"
-        aria-label="保存した条件"
-        onClick={lightDismiss({ links: true })}
-      >
+      <dialog ref={all} className="row-menu" aria-label="保存した条件" onClick={lightDismiss({ links: true })}>
         <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <h2 className="m-0 text-head font-bold">保存した条件</h2>
           <ul className="list">
@@ -75,9 +72,9 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
               </li>
             ))}
           </ul>
-          <button type="button" className="secondary" onClick={() => all.current?.close()}>
+          <Button variant="text" onClick={() => all.current?.close()}>
             閉じる
-          </button>
+          </Button>
         </div>
       </dialog>
     </>

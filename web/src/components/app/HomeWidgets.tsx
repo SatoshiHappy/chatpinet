@@ -156,6 +156,7 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
                   <button
                     type="button"
                     data-slot="grip"
+                    data-variant="grip"
                     disabled={saving}
                     ref={(el) => {
                       if (el) grips.current.set(s.id, el)

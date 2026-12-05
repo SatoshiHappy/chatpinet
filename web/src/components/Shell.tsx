@@ -23,7 +23,7 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
   return (
     <>
       <header className="topbar" data-hidden={hidden} data-tone={tone}>
-        <button type="button" className="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
+        <button type="button" className="icon" data-variant="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
             setMenuOpen(true)
             drawer.current?.showModal()
           }}
@@ -36,7 +36,7 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
           </Link>
         )}
         <h1>{title}</h1>
-        <button type="button" className="icon" aria-label="管理と設定" popoverTarget="settings-menu">
+        <button type="button" className="icon" data-variant="icon" aria-label="管理と設定" popoverTarget="settings-menu">
           <Settings className="size-5.5" strokeWidth={2} aria-hidden />
         </button>
       </header>
@@ -64,7 +64,7 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
       <div className="drawer-sheet">
         <div className="drawer-head">
           <span>ChatPinet</span>
-          <button type="button" className="icon" aria-label="閉じる" autoFocus onClick={close}>
+          <button type="button" className="icon" data-variant="icon" aria-label="閉じる" autoFocus onClick={close}>
             ×
           </button>
         </div>

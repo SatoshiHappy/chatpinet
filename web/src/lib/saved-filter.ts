@@ -14,16 +14,31 @@ export type SavedFilterState = { kind: 'none' } | { kind: 'loading' } | { kind: 
 export function useSavedFilter(moduleId: number | null): SavedFilterState {
   const [params] = useSearchParams()
   const ss = params.get('ss')
-  const f = params.get('f')
   const list = useSavedSearches(ss !== null)
-  if (f !== null) {
-    const filter = readFilter(f, moduleId)
+  return stateOf({ f: params.get('f'), ss, saved: list.isPending ? undefined : (list.data?.savedSearches ?? []) }, moduleId)
+}
+
+/** URL と保存条件の一覧から、当てるものを決める(表 FL。saved = undefined は読み込み中) */
+export function stateOf(url: { f: string | null; ss: string | null; saved: readonly SavedSearch[] | undefined }, moduleId: number | null): SavedFilterState {
+  if (url.f !== null) {
+    const filter = readFilter(url.f, moduleId)
     return filter === undefined ? { kind: 'broken' } : { kind: 'adhoc', filter }
   }
-  if (ss === null) return { kind: 'none' }
-  if (list.isPending) return { kind: 'loading' }
-  const saved = list.data?.savedSearches.find((s) => String(s.id) === ss)
+  if (url.ss === null) return { kind: 'none' }
+  if (url.saved === undefined) return { kind: 'loading' }
+  const saved = url.saved.find((s) => String(s.id) === url.ss)
   return saved === undefined || saved.moduleId !== moduleId ? { kind: 'broken' } : { kind: 'on', saved }
+}
+
+/** チップの行に出す数(これより多いと「すべて(n)」) */
+const CHIPS_MAX = 6
+
+/** その一覧の保存条件のうち、チップの行に出すもの(表 SC。当てているものは先頭に入らなくても出す)と、「すべて(n)」を出すか */
+export function chipsOf<T extends { id: number }>(saved: readonly T[], on: number | null): { shown: T[]; more: boolean } {
+  const shown = saved.slice(0, CHIPS_MAX)
+  const active = saved.find((s) => s.id === on)
+  if (active !== undefined && !shown.includes(active)) shown.splice(CHIPS_MAX - 1, 1, active)
+  return { shown, more: saved.length > CHIPS_MAX }
 }
 
 /** 絞り込みのモーダルの始めの形(当てている保存条件か絞り込み。無ければ何も絞らない形) */

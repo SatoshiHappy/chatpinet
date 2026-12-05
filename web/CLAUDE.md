@@ -3,9 +3,9 @@
 正本: `../docs/仕様/要求.md`・`../docs/設計/基盤.md`・`../docs/設計/データモデル.md`。内部設計の文書は書かない(`../docs/進め方.md` §4)。ここに置くのは、機械で守れない書き方の規約と、どの検査が何を止めるかの一覧だけ。
 
 ## 検査のコマンド(完了の前に全部走らせる)
-- `npm test` = 依存の向きの lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行の番号がテストに出るか)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)→ スクリプトのテスト(`scripts/**/*.test.ts`。Node で走らせる)
+- `npm test` = 依存の向きと画面の lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行は結合テストか E2E、見た目.md の画面の表の行は画面の単体テスト(DOM の要る表 LP・LM・RX・PK は E2E)の題に番号が出るか)→ 見た目のずれの検査(`scripts/check-look.mjs`。色の直書き・字と角の段・波の数・操作の決まりの外の言葉)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)→ スクリプトのテスト(`scripts/**/*.test.ts`。Node で走らせる)
 - `npm run typecheck`(`tsc -b`)・`npm run lint`(`oxlint --deny-warnings`)
-- `npm run e2e`(Playwright の WebKit・390px。初回は `npm run dev:setup`。開発サーバーが動いていれば使う。別のポートは `DEV_PORT=5183`)
+- `npm run e2e`(Playwright の WebKit・390px。初回は `npm run dev:setup`。開発サーバーが動いていれば使う。別のポートは `DEV_PORT=5183`)。WebKit が無ければ `npx playwright install webkit`(取得先 `cdn.playwright.dev` を環境のネットワークで許す)
 
 ## どの誤りをどこで止めるか(intra-deliver-portfolio の「規則 → 止める検査」を写した)
 | 誤り | 止める所 |
@@ -13,6 +13,10 @@
 | 型・null の扱い・契約と呼び手の食い違い | `tsc -b`(画面は契約を型で読む) |
 | 置き場と依存の向き(SQL・DO・バケットに触れる所・画面が zod を値で読む) | oxlint の `no-restricted-*`(見本で自己証明 = `check-lint-boundaries.mjs`) |
 | 業務の規則(デシジョン表の行) | Worker の結合テストで表の各行を通す。行の抜けは `check-table-rows.mjs`(まだの行 = `scripts/pending-rows.txt`) |
+| 画面の規則(見た目.md の画面の表の行) | 規則を `src/lib/` の関数に置き、単体テストで各行を通す(DOM の要る表は E2E)。行の抜けは同じ `check-table-rows.mjs` |
+| 見た目のずれ(色の直書き・字と角の段の外・波が 2 つ・決まりの外の言葉・AddButton の外の「追加」) | `scripts/check-look.mjs`(見本で自己証明) |
+| 見た目のずれ(押す所が 44×44 未満・決めた種類の外のボタン・横のはみ出し) | E2E の `e2e/look.spec.ts`(画面を作るたびに足す。ボタンは `data-variant` に種類を書く) |
+| HTML の文字列を DOM に入れる(`dangerouslySetInnerHTML`) | oxlint の `react/no-danger`(見本で自己証明) |
 | 契約の形を変えた後のバージョンの上げ忘れ・呼んでいない鍵 | `test/contracts.test.ts` |
 | SQL の文の誤り | `test/statements.test.ts`(全部の文に EXPLAIN) |
 | 画面の振る舞い・値を黙って失う画面の流れ | E2E(WebKit 390px) |
@@ -40,6 +44,7 @@
 - `test/statements.test.ts` が層の全部の文に `EXPLAIN` を掛ける。
 
 ## テスト
+- 画面が応答から作る規則(見た目.md の画面の表)は、`src/lib/` の計算だけの関数にして `src/**/*.test.ts` で通す(DOM を使わない)。部品はその関数を呼ぶだけにする。
 - 業務の規則は Worker の結合テスト(`test/`)で API を通して守る。準備も API で行い、テーブルを直に読むのは API で見えない値(履歴の行・検索用の表)だけ(`test/db.ts`)。
 - デシジョン表の行は、テストの題に行の番号をそのまま書く(`EN3`・`RW3`)。
 - DO の RPC の誤りは `await` して受ける(`expect(...).rejects` に渡すと受けきれない)。
