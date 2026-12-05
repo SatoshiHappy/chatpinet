@@ -9,7 +9,7 @@ import { filterOfState, queryOfState, useSavedFilter } from '../lib/saved-filter
 /** 横断の一覧(/all。横断のウィジェットの「すべて見る」から ?ss= 付きで来る)。モジュールの一覧と同じ形で、行にモジュールのマークと名前を添える。
  *  何も当てていなければ全部のモジュールをまたぐ空の条件(廃止と非表示のモジュールのレコードは API が除く = テーブル QS の QS5) */
 export function AllRecords() {
-  const filter = useSavedFilter(null)
+  const filter = useSavedFilter(null, 'open')
   const modules = useModules()
   const records = useQueryRecords(queryOfState(filter, null))
   return (

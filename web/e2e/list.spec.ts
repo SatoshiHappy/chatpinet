@@ -274,7 +274,7 @@ test('LM8 削除: 一覧を読んだ後にほかの人が直していれば断�
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
 })
 
-test('LM8 絞った一覧: ほかの人の直しで条件に当たらなくなった行でも、断りを出したままにし、閉じると一覧から外れる', async ({ page, request }) => {
+test('LM8 絞った一覧: ほかの人の直しで条件に当たらなくなった行でも、今の題で断りを出したままにし、もう一度押すと消せる', async ({ page, request }) => {
   const word = `しぼりきょうごう${unique()}`
   const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `絞り競合 ${word}` })
   const id = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
@@ -283,14 +283,43 @@ test('LM8 絞った一覧: ほかの人の直しで条件に当たらなくな�
   const row = page.getByRole('link', { name: new RegExp(`${word} 行`) })
   await expect(row).toBeVisible()
   // ほかの人が題を変え、条件に当たらなくなる
+  const renamed = `べつの題 ${word}`
+  const put = await request.put(`/api/records/${id}`, { headers, data: { title: renamed, body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
+  expect(put.status(), await put.text()).toBe(200)
+  await row.click({ button: 'right' })
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('dialog', { name: `${word} 行` }).getByRole('button', { name: '削除' }).click()
+  // 断りを出す時には今の内容を読み直し、シートの題は今の題(一覧から外れてもシートは閉じない)
+  const menu = page.getByRole('dialog', { name: renamed })
+  await expect(menu.getByRole('alert')).toHaveText('ほかの人がちょうど直しました。もう一度お試しください。')
+  await expect(menu.getByRole('heading', { name: renamed })).toBeVisible()
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
+  // 今の題を見た後にもう一度押すと、読み直したバージョンで消せる(確かめの文も今の題)
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain(renamed)
+    void d.accept()
+  })
+  await menu.getByRole('button', { name: '削除' }).click()
+  await expect(menu).toBeHidden()
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
+})
+
+test('LM8 断られたまま閉じると、一覧を読み直す(絞った一覧から外れた行は消える)', async ({ page, request }) => {
+  const word = `とじるきょうごう${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `閉じる競合 ${word}` })
+  const id = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
+  const f = JSON.stringify({ l: [{ op: 'contains', field: 'title', value: word }], s: null, d: 'desc' })
+  await page.goto(`/m/${moduleId}?${new URLSearchParams({ f })}`)
+  const row = page.getByRole('link', { name: new RegExp(`${word} 行`) })
+  await expect(row).toBeVisible()
   const put = await request.put(`/api/records/${id}`, { headers, data: { title: 'べつの題', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
   expect(put.status(), await put.text()).toBe(200)
   await row.click({ button: 'right' })
-  const menu = page.getByRole('dialog', { name: `${word} 行` })
   page.once('dialog', (d) => void d.accept())
-  await menu.getByRole('button', { name: '削除' }).click()
-  await expect(menu.getByRole('alert')).toHaveText('ほかの人がちょうど直しました。もう一度お試しください。')
-  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
+  await page.getByRole('dialog', { name: `${word} 行` }).getByRole('button', { name: '削除' }).click()
+  const menu = page.getByRole('dialog', { name: 'べつの題' })
+  await expect(menu.getByRole('alert')).toBeVisible()
   await menu.getByRole('button', { name: '閉じる' }).click()
   await expect(row).toHaveCount(0)
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
 })

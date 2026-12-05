@@ -8,32 +8,46 @@ const f = JSON.stringify({ l: [{ op: 'text', value: 'a' }], s: null, d: 'desc' }
 
 describe('表 FL stateOf', () => {
   it('FL1 ?f= も ?ss= も無ければ何も絞らない(モジュールの一覧は全部・横断は空の条件で探す)', () => {
-    const state = stateOf({ f: null, ss: null, saved: undefined }, 3)
+    const state = stateOf({ f: null, ss: null, saved: undefined }, 3, 'open')
     expect(state).toEqual({ kind: 'none' })
     expect(queryOfState(state, 3)).toEqual({ moduleId: 3, condition: { op: 'and', children: [] }, sortDirection: 'desc', limit: 200 })
   })
   it('FL2 読める ?f= はその絞り込み(?ss= より先に見る)', () => {
-    expect(stateOf({ f, ss: '1', saved: [saved(1)] }, 3)).toMatchObject({ kind: 'adhoc', filter: { leaves: [{ op: 'text', value: 'a' }] } })
+    expect(stateOf({ f, ss: '1', saved: [saved(1)] }, 3, 'open')).toMatchObject({ kind: 'adhoc', filter: { leaves: [{ op: 'text', value: 'a' }] } })
   })
   it('FL3 読めない ?f= は読めない(?ss= があっても)。探さない', () => {
-    const state = stateOf({ f: '{', ss: '1', saved: [saved(1)] }, 3)
+    const state = stateOf({ f: '{', ss: '1', saved: [saved(1)] }, 3, 'open')
     expect(state).toEqual({ kind: 'broken' })
     expect(queryOfState(state, 3)).toBeUndefined()
   })
   it('FL4 ?ss= で保存条件の一覧が読み込み中なら、まだ探さない', () => {
-    const state = stateOf({ f: null, ss: '1', saved: undefined }, 3)
+    const state = stateOf({ f: null, ss: '1', saved: undefined }, 3, 'open')
     expect(state).toEqual({ kind: 'loading' })
     expect(queryOfState(state, 3)).toBeUndefined()
   })
   it('FL5 その id が無い・別のモジュールのものは読めない', () => {
-    expect(stateOf({ f: null, ss: '2', saved: [saved(1)] }, 3)).toEqual({ kind: 'broken' })
-    expect(stateOf({ f: null, ss: '1', saved: [saved(1, 4)] }, 3)).toEqual({ kind: 'broken' })
-    expect(stateOf({ f: null, ss: '1', saved: [saved(1)] }, null)).toEqual({ kind: 'broken' })
+    expect(stateOf({ f: null, ss: '2', saved: [saved(1)] }, 3, 'open')).toEqual({ kind: 'broken' })
+    expect(stateOf({ f: null, ss: '1', saved: [saved(1, 4)] }, 3, 'open')).toEqual({ kind: 'broken' })
+    expect(stateOf({ f: null, ss: '1', saved: [saved(1)] }, null, 'open')).toEqual({ kind: 'broken' })
   })
   it('FL6 そのモジュールの保存条件はそれを当てる(先頭の 200 件)', () => {
-    const state = stateOf({ f: null, ss: '1', saved: [saved(1, null)] }, null)
+    const state = stateOf({ f: null, ss: '1', saved: [saved(1, null)] }, null, 'open')
     expect(state).toEqual({ kind: 'on', saved: saved(1, null) })
     expect(queryOfState(state, null)).toMatchObject({ limit: 200 })
+  })
+  it('FL1 は一覧のモジュールの状態によらない(読み込み中・廃止でも何も絞らない)', () => {
+    expect(stateOf({ f: null, ss: null, saved: undefined }, 3, 'loading')).toEqual({ kind: 'none' })
+    expect(stateOf({ f: null, ss: null, saved: undefined }, 3, 'archived')).toEqual({ kind: 'none' })
+  })
+  it('FL7 ?f= か ?ss= があり、一覧のモジュールを読み込み中なら、まだ探さない', () => {
+    for (const url of [{ f, ss: null }, { f: null, ss: '1' }]) {
+      const state = stateOf({ ...url, saved: [saved(1)] }, 3, 'loading')
+      expect(state).toEqual({ kind: 'loading' })
+      expect(queryOfState(state, 3)).toBeUndefined()
+    }
+  })
+  it('FL8 ?f= か ?ss= があり、一覧のモジュールが廃止なら何も絞らない(外す手が無いので = VS2)', () => {
+    for (const url of [{ f, ss: null }, { f: '{', ss: null }, { f: null, ss: '1' }]) expect(stateOf({ ...url, saved: [saved(1)] }, 3, 'archived')).toEqual({ kind: 'none' })
   })
 })
 

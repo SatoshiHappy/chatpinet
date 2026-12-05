@@ -10,16 +10,27 @@ const QUERY_LIMIT = 200
 
 export type SavedFilterState = { kind: 'none' } | { kind: 'loading' } | { kind: 'broken' } | { kind: 'on'; saved: SavedSearch } | { kind: 'adhoc'; filter: Filter }
 
+/** 一覧のモジュールの状態(表 FL の列。横断の一覧は open) */
+export type ListModule = 'loading' | 'archived' | 'open'
+
 /** ?ss= の保存条件を読む。読み終えるまでは探さない(読む前に全件を出さない)。無い・別のモジュールのもの・読めない ?f= = broken */
-export function useSavedFilter(moduleId: number | null): SavedFilterState {
+export function useSavedFilter(moduleId: number | null, listModule: ListModule): SavedFilterState {
   const [params] = useSearchParams()
   const ss = params.get('ss')
   const list = useSavedSearches(ss !== null)
-  return stateOf({ f: params.get('f'), ss, saved: list.isPending ? undefined : (list.data?.savedSearches ?? []) }, moduleId)
+  return stateOf({ f: params.get('f'), ss, saved: list.isPending ? undefined : (list.data?.savedSearches ?? []) }, moduleId, listModule)
 }
 
 /** URL と保存条件の一覧から、当てるものを決める(表 FL。saved = undefined は読み込み中) */
-export function stateOf(url: { f: string | null; ss: string | null; saved: readonly SavedSearch[] | undefined }, moduleId: number | null): SavedFilterState {
+export function stateOf(
+  url: { f: string | null; ss: string | null; saved: readonly SavedSearch[] | undefined },
+  moduleId: number | null,
+  listModule: ListModule,
+): SavedFilterState {
+  if (url.f === null && url.ss === null) return { kind: 'none' }
+  // FL7・FL8: モジュールを読むまでは探さない。廃止したモジュールは検索の箱とチップを出さない(VS2)ので、外す手の無い条件を当てない
+  if (listModule === 'loading') return { kind: 'loading' }
+  if (listModule === 'archived') return { kind: 'none' }
   if (url.f !== null) {
     const filter = readFilter(url.f, moduleId)
     return filter === undefined ? { kind: 'broken' } : { kind: 'adhoc', filter }
