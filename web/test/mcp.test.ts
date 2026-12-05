@@ -19,6 +19,7 @@ const TOOLS = {
   create_records: 'add',
   get_record: 'read',
   update_record: 'replace',
+  update_records: 'replace',
   delete_record: 'replace',
   search_records: 'read',
   list_deleted_records: 'read',
@@ -45,7 +46,7 @@ describe('MCP の入口', () => {
   it('POST のほかは 405', async () => {
     expect((await request('/mcp', { method: 'GET', version: null })).status).toBe(405)
   })
-  it('ツールは基盤 §10.1 の 20 個で、annotations は読む・足す・置き換える(create_records は冪等)', async () => {
+  it('ツールは基盤 §10.1 の 21 個で、annotations は読む・足す・置き換える(create_records・update_records は冪等)', async () => {
     const { result } = await (await rpc('tools/list', {})).json<{ result: { tools: { name: string; annotations?: Record<string, boolean> }[] } }>()
     expect(result.tools.map((t) => t.name).sort()).toEqual(Object.keys(TOOLS).sort())
     for (const t of result.tools) {
@@ -53,11 +54,11 @@ describe('MCP の入口', () => {
       if (kind === 'read') expect(t.annotations, t.name).toEqual({ readOnlyHint: true })
       else expect(t.annotations, t.name).toMatchObject({ readOnlyHint: false, destructiveHint: kind === 'replace' })
     }
-    expect(result.tools.find((t) => t.name === 'create_records')?.annotations).toMatchObject({ idempotentHint: true })
+    for (const name of ['create_records', 'update_records']) expect(result.tools.find((t) => t.name === name)?.annotations, name).toMatchObject({ idempotentHint: true })
   })
   it('引数の形が合わなければ SDK が断る(知らない型・負の id)', async () => {
     expect((await callTool('get_record', { id: -1 })).isError).toBe(true)
-    expect((await callTool('add_field', { module: 'x', name: 'a', label: 'a', type: 'date' })).isError).toBe(true)
+    expect((await callTool('add_field', { module: 'x', name: 'a', label: 'a', type: 'datetime' })).isError).toBe(true)
   })
 })
 
@@ -69,12 +70,14 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
     const { moduleId } = await addModule('mcp_types', ['area'])
     await addField(moduleId, { name: 'price', type: 'integer' })
     await addField(moduleId, { name: 'score', type: 'rating' })
+    await addField(moduleId, { name: 'ratio', type: 'decimal' })
+    await addField(moduleId, { name: 'day', type: 'date' })
     await addField(moduleId, { name: 'sauna', type: 'tristate' })
     await addField(moduleId, { name: 'kind', type: 'enum', config: { multiple: false }, options: ['温泉', '銭湯'] })
     await addField(moduleId, { name: 'feats', type: 'enum', config: { multiple: true }, options: ['水風呂', '外気浴'] })
     await addField(moduleId, { name: 'near', type: 'relation', config: { targetModuleId: target, multiple: false } })
     await addField(moduleId, { name: 'links', type: 'relation', config: { targetModuleId: target, multiple: true } })
-    const values = { area: '赤坂', price: 1200, score: 4, sauna: 'yes', kind: '温泉', feats: ['水風呂', '外気浴'], near: t1, links: [t1, t2] }
+    const values = { area: '赤坂', price: 1200, score: 4, ratio: 0.75, day: '2026-12-05', sauna: 'yes', kind: '温泉', feats: ['水風呂', '外気浴'], near: t1, links: [t1, t2] }
     const { id } = await ok<Created>('create_record', { module: 'mcp_types', title: 'サウナ', body: '本文', values, notes: { price: '平日' }, tags: ['mcp_tag'] })
     const got = await ok<Record_ & { refs: unknown[] }>('get_record', { id })
     expect(got).toMatchObject({ id, module: 'mcp_types', title: 'サウナ', body: '本文', values, notes: { price: '平日' }, tags: ['mcp_tag'], version: 1 })
@@ -164,6 +167,43 @@ describe('まとめて登録(要求 R10・テーブル BK)', () => {
     const api = await refused('create_records', { module: 'mcp_bulk_bad', requestId: 'mcp-bulk-2', records: [{ title: 'よい' }, { title: 'x', values: { score: 0 } }] })
     expect(api).toMatchObject({ error: 'invalid_records', detail: { records: [{ index: 1, error: 'invalid_value', detail: { fields: [{ field: 'score' }] } }] } })
     expect((await ok<Found>('search_records', { module: 'mcp_bulk_bad' })).total).toBe(0)
+  })
+})
+
+describe('update_records(テーブル BU を名前で)', () => {
+  it('各件は update_record と同じ差分で、1 回でまとめて直す。別のモジュールの件も・同じ requestId・同じ内容の送り直しは前の結果', async () => {
+    await addModule('mcp_bu', ['area', 'memo'])
+    await addModule('mcp_bu_other', ['area'])
+    const a = (await ok<Created>('create_record', { module: 'mcp_bu', title: 'a', values: { area: '上野', memo: 'm' }, tags: ['t'] })).id
+    const o = (await ok<Created>('create_record', { module: 'mcp_bu_other', title: 'o' })).id
+    const args = { requestId: 'mcp-bu-1', records: [{ id: a, baseVersion: 1, values: { area: '浅草', memo: null } }, { id: o, baseVersion: 1, title: 'o2', values: { area: '神田' } }] }
+    const first = await ok<{ records: { id: number; version: number; title: string }[] }>('update_records', args)
+    expect(first.records).toEqual([
+      { id: a, version: 2, title: 'a' },
+      { id: o, version: 2, title: 'o2' },
+    ])
+    expect(await ok('update_records', args)).toEqual(first)
+    expect(await ok<Record_>('get_record', { id: a })).toMatchObject({ title: 'a', values: { area: '浅草' }, tags: ['t'], version: 2 })
+    expect((await ok<Record_>('get_record', { id: o })).values).toEqual({ area: '神田' })
+  })
+
+  it('読めない件・名前の断り・API の断りを何件目かで全部返し、何も直さない', async () => {
+    const { moduleId } = await addModule('mcp_bu_bad', ['area'])
+    await addField(moduleId, { name: 'score', type: 'rating' })
+    const a = (await ok<Created>('create_record', { module: 'mcp_bu_bad', title: 'a' })).id
+    const names = await refused('update_records', {
+      requestId: 'mcp-bu-2',
+      records: [{ id: a, baseVersion: 1, title: 'よい' }, { id: 999_999, baseVersion: 1, title: 'x' }, { id: a, baseVersion: 1, values: { price: 1 } }],
+    })
+    expect(names).toMatchObject({
+      error: 'invalid_records',
+      detail: { records: [{ index: 1, error: 'not_found' }, { index: 2, error: 'unknown_field', detail: { unknown: ['price'] } }] },
+    })
+    const api = await refused('update_records', { requestId: 'mcp-bu-2', records: [{ id: a, baseVersion: 1, title: 'よい' }, { id: a, baseVersion: 1, values: { score: 0 } }] })
+    expect(api).toMatchObject({ error: 'invalid_body' })
+    const stale = await refused('update_records', { requestId: 'mcp-bu-2', records: [{ id: a, baseVersion: 5, values: { score: 0 } }] })
+    expect(stale).toMatchObject({ error: 'invalid_records', detail: { records: [{ index: 0, error: 'version_conflict' }] } })
+    expect((await ok<Record_>('get_record', { id: a })).version).toBe(1)
   })
 })
 

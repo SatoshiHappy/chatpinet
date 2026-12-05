@@ -119,6 +119,8 @@ const recordDetail = z.strictObject({
 })
 const written = z.strictObject({ id, version: z.number().int() })
 const version = z.number().int().positive()
+/** 直すの体(PUT /api/records/:recordId。まとめて直すの各件は id を足す)。baseVersion = 呼び手が読んだバージョン(データモデル §2 の 12)。vals・notes・tags・refs は全部を置き換える */
+const replaceRecord = z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: z.number().int().positive() })
 /** 作るの体(POST /api/modules/:moduleId/records とまとめて作るの各件)。notes・tags・refs は省ける(空)。テーブル RW・VL */
 const newRecord = z.strictObject({ title, body: body.optional(), vals, notes: notes.optional(), tags: tags.optional(), refs: refs.optional() })
 const savedSearchName = z.string().trim().min(1).max(100)
@@ -245,6 +247,18 @@ export const lineShapes = {
     body: z.strictObject({ requestId: z.string().min(1).max(100), records: z.array(newRecord).min(1).max(BULK_MAX) }),
     response: z.strictObject({ records: z.array(written) }),
   },
+  /** テーブル BU。POST /api/records/bulk-update → 200(送り直しの BU2 も前の結果を 200 で返す)。同じ id は 2 件にしない(BU1) */
+  bulkUpdate: {
+    body: z.strictObject({
+      requestId: z.string().min(1).max(100),
+      records: z
+        .array(replaceRecord.extend({ id }))
+        .min(1)
+        .max(BULK_MAX)
+        .refine((rs) => new Set(rs.map((r) => r.id)).size === rs.length, '同じ id が 2 件'),
+    }),
+    response: z.strictObject({ records: z.array(written) }),
+  },
   /** 線 3A。GET /api/deleted-records?moduleId&q&limit&offset → 200(全部のモジュール・消した日時の降順・id の降順。q = タイトルに語の全部が当たる。limit 1〜50・既定 50) */
   deletedRecords: {
     query: z.strictObject({ moduleId: idParam.optional(), q: searchTerms.optional(), limit: z.string().regex(/^(?:[1-9]|[1-4]\d|50)$/).optional(), offset: z.string().regex(/^\d{1,15}$/).optional() }),
@@ -284,11 +298,7 @@ export const contracts = {
   'GET /api/modules/:moduleId/records': { response: json(z.strictObject({ records: z.array(recordListItem) })) },
   'POST /api/modules/:moduleId/records': { body: newRecord, response: json(written, 201) },
   'GET /api/records/:recordId': { response: json(recordDetail) },
-  'PUT /api/records/:recordId': {
-    // baseVersion = 呼び手が読んだバージョン(データモデル §2 の 12)。vals・notes・tags・refs は全部を置き換える
-    body: z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: z.number().int().positive() }),
-    response: json(written),
-  },
+  'PUT /api/records/:recordId': { body: replaceRecord, response: json(written) },
   // テーブル RS(線 1C)。消したレコードでも読める
   'GET /api/records/:recordId/revisions': { response: json(lineShapes.revisions) },
   'POST /api/records/:recordId/restore': { body: lineShapes.restoreRecord, response: json(written) },
@@ -313,6 +323,8 @@ export const contracts = {
   'PUT /api/users/:userId/tab-modules': { body: lineShapes.tabModules, response: json(lineShapes.defined) },
   // テーブル BK(線 3A)。MCP の create_records が呼ぶ
   'POST /api/modules/:moduleId/records/bulk': { body: lineShapes.bulk.body, response: json(lineShapes.bulk.response, 201) },
+  // テーブル BU。MCP の update_records が呼ぶ
+  'POST /api/records/bulk-update': { body: lineShapes.bulkUpdate.body, response: json(lineShapes.bulkUpdate.response) },
   // 消したレコードを探す(線 3A。データモデル §2.14)。MCP の list_deleted_records が呼ぶ
   'GET /api/deleted-records': { query: lineShapes.deletedRecords.query, response: json(lineShapes.deletedRecords.response) },
   'POST /mcp': { response: { kind: 'jsonRpc' } },

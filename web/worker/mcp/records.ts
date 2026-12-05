@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { BULK_MAX, type Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
-import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
+import { ADD, isOk, READ, REPLACE, refuse, tool, type ApiError, type Call } from './call'
 import { Defs, idsOrRefuse, notesToNames, okBody, toIds, toNames, type IdContent } from './names'
 
 const recordId = z.number().int().positive().describe('レコードの id')
@@ -25,6 +25,20 @@ const recordFields = {
 }
 
 type Detail = Res<'GET /api/records/:recordId'>
+
+/** 今の内容(送らなかった値は廃止したフィールドのものも残す = VS4)に差分を重ねた PUT の体(baseVersion を除く)。null は API がキーを消す */
+function merged(rec: Detail, change: { title?: string; body?: string; tags?: string[] }, diff: IdContent) {
+  const refs: Record<string, unknown[]> = {}
+  for (const r of rec.refs) refs[String(r.fieldId)] = [...(refs[String(r.fieldId)] ?? []), r.recordId]
+  return {
+    title: change.title ?? rec.title,
+    body: change.body ?? rec.body,
+    vals: { ...rec.vals, ...diff.vals },
+    notes: { ...rec.notes, ...diff.notes },
+    tags: change.tags ?? rec.tags.map((t) => t.name),
+    refs: { ...refs, ...diff.refs },
+  }
+}
 
 export function registerRecordTools(server: McpServer, call: Call) {
   /** レコードを読み、名前の形にする */
@@ -135,19 +149,39 @@ export function registerRecordTools(server: McpServer, call: Call) {
       const defs = await Defs.load(call)
       const { rec, module } = await readRecord(defs, id)
       const diff = idsOrRefuse(defs, module, values ?? {}, notes ?? {}) // MN3・MN5
-      // 今の内容(送らなかった値は廃止したフィールドのものも残す = VS4)に差分を重ねる。null は API がキーを消す
-      const refs: Record<string, number[]> = {}
-      for (const r of rec.refs) refs[String(r.fieldId)] = [...(refs[String(r.fieldId)] ?? []), r.recordId]
-      const json = {
-        title: title ?? rec.title,
-        body: body ?? rec.body,
-        vals: { ...rec.vals, ...diff.vals },
-        notes: { ...rec.notes, ...diff.notes },
-        tags: tags ?? rec.tags.map((t) => t.name),
-        refs: { ...refs, ...diff.refs },
-        baseVersion: base,
-      }
+      const json = { ...merged(rec, { title, body, tags }, diff), baseVersion: base }
       return okBody<Res<'PUT /api/records/:recordId'>>(defs, await call(pathOf('PUT /api/records/:recordId', { recordId: id }), { method: 'PUT', json }))
+    }),
+  )
+
+  server.registerTool(
+    'update_records',
+    {
+      description: `レコードを 1〜${BULK_MAX} 件まとめて直す(全部直るか、1 件でも断られれば何も直らない)。各件は update_record と同じ差分(送ったものだけを変える)で、baseVersion にその件を get_record で読んだ version を渡す。件ごとに別のモジュールでよい。requestId は create_records と同じ: 依頼ごとに重ならない値を付け、応答が来ずに送り直すときと、断られた後に直して送り直すときは同じ requestId を付ける。同じ requestId・同じ内容なら前の結果を返す。`,
+      inputSchema: {
+        requestId: z.string().describe('依頼ごとに重ならない値(1〜100 文字。例: 日時と連番)'),
+        records: z
+          .array(z.strictObject({ id: recordId, baseVersion, title: z.string().optional(), body: z.string().optional(), values: valuesArg.optional(), notes: notesArg.optional(), tags: tagsArg.optional().describe('タグの名前の全部(置き換える)') }))
+          .describe(`1〜${BULK_MAX} 件`),
+      },
+      annotations: { ...REPLACE, idempotentHint: true },
+    },
+    tool(async ({ requestId, records }) => {
+      const defs = await Defs.load(call)
+      const read = await Promise.all(records.map(async (x) => ({ x, r: await call(pathOf('GET /api/records/:recordId', { recordId: x.id })) })))
+      // 読めない件(not_found)と名前の断りも API の BU4 と同じ形(何件目か)で全部の件をまとめて返す
+      const refused: { index: number; error: string; detail?: unknown }[] = []
+      const bodies = read.flatMap(({ x, r }, index) => {
+        if (!isOk(r)) return (refused.push({ index, error: (r.body as ApiError).error }), [])
+        const rec = r.body as Detail
+        const c = toIds(defs, defs.moduleById(rec.moduleId), x.values ?? {}, x.notes ?? {})
+        if (!c.ok) return (refused.push({ index, error: c.error, detail: c.detail }), [])
+        return [{ ...merged(rec, x, c.value), id: x.id, baseVersion: x.baseVersion }]
+      })
+      if (refused.length > 0) refuse('invalid_records', { records: refused }, '断られた件を直し、同じ requestId で全部の件を送り直す')
+      const r = await call(pathOf('POST /api/records/bulk-update', {}), { method: 'POST', json: { requestId, records: bodies } })
+      const out = okBody<Res<'POST /api/records/bulk-update'>>(defs, r)
+      return { records: out.records.map((w, i) => ({ ...w, title: bodies[i]?.title })) }
     }),
   )
 

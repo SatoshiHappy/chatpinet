@@ -69,7 +69,9 @@ describe('契約', () => {
     await request(`/api/saved-searches/${saved.id}`, { method: 'DELETE' })
     await request(`/api/records/${id}`, json('DELETE', { baseVersion: 3 }))
     // まとめて作る・消したレコードを探す(線 3A)
-    await request(`/api/modules/${moduleId}/records/bulk`, json('POST', { requestId: 'contract_all', records: [{ title: 'まとめて', vals: {} }] }))
+    const made = await (await request(`/api/modules/${moduleId}/records/bulk`, json('POST', { requestId: 'contract_all', records: [{ title: 'まとめて', vals: {} }] }))).json<{ records: { id: number }[] }>()
+    const one = { id: made.records[0]?.id, baseVersion: 1, title: 'まとめて直す', body: '', vals: {}, notes: {}, tags: [], refs: {} }
+    await request('/api/records/bulk-update', json('POST', { requestId: 'contract_all_update', records: [one] }))
     await request('/api/deleted-records')
     // 非表示(テーブル HD)
     const me = await (await request('/api/me')).json<{ id: number }>()
