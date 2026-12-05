@@ -611,6 +611,28 @@ section > h2 {
     padding: 0 max(0.75rem, env(safe-area-inset-right, 0px)) 4px max(0.75rem, env(safe-area-inset-left, 0px));
   }
   .chip-plain { --btn-shadow: none; --btn-press: 0px; min-block-size: auto; }
+  .search-row { display: flex; align-items: flex-start; gap: 0.5rem; min-inline-size: 0; }
+  .search-row > form { flex: 1; min-inline-size: 0; flex-wrap: nowrap; }
+  /* 絞り込みのボタン(検索の横。当てた条件の数の札)と真ん中のモーダル */
+  .filter-button { position: relative; inline-size: var(--target-size); padding: 0; background: var(--chip); color: var(--accent); --btn-shadow: var(--puffy); }
+  .filter-badge { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; display: grid; place-items: center; min-inline-size: 18px; block-size: 18px; padding-inline: 4px; box-sizing: border-box; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: var(--size-note); }
+  .filter-dialog {
+    inline-size: min(calc(100% - 2rem), 28rem);
+    max-block-size: calc(100dvh - 2rem);
+    box-sizing: border-box;
+    padding: 1.25rem 1rem 1rem;
+    border: 0;
+    border-radius: var(--surface-radius);
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: 0 12px 40px rgb(20 60 40 / 0.2);
+    overscroll-behavior: contain;
+  }
+  .filter-dialog::backdrop { background: rgb(0 0 0 / 0.35); overflow: hidden; overscroll-behavior: contain; }
+  .filter-dialog label { min-inline-size: 0; }
+  .filter-dialog select, .filter-dialog input:not([type='checkbox'], [type='radio']) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
+  .pick-button { justify-content: flex-start; gap: 0.5rem; background: var(--surface); color: var(--fg); border: 1.5px solid var(--edge); --btn-shadow: var(--puffy); padding-inline: 0.75rem; }
+  .cond-text { flex: 1; justify-content: flex-start; min-inline-size: 0; padding: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: start; --btn-shadow: none; --btn-press: 0px; }
   /* 下から出るシート(行のメニュー・保存した条件の一覧)。外を押す・Esc で閉じる。開いている間は下の画面をスクロールさせない */
   .row-menu {
     inset: auto 0 0;

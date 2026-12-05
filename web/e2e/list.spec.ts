@@ -98,3 +98,51 @@ test('横断の一覧: 行にモジュール名を添える', async ({ page, req
   await expect(row).toContainText(`${word} 行`)
   await expect(row).toContainText(`横断 ${word}`)
 })
+
+test('絞り込み: 条件を足して当てる(数の札・URL に残る)・保存するとチップに並ぶ・全部外す', async ({ page, request }) => {
+  const word = `しぼり${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `絞り込み ${word}` })
+  const area = await listField(request, moduleId, { label: '地域', type: 'enum', config: { multiple: false }, options: ['静岡', '東京'] }, 1)
+  const modules = ((await (await request.get('/api/modules', { headers })).json()) as { modules: { id: number; fields: { id: number; options: { id: number; label: string }[] }[] }[] }).modules
+  const options = modules.find((m) => m.id === moduleId)!.fields.find((f) => f.id === area)!.options
+  await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 静岡の`, vals: { [area]: options[0]!.id } })
+  await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 東京の`, vals: { [area]: options[1]!.id } })
+
+  await page.goto(`/m/${moduleId}`)
+  await page.getByRole('button', { name: '絞り込み', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '絞り込み' })
+  await dialog.getByRole('button', { name: '条件を足す' }).click()
+  const cond = page.getByRole('dialog', { name: '条件を足す' })
+  await cond.getByLabel('項目').selectOption({ label: '地域' })
+  await expect(cond.getByRole('button', { name: '足す', exact: true })).toBeDisabled()
+  await cond.getByLabel('値').selectOption({ label: '静岡' })
+  await cond.getByRole('button', { name: '足す', exact: true }).click()
+  await expect(dialog.getByRole('list', { name: '条件(全部に当てはまるもの)' })).toHaveText('地域 が 静岡')
+  await dialog.getByRole('button', { name: '当てる' }).click()
+
+  await expect(page).toHaveURL(/\?f=/)
+  await expect(page.getByRole('button', { name: '絞り込み(1 件の条件)' })).toBeVisible()
+  const rows = page.getByRole('list', { name: 'レコード' }).getByRole('link')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText(`${word} 静岡の`)
+
+  // 保存: 名前を付けると条件を当てた一覧(?ss=)へ移り、チップに並ぶ
+  await page.getByRole('button', { name: '絞り込み(1 件の条件)' }).click()
+  await dialog.getByRole('button', { name: '保存' }).click()
+  const save = page.getByRole('dialog', { name: 'この条件を保存' })
+  await save.getByLabel('名前').fill(`静岡だけ ${word}`)
+  await save.getByRole('button', { name: '保存' }).click()
+  await expect(page).toHaveURL(/\?ss=\d+$/)
+  await expect(page.getByRole('list', { name: '保存した条件' }).getByRole('link', { name: `静岡だけ ${word}(当てている。押すと外す)` })).toBeVisible()
+  await expect(rows).toHaveCount(1)
+
+  // 全部外す: 条件の無い一覧へ
+  await page.getByRole('button', { name: '絞り込み(1 件の条件)' }).click()
+  await dialog.getByRole('button', { name: '全部外す' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
+  await expect(rows).toHaveCount(2)
+  await expect(page.getByRole('button', { name: '絞り込み', exact: true })).toBeVisible()
+
+  const saved = ((await (await request.get('/api/saved-searches', { headers })).json()) as { savedSearches: { id: number; name: string }[] }).savedSearches.find((s) => s.name === `静岡だけ ${word}`)
+  if (saved !== undefined) await request.delete(`/api/saved-searches/${saved.id}`, { headers })
+})

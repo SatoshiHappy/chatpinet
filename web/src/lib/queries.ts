@@ -23,6 +23,8 @@ export const useSearch = (q: string, moduleId: number | null) =>
     queryFn: () => api('GET /api/search', { query: moduleId === null ? { q } : { q, moduleId: String(moduleId) } }),
     enabled: q.trim() !== '',
   })
+/** タグの一覧(絞り込みのタグの条件の候補)。enabled = false の間は読まない */
+export const useTags = (enabled = true) => useQuery({ queryKey: ['GET /api/tags'], queryFn: () => api('GET /api/tags'), enabled })
 export const useSavedSearches = (enabled = true) => useQuery({ queryKey: ['GET /api/saved-searches'], queryFn: () => api('GET /api/saved-searches'), enabled })
 type QueryBody = Body<'POST /api/records/query'>
 /** 条件で探す(鍵の頭は契約の鍵 = レコードを書いた後の読み直しの refreshAfterWrite がまとめて無効にする)。enabled = false の間は探さない */

@@ -1,10 +1,12 @@
 import { useParams } from 'react-router'
+import { FilterButton } from '../components/list/FilterDialog'
 import { RecordPages } from '../components/list/RecordPages'
 import { SavedChips } from '../components/list/SavedChips'
 import { Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
 import { useModule, useQueryRecords, useRecords } from '../lib/queries'
-import { useSavedFilter } from '../lib/saved-filter'
+import { queryOfFilter } from '../lib/filter'
+import { filterOfState, useSavedFilter } from '../lib/saved-filter'
 import { queryOf } from '../lib/saved-search'
 
 /** 条件で探すの件数(API の上限。一覧はページを手元で分ける) */
@@ -15,13 +17,17 @@ export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
   const { module: mod } = useModule(moduleId)
   const filter = useSavedFilter(moduleId)
-  // 保存条件を当てていれば条件で探す(先頭の 200 件)。当てていなければモジュールの全部
+  // 保存条件か絞り込みを当てていれば条件で探す(先頭の 200 件)。当てていなければモジュールの全部
   const plain = useRecords(moduleId, filter.kind === 'none')
-  const filtered = useQueryRecords(filter.kind === 'on' ? queryOf(filter.saved, QUERY_LIMIT) : undefined)
+  const filtered = useQueryRecords(filter.kind === 'on' ? queryOf(filter.saved, QUERY_LIMIT) : filter.kind === 'adhoc' ? queryOfFilter(filter.filter, QUERY_LIMIT) : undefined)
   return (
     <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱を出さない */}
-      {mod?.archived !== true && <SearchBox moduleId={moduleId} />}
+      {mod?.archived !== true && (
+        <SearchBox moduleId={moduleId}>
+          <FilterButton initial={filterOfState(filter, moduleId)} />
+        </SearchBox>
+      )}
       <SavedChips moduleId={moduleId} state={filter} clearTo={`/m/${moduleId}`} />
       {filter.kind !== 'broken' && (
         <RecordPages
