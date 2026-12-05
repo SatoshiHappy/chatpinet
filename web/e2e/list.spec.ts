@@ -254,8 +254,8 @@ test('LM8 削除: 読み直した後にほかの人が直していれば断り�
   const word = `きょうごう${unique()}`
   const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `競合 ${word}` })
   const id = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
-  // バージョンを 2 にしておく(1 つ古い = 1 が送れる版になる)
-  const put = await request.put(`/api/records/${id}`, { headers, data: { title: `${word} 行`, body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
+  // バージョンを 2 にしておく(1 つ古い = 1 が送れる版になる。同じ内容の保存は版を上げない = RW8 なので本文を変える)
+  const put = await request.put(`/api/records/${id}`, { headers, data: { title: `${word} 行`, body: '直した', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
   expect(put.status(), await put.text()).toBe(200)
   // 読み直しの応答のバージョンを 1 つ古くする(読んだ後にほかの人が直したのと同じ)
   await page.route(`**/api/records/${id}`, async (route) => {
