@@ -56,6 +56,8 @@ const newField = z.discriminatedUnion('type', [
   z.strictObject({ ...fieldCommon, type: z.literal('text'), config: noConfig }),
   z.strictObject({ ...fieldCommon, type: z.literal('integer'), config: noConfig }),
   z.strictObject({ ...fieldCommon, type: z.literal('rating'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('decimal'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('date'), config: noConfig }),
   z.strictObject({ ...fieldCommon, type: z.literal('tristate'), config: noConfig }),
   // options = 作るときの選択肢(並べた順。足す・直す・廃止は選択肢の API = 線 1A)
   z.strictObject({ ...fieldCommon, type: z.literal('enum'), config: z.strictObject({ multiple: z.boolean() }), options: z.array(label).max(MULTI_MAX).optional() }),

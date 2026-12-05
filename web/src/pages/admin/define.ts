@@ -16,6 +16,8 @@ export const TYPE_LABELS: Record<FieldType, string> = {
   text: '文字',
   integer: '整数',
   rating: '評価(1〜5)',
+  decimal: '小数',
+  date: '日付',
   tristate: 'あり・なし・不明',
   enum: '選択(選択肢から選ぶ)',
   relation: '関連(ほかのレコードを指す)',

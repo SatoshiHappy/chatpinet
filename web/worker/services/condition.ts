@@ -2,6 +2,7 @@
 // 検査は DB に触れない(呼び手が定義とタグを読んで ConditionContext を渡す。v1 の保存条件の取り込みも同じ関数を通す = §4)
 import type { ConditionGroup, ConditionNode } from '../../shared/contracts/condition'
 import type { InvalidConditionDetail } from '../../shared/errors'
+import { isDay, isDecimal, utcDay } from '../../shared/field-types'
 import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { fieldsOfModule, optionsOfModule } from '../db/modules'
 import {
@@ -28,7 +29,7 @@ export type ConditionContext = { fields: ReadonlyMap<number, ConditionField>; ta
 type Leaf = Exclude<ConditionNode, ConditionGroup>
 type Op = Leaf['op']
 /** テーブル OT の対象の種類 */
-type Target = 'title' | 'body' | 'date' | 'text' | 'number' | 'tristate' | 'enum' | 'none'
+type Target = 'title' | 'body' | 'date' | 'text' | 'number' | 'decimal' | 'day' | 'tristate' | 'enum' | 'none'
 
 /** テーブル OT(○ の演算子) */
 const TARGET_OPS: Record<Target, readonly Op[]> = {
@@ -40,26 +41,14 @@ const TARGET_OPS: Record<Target, readonly Op[]> = {
   tristate: ['state'], // OT6
   enum: ['eq', 'ne'], // OT7
   none: [], // OT8(relation)と知らない型
+  decimal: ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'], // OT9
+  day: ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'], // OT10
 }
 /** 並べられる対象(§2.8 の sort_field) */
-const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number']
+const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number', 'decimal', 'day']
 
-const FIELD_TARGET: Record<string, Target> = { text: 'text', integer: 'number', rating: 'number', tristate: 'tristate', enum: 'enum' }
+const FIELD_TARGET: Record<string, Target> = { text: 'text', integer: 'number', rating: 'number', decimal: 'decimal', date: 'day', tristate: 'tristate', enum: 'enum' }
 const fieldTarget = (type: string): Target => FIELD_TARGET[type] ?? 'none'
-
-/** YYYY-MM-DD の実在する日か(0000〜9999 年) */
-export function isDay(s: string): boolean {
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (!m) return false
-  return utcDay(Number(m[1]), Number(m[2]), Number(m[3])).toISOString().slice(0, 10) === s
-}
-
-/** UTC のその日の 0 時(Date.UTC は 0〜99 年を 1900 年代に読むので、年は setUTCFullYear で置く) */
-function utcDay(y: number, m: number, d: number): Date {
-  const date = new Date(0)
-  date.setUTCFullYear(y, m - 1, d)
-  return date
-}
 
 /** 日本時間のその日(+ addDays 日)の 0 時を UTC の ISO 8601 で(§2.8 の日付の値) */
 export function jstDayStart(day: string, addDays = 0): string {
@@ -94,9 +83,12 @@ function validValue(target: Target, field: ConditionField | undefined, value: st
     case 'text':
       return typeof value === 'string'
     case 'date':
-      return typeof value === 'string' && isDay(value)
+    case 'day':
+      return isDay(value)
     case 'number':
-      return typeof value === 'number'
+      return Number.isSafeInteger(value)
+    case 'decimal':
+      return isDecimal(value)
     case 'enum':
       return typeof value === 'number' && field !== undefined && field.optionIds.has(value)
     default:
@@ -237,7 +229,7 @@ function positiveIds(t: Tx, leaf: Leaf, moduleId: number | null): Set<number> {
           : (['lt', jstDayStart(day)] as const)
         return ids(t.all(dateCompareIds(moduleId, leaf.field, op, bound)))
       }
-      return ids(t.all(fieldCompareIds(moduleId, valsPath(leaf.field as number), leaf.op, leaf.value as number)))
+      return ids(t.all(fieldCompareIds(moduleId, valsPath(leaf.field as number), leaf.op, leaf.value)))
     }
   }
 }

@@ -13,7 +13,7 @@ import { Defs, okBody, toNames, type Field, type Mod } from './names'
 
 const fieldName = z.string().describe('フィールドの name か title・body・created_at・updated_at')
 const namedLeaf = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe('文字・整数・日付(YYYY-MM-DD)・enum は選択肢のラベル') }),
+  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe('文字・数(integer・rating は整数、decimal は小数も)・日付(YYYY-MM-DD)・enum は選択肢のラベル') }),
   z.strictObject({ op: z.enum(['contains', 'not_contains']), field: fieldName, value: z.string().describe('含む語(空白で区切ると全部の語)') }),
   z.strictObject({ op: z.literal('state'), field: fieldName, states: z.array(z.enum(TRISTATE_STATES)).describe('tristate の値。blank = 未記入') }),
   z.strictObject({ op: z.enum(['tag', 'not_tag']), value: z.string().describe('タグの名前') }),
@@ -32,10 +32,10 @@ const namedNode: z.ZodType<NamedNode, NamedNode> = z.union([namedGroupShape, nam
 const namedCondition = limitedTree(namedGroupShape).describe(
     `条件木。根は { op: "and" | "or", children: [...] }(入れ子にできる。深さ ${CONDITION_DEPTH_MAX}・節 ${CONDITION_NODES_MAX} まで。and の children が空 = 全件)。` +
       '葉: 比べる { op: "eq"|"ne"|"gt"|"lt"|"gte"|"lte", field, value }・含む { op: "contains"|"not_contains", field, value }・三値 { op: "state", field, states }・' +
-      'タグ { op: "tag"|"not_tag", value: タグの名前 }・全文 { op: "text", value }。否定(ne・not_contains・not_tag)は未記入にも当たる。日付は日本時間の日(YYYY-MM-DD)',
+      'タグ { op: "tag"|"not_tag", value: タグの名前 }・全文 { op: "text", value }。否定(ne・not_contains・not_tag)は未記入にも当たる。created_at・updated_at は日本時間の日(YYYY-MM-DD)、date のフィールドはその日の文字で比べる',
   )
 
-const sortFieldArg = z.string().describe('並べるフィールドの name(text・integer・rating)か title・created_at・updated_at(既定 updated_at)')
+const sortFieldArg = z.string().describe('並べるフィールドの name(text・integer・rating・decimal・date)か title・created_at・updated_at(既定 updated_at)')
 const sortDirectionArg = z.enum(['asc', 'desc']).describe('既定 desc(未記入は向きによらず後ろ)')
 const SORT_COMMON: readonly string[] = SORT_COMMON_ITEMS
 

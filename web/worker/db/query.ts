@@ -42,18 +42,18 @@ export const populationIds = read(
 // モジュールは module の表から選んで IN で渡す(「?1 IS NULL OR r.module_id = ?1」と書くと索引を使えず、全部のモジュールの行を読む = 基盤 §12)
 const SCOPE = 'r.deleted_at IS NULL AND r.module_id IN (SELECT id FROM module WHERE ?1 IS NULL OR id = ?1)'
 
-/** フィールドの一致(text・integer・rating・enum)。json_each はスカラーなら 1 行・配列なら要素ごと(enum の multiple は「選んだ中にある」= OT7) */
+/** フィールドの一致(text・integer・rating・decimal・date・enum)。json_each はスカラーなら 1 行・配列なら要素ごと(enum の multiple は「選んだ中にある」= OT7) */
 export const fieldEqIds = read(
   `SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND EXISTS (SELECT 1 FROM json_each(r.vals, ?2) WHERE value = ?3)`,
   idsRow,
   (moduleId: number | null, path: string, value: string | number) => [moduleId, path, value],
 )
-/** フィールドの大小(integer・rating)。未記入は NULL で当たらない */
+/** フィールドの大小(integer・rating・decimal は数・date は YYYY-MM-DD の文字で比べる)。未記入は NULL で当たらない */
 export const fieldCompareIds = read(
   `SELECT json_group_array(r.id) AS ids FROM record r WHERE ${SCOPE} AND CASE ?3 WHEN 'gt' THEN json_extract(r.vals, ?2) > ?4 WHEN 'lt' THEN json_extract(r.vals, ?2) < ?4
   WHEN 'gte' THEN json_extract(r.vals, ?2) >= ?4 WHEN 'lte' THEN json_extract(r.vals, ?2) <= ?4 END`,
   idsRow,
-  (moduleId: number | null, path: string, op: 'gt' | 'lt' | 'gte' | 'lte', value: number) => [moduleId, path, op, value],
+  (moduleId: number | null, path: string, op: 'gt' | 'lt' | 'gte' | 'lte', value: number | string) => [moduleId, path, op, value],
 )
 /** 三値の状態(blank = キーが無い) */
 export const fieldStateIds = read(

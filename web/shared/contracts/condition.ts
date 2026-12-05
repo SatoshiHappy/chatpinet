@@ -26,8 +26,8 @@ const text = z
   .refine((s) => !/^\s*$/.test(s), '空白だけの文字')
 /** 含むと検索語の値(§2 の 13 の語に分けて 1〜20 語) */
 const terms = text.refine((s) => splitTerms(s).length <= TERMS_MAX, `${TERMS_MAX} 語まで`)
-/** 値の形の大枠(文字か安全な整数)。対象の型に合うかは CD4 */
-const value = z.union([text, z.number().int()])
+/** 値の形の大枠(文字か有限の数)。対象の型(整数・小数・日付)に合うかは CD4 */
+const value = z.union([text, z.number()])
 
 const leaf = z.discriminatedUnion('op', [
   z.strictObject({ op: z.enum(COMPARE_OPS), field, value }),

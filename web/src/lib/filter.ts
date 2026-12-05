@@ -2,7 +2,7 @@
 // 当てた絞り込みは URL の ?f= に置く(戻る・開き直しで残る)。条件の形と、どの対象にどの演算子を使えるかの正本は データモデル §2.8・テーブル OT(検査はサーバー)。
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
-import { displayValue, type Field, TRISTATE_LABELS } from './vals'
+import { DECIMAL_TEXT, displayValue, type Field, TRISTATE_LABELS } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 
 type QueryBody = Body<'POST /api/records/query'>
@@ -22,7 +22,7 @@ export const emptyFilter = (moduleId: number | null): Filter => ({ moduleId, lea
 export const withModule = (f: Filter, moduleId: number | null): Filter => (moduleId === f.moduleId ? f : emptyFilter(moduleId))
 
 /** 条件の対象の種類(テーブル OT の行ごと)。tag と words は対象を持たない葉 */
-type TargetKind = 'body' | 'date' | 'text' | 'number' | 'tristate' | 'enum' | 'tag' | 'words'
+type TargetKind = 'body' | 'date' | 'text' | 'number' | 'decimal' | 'day' | 'tristate' | 'enum' | 'tag' | 'words'
 export type Target = { key: string; label: string; kind: TargetKind; field?: Field }
 
 /** 題(どのモジュールにもある対象。対象の一覧の先頭。比べ方はテキストのフィールドと同じ) */
@@ -47,6 +47,8 @@ export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
 
 function kindOf(f: Field): TargetKind {
   if (f.type === 'integer' || f.type === 'rating') return 'number'
+  if (f.type === 'decimal') return 'decimal'
+  if (f.type === 'date') return 'day'
   if (f.type === 'tristate' || f.type === 'enum') return f.type
   return 'text'
 }
@@ -57,6 +59,11 @@ const CONTAINS: readonly [OpDef, OpDef] = [
   { op: 'contains', label: 'を含む' },
   { op: 'not_contains', label: 'を含まない' },
 ]
+const EQ_NE: readonly OpDef[] = [
+  { op: 'eq', label: 'と同じ' },
+  { op: 'ne', label: 'と違う' },
+]
+const NUMBER_OPS: readonly [OpDef, ...OpDef[]] = [{ op: 'gte', label: '以上' }, { op: 'lte', label: '以下' }, ...EQ_NE]
 export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = {
   // 題とテキストのフィールド
   text: [...CONTAINS, { op: 'eq', label: 'と同じ' }, { op: 'ne', label: 'と違う' }],
@@ -65,12 +72,9 @@ export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = {
     { op: 'gte', label: '以後' },
     { op: 'lte', label: '以前' },
   ],
-  number: [
-    { op: 'gte', label: '以上' },
-    { op: 'lte', label: '以下' },
-    { op: 'eq', label: 'と同じ' },
-    { op: 'ne', label: 'と違う' },
-  ],
+  number: NUMBER_OPS,
+  decimal: NUMBER_OPS, // FV10
+  day: [{ op: 'gte', label: '以後' }, { op: 'lte', label: '以前' }, ...EQ_NE], // FV11
   tristate: [{ op: 'state', label: 'が次のどれか' }],
   enum: [
     { op: 'eq', label: 'が' },
@@ -122,14 +126,22 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
     case 'number':
     case 'enum':
       return /^-?\d+$/.test(text) ? ({ op: d.op, field: Number(target.key), value: Number(text) } as Leaf) : undefined
+    case 'decimal':
+      return DECIMAL_TEXT.test(text) ? ({ op: d.op, field: Number(target.key), value: Number(text) } as Leaf) : undefined
     case 'date':
-      return /^\d{4}-\d{2}-\d{2}$/.test(text) ? ({ op: d.op, field: target.key, value: text } as Leaf) : undefined
+    case 'day': {
+      const field = target.kind === 'day' ? Number(target.key) : target.key
+      return /^\d{4}-\d{2}-\d{2}$/.test(text) ? ({ op: d.op, field, value: text } as Leaf) : undefined
+    }
     default: {
       const field = target.field === undefined ? target.key : target.field.id
       return text === '' ? undefined : ({ op: d.op, field, value: exact } as Leaf)
     }
   }
 }
+
+/** 値を「」で囲まず、比べ方の後に置く対象 */
+const SPACED: ReadonlySet<TargetKind> = new Set(['enum', 'number', 'decimal', 'date', 'day'])
 
 /** 条件の一覧に出す文(例: 地域 が 静岡・評価 以上 4)。対象が今のモジュールに無ければ「(読めない項目)」 */
 export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly Tag[]): string {
@@ -147,14 +159,17 @@ export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly 
     default: {
       const f = target?.field
       const value = f?.type === 'enum' ? displayValue(f, leaf.value) : f?.type === 'rating' ? `★${leaf.value}` : String(leaf.value)
-      return target?.kind === 'enum' || target?.kind === 'number' || target?.kind === 'date' ? `${name} ${op ?? ''} ${value}` : `${name} が「${value}」${op ?? ''}`
+      return target !== undefined && SPACED.has(target.kind) ? `${name} ${op ?? ''} ${value}` : `${name} が「${value}」${op ?? ''}`
     }
   }
 }
 
-/** 並べられる対象(共通項目と、text・integer・rating のフィールド = データモデル §2.8) */
+/** 並べられるフィールドの型(データモデル §2.8) */
+const SORTABLE_TYPES: ReadonlySet<string> = new Set(['text', 'integer', 'rating', 'decimal', 'date'])
+
+/** 並べられる対象(共通項目と、SORTABLE_TYPES のフィールド = データモデル §2.8) */
 export function sortTargetsOf(module: Module | undefined): { key: string | null; label: string }[] {
-  const fields = (module?.fields ?? []).filter((f) => !f.archived && (f.type === 'text' || f.type === 'integer' || f.type === 'rating'))
+  const fields = (module?.fields ?? []).filter((f) => !f.archived && SORTABLE_TYPES.has(f.type))
   return [{ key: null, label: '直した日' }, { key: 'created_at', label: '作った日' }, { key: 'title', label: '題' }, ...fields.map((f) => ({ key: String(f.id), label: f.label }))]
 }
 

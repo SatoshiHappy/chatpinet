@@ -52,6 +52,21 @@ describe('テーブル VL vals', () => {
     for (const v of [1, 5]) expect(await tryValue(moduleId, f, v), String(v)).toBe('ok')
     for (const v of [0, 6, -1, 2.5, '3', true]) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
   })
+  it('VL22 decimal は有限の数で絶対値 10^15 未満・有効数字 15 桁までを通す / VL23 文字列・真偽値・範囲の外・16 桁は断る', async () => {
+    const { moduleId } = await addModule('vl_dec')
+    const f = await addField(moduleId, { name: 'd', type: 'decimal' })
+    for (const v of [0, -3, 1.5, 0.1, -0.001, 123456789.012345, 999_999_999_999_999, 1e-7]) expect(await tryValue(moduleId, f, v), String(v)).toBe('ok')
+    for (const v of ['1.5', true, {}, 1e15, -1e15, 0.1234567890123456, 1234567890.1234567]) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
+    // 書いた数がそのまま読める
+    const res = await create(moduleId, { vals: { [f]: 123456789.012345 } })
+    expect((await get((await res.json<{ id: number }>()).id)).vals).toEqual({ [f]: 123456789.012345 })
+  })
+  it('VL24 date は YYYY-MM-DD の実在する日を通す / VL25 無い日・桁の違い・時刻つき・数は断る', async () => {
+    const { moduleId } = await addModule('vl_date')
+    const f = await addField(moduleId, { name: 'day', type: 'date' })
+    for (const v of ['2026-12-05', '2024-02-29', '0000-01-01', '9999-12-31']) expect(await tryValue(moduleId, f, v), v).toBe('ok')
+    for (const v of ['2026-02-30', '2025-02-29', '2026-1-5', '2026-12-05T00:00:00Z', '20261205', 20261205, '']) expect(await tryValue(moduleId, f, v), String(v)).toBe('invalid')
+  })
   it('VL7 tristate は yes・no・unknown を通す / VL8 ほかは断る', async () => {
     const { moduleId } = await addModule('vl_tri')
     const f = await addField(moduleId, { name: 's', type: 'tristate' })

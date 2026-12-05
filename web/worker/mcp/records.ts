@@ -12,7 +12,7 @@ const baseVersion = z.number().int().positive().describe('読んだときの ver
 const valuesArg = z
   .record(z.string(), z.union([z.string(), z.number(), z.array(z.union([z.string(), z.number()])), z.null()]))
   .describe(
-    'フィールドの name → 値(list_modules の name だけを使う。知らない name は断る)。text = 文字・integer = 整数・rating = 1〜5・tristate = "yes"・"no"・"unknown"・enum = 選択肢のラベル(multiple は配列)・relation = 指す先のレコードの id(multiple は配列)。null = 消す。値が無いフィールドは省く',
+    'フィールドの name → 値(list_modules の name だけを使う。知らない name は断る)。text = 文字・integer = 整数・decimal = 小数・date = YYYY-MM-DD の文字・rating = 1〜5・tristate = "yes"・"no"・"unknown"・enum = 選択肢のラベル(multiple は配列)・relation = 指す先のレコードの id(multiple は配列)。null = 消す。値が無いフィールドは省く',
   )
 const notesArg = z.record(z.string(), z.string().nullable()).describe('フィールドの name → 補足(その値の出所・注記)。null = 消す')
 const tagsArg = z.array(z.string()).describe('タグの名前(無い名前は作る)')

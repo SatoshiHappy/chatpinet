@@ -43,9 +43,9 @@ describe('条件木の形', () => {
     expect(ok(one({ op: 'contains', field: 'body', value: words(TERMS_MAX + 1) }))).toBe(false)
     expect(ok(one({ op: 'text', value: words(TERMS_MAX + 1) }))).toBe(false)
   })
-  it('整数の値は安全な整数まで(2^53 は形で断る)', () => {
-    expect(ok(one({ op: 'eq', field: 1, value: Number.MAX_SAFE_INTEGER }))).toBe(true)
-    expect(ok(one({ op: 'eq', field: 1, value: 2 ** 53 }))).toBe(false)
+  it('数の値は有限の数なら形を通す(整数か小数かは対象で決まる = CD4。§2.8)', () => {
+    for (const value of [Number.MAX_SAFE_INTEGER, 2 ** 53, 1.5]) expect(ok(one({ op: 'eq', field: 1, value })), String(value)).toBe(true)
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY]) expect(ok(one({ op: 'eq', field: 1, value })), String(value)).toBe(false)
   })
   it('入力の型は ConditionGroup(画面が送る体を tsc が見る)', () => {
     expectTypeOf<z.input<typeof condition>>().toEqualTypeOf<ConditionGroup>()

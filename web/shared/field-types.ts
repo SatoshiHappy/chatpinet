@@ -10,6 +10,27 @@ export const MULTI_MAX = 100
 export const RATING_MIN = 1
 export const RATING_MAX = 5
 export const TRISTATE_VALUES = ['yes', 'no', 'unknown'] as const
+/** decimal の絶対値の上限(未満)と有効数字の桁(書いた値と読んだ値が同じになる範囲 = VL22) */
+export const DECIMAL_LIMIT = 1e15
+export const DECIMAL_DIGITS = 15
+
+/** decimal の値か(VL22・VL23。条件の値も同じ = テーブル OT の OT9) */
+export const isDecimal = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < DECIMAL_LIMIT && Number(v.toPrecision(DECIMAL_DIGITS)) === v
+
+/** YYYY-MM-DD の実在する日か(0000〜9999 年。VL24・VL25 と、条件の日付の値) */
+export function isDay(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  return m !== null && utcDay(Number(m[1]), Number(m[2]), Number(m[3])).toISOString().slice(0, 10) === v
+}
+
+/** UTC のその日の 0 時(Date.UTC は 0〜99 年を 1900 年代に読むので、年は setUTCFullYear で置く) */
+export function utcDay(y: number, m: number, d: number): Date {
+  const date = new Date(0)
+  date.setUTCFullYear(y, m - 1, d)
+  return date
+}
 
 /** config の形(型ごと。shared/contracts の fieldConfig が入力を検査する) */
 export type FieldConfig = { multiple?: boolean; targetModuleId?: number }
@@ -27,6 +48,8 @@ export const FIELD_TYPES = {
   text: { valid: (v) => typeof v === 'string' && v.length <= TEXT_MAX }, // VL1・VL2
   integer: { valid: (v) => Number.isSafeInteger(v) }, // VL3・VL4
   rating: { valid: (v) => Number.isInteger(v) && (v as number) >= RATING_MIN && (v as number) <= RATING_MAX }, // VL5・VL6
+  decimal: { valid: isDecimal }, // VL22・VL23
+  date: { valid: isDay }, // VL24・VL25
   tristate: { valid: (v) => (TRISTATE_VALUES as readonly unknown[]).includes(v) }, // VL7・VL8
   enum: {
     // VL9〜VL12。複数の空の配列は呼び手がキーを消す(isEmptyValue)

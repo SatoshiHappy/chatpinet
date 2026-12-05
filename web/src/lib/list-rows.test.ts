@@ -27,6 +27,12 @@ describe('表 LV rowCells', () => {
   it('LV8 値の無い列は出さず、後ろの列で埋める', () => {
     expect(rowCells([field(1, 'tristate'), field(2, 'tristate'), field(3, 'integer')], { 2: 'no', 3: 5 }).short.map((c) => c.field.id)).toEqual([2, 3])
   })
+  it('LV10 小数と日付は 2 行目にただの字(日付は YYYY/MM/DD)', () => {
+    expect(rowCells([field(1, 'decimal'), field(2, 'date')], { 1: 1.25, 2: '2026-12-05' }).short.map((c) => [c.text, c.look])).toEqual([
+      ['1.25', 'plain'],
+      ['2026/12/05', 'plain'],
+    ])
+  })
   it('LV9 2 行目は 3 つ・3 行目は 2 つまで(後ろの列は出さない)', () => {
     const cols = [field(1, 'text'), field(2, 'integer'), field(3, 'text'), field(4, 'integer'), field(5, 'integer'), field(6, 'integer'), field(7, 'text')]
     const { short, text } = rowCells(cols, { 1: 'a', 2: 1, 3: 'b', 4: 2, 5: 3, 6: 4, 7: 'c' })

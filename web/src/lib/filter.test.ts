@@ -10,6 +10,7 @@ import {
   freshDraft,
   leafOf,
   leafText,
+  OPS,
   queryOfFilter,
   readFilter,
   sortTargetsOf,
@@ -101,7 +102,7 @@ describe('FA5 モジュールを替える(withModule)', () => {
 })
 
 describe('表 FV 条件の値(leafOf)', () => {
-  const m = mod([field(1, 'text'), field(2, 'integer'), field(3, 'rating'), field(4, 'enum'), field(5, 'tristate')])
+  const m = mod([field(1, 'text'), field(2, 'integer'), field(3, 'rating'), field(4, 'enum'), field(5, 'tristate'), field(6, 'decimal'), field(7, 'date')])
   const targets = targetsOf(m)
   const t = (key: string) => targets.find((x) => x.key === key) as Target
   const leaf = (key: string, d: Partial<Draft>) => leafOf({ ...freshDraft(t(key)), ...d }, t(key))
@@ -132,6 +133,18 @@ describe('表 FV 条件の値(leafOf)', () => {
   it('FV6 日付: YYYY-MM-DD で 以後・以前', () => {
     expect(leaf('updated_at', { text: '2026-1-5' })).toBeUndefined()
     expect(leaf('created_at', { op: 'lte', text: '2026-12-05' })).toEqual({ op: 'lte', field: 'created_at', value: '2026-12-05' })
+  })
+  it('FV10 小数: 数(小数を含む)で 以上・以下・と同じ・と違う', () => {
+    expect(OPS[t('6').kind].map((o) => o.op)).toEqual(['gte', 'lte', 'eq', 'ne'])
+    expect(leaf('6', { text: 'a' })).toBeUndefined()
+    expect(leaf('6', { text: '1.' })).toBeUndefined()
+    expect(leaf('6', { text: ' -0.25 ' })).toEqual({ op: 'gte', field: 6, value: -0.25 })
+    expect(leaf('6', { op: 'eq', text: '3' })).toEqual({ op: 'eq', field: 6, value: 3 })
+  })
+  it('FV11 日付のフィールド: YYYY-MM-DD で 以後・以前・と同じ・と違う', () => {
+    expect(OPS[t('7').kind].map((o) => o.op)).toEqual(['gte', 'lte', 'eq', 'ne'])
+    expect(leaf('7', { text: '2026-1-5' })).toBeUndefined()
+    expect(leaf('7', { op: 'eq', text: '2026-12-05' })).toEqual({ op: 'eq', field: 7, value: '2026-12-05' })
   })
   it('FV7 タグ: 選んだら 付いている・付いていない', () => {
     expect(leaf('tag', { text: '' })).toBeUndefined()

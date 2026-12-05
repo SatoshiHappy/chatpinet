@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { STORE_USER_HEADER, VIA_HEADER } from '../worker/http/via'
 import { CURRENT_STORE } from '../worker/domain/store'
 import { storeStub } from '../worker/store'
-import { isDay, jstDayStart } from '../worker/services/condition'
+import { isDay } from '../shared/field-types'
+import { jstDayStart } from '../worker/services/condition'
 import { query as sql } from './db'
 import { addField, addModule, deleteRecord, json, moduleDef, ORIGIN, request, serveTestCerts } from './helpers'
 
@@ -168,6 +169,44 @@ describe('テーブル OT', () => {
     expect(await reasonOf({ moduleId: fx.moduleId, condition: and({ op: 'contains', field: fx.f.multi, value: 'x' }) })).toEqual(['op_not_allowed'])
   })
 
+  it('OT9 decimal のフィールドは eq・ne・gt・lt・gte・lte だけ(小数の境目・並び) / 値は VL22 の数', async () => {
+    const { moduleId } = await addModule('ot9')
+    const d = await addField(moduleId, { name: 'd', type: 'decimal' })
+    const r1 = await create(moduleId, { title: 'a', vals: { [d]: 1.5 } })
+    const r2 = await create(moduleId, { title: 'b', vals: { [d]: 2 } })
+    const r3 = await create(moduleId, { title: 'c', vals: { [d]: -0.25 } })
+    const r4 = await create(moduleId, { title: 'd', vals: {} })
+    const one = async (l: object) => sorted(await hits({ moduleId, condition: and(l) }))
+    expect(await one({ op: 'eq', field: d, value: 1.5 })).toEqual([r1])
+    expect(await one({ op: 'ne', field: d, value: 1.5 })).toEqual([r2, r3, r4])
+    expect(await one({ op: 'gt', field: d, value: 1.5 })).toEqual([r2])
+    expect(await one({ op: 'gte', field: d, value: 1.5 })).toEqual([r1, r2])
+    expect(await one({ op: 'lt', field: d, value: 1.5 })).toEqual([r3])
+    expect(await one({ op: 'lte', field: d, value: 2 })).toEqual([r1, r2, r3])
+    expect(await hits({ moduleId, condition: and(), sortField: String(d), sortDirection: 'asc' })).toEqual([r3, r1, r2, r4])
+    expect(await reasonOf({ moduleId, condition: and({ op: 'contains', field: d, value: '1' }) })).toEqual(['op_not_allowed'])
+    for (const value of ['1.5', 1e15]) expect(await reasonOf({ moduleId, condition: and({ op: 'eq', field: d, value }) }), String(value)).toEqual(['invalid_value'])
+  })
+
+  it('OT10 date のフィールドは eq・ne・gt・lt・gte・lte だけ(日の文字のまま比べる・並び) / 値は YYYY-MM-DD', async () => {
+    const { moduleId } = await addModule('ot10')
+    const day = await addField(moduleId, { name: 'day', type: 'date' })
+    const r1 = await create(moduleId, { title: 'a', vals: { [day]: '2026-12-05' } })
+    const r2 = await create(moduleId, { title: 'b', vals: { [day]: '2026-12-06' } })
+    const r3 = await create(moduleId, { title: 'c', vals: { [day]: '0999-01-01' } })
+    const r4 = await create(moduleId, { title: 'd', vals: {} })
+    const one = async (l: object) => sorted(await hits({ moduleId, condition: and(l) }))
+    expect(await one({ op: 'eq', field: day, value: '2026-12-05' })).toEqual([r1])
+    expect(await one({ op: 'ne', field: day, value: '2026-12-05' })).toEqual([r2, r3, r4])
+    expect(await one({ op: 'gt', field: day, value: '2026-12-05' })).toEqual([r2])
+    expect(await one({ op: 'gte', field: day, value: '2026-12-05' })).toEqual([r1, r2])
+    expect(await one({ op: 'lt', field: day, value: '2026-12-05' })).toEqual([r3])
+    expect(await one({ op: 'lte', field: day, value: '2026-12-05' })).toEqual([r1, r3])
+    expect(await hits({ moduleId, condition: and(), sortField: String(day), sortDirection: 'desc' })).toEqual([r2, r1, r3, r4])
+    expect(await reasonOf({ moduleId, condition: and({ op: 'contains', field: day, value: '2026' }) })).toEqual(['op_not_allowed'])
+    for (const value of ['2026-02-30', '2026-12-5', 20261205]) expect(await reasonOf({ moduleId, condition: and({ op: 'eq', field: day, value }) }), String(value)).toEqual(['invalid_value'])
+  })
+
   it('OT8 relation のフィールドはどの演算子も断る', async () => {
     const fx = await fixture('ot8')
     const rel = fx.f.rel
@@ -226,7 +265,6 @@ describe('テーブル CD', () => {
       and({ op: 'state', field: 1, states: [] }),
       and({ op: 'state', field: 1, states: ['yes', 'yes'] }),
       and({ op: 'eq', field: 'title', value: { a: 1 } }),
-      and({ op: 'eq', field: 'title', value: 1.5 }),
       and({ op: 'eq', field: 'title', value: '　 ' }),
       and({ op: 'text', value: Array.from({ length: 21 }, (_, i) => `w${i}`).join(' ') }),
       and({ op: 'eq', field: '1', value: 'a' }),
@@ -280,6 +318,9 @@ describe('テーブル CD', () => {
       { op: 'gte', field: 'created_at', value: '2026-02-30' },
       { op: 'gte', field: 'created_at', value: 20260101 },
       { op: 'eq', field: fx.f.price, value: '10' },
+      { op: 'eq', field: fx.f.price, value: 1.5 }, // integer の対象に小数・安全な整数の外(形は通り、値で断る = §2.8)
+      { op: 'eq', field: fx.f.price, value: 2 ** 53 },
+      { op: 'eq', field: 'title', value: 1.5 },
       { op: 'eq', field: fx.f.memo, value: 10 },
       { op: 'eq', field: 'title', value: 10 },
     ]

@@ -12,6 +12,9 @@ export type FieldInput = string | number[]
 /** 入力が id の配列になる型(relation は 1 つを指すものも配列 = refs の形) */
 export const isListInput = (f: Pick<Field, 'type' | 'config'>) => f.type === 'relation' || (f.type === 'enum' && f.config.multiple === true)
 
+/** 小数として読む字(数に直せない字はそのまま送り、サーバーが断る = VL23) */
+export const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/
+
 export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> = { yes: 'あり', no: 'なし', unknown: '不明' }
 
 /** 保存した vals の値を入力欄の値にする(relation は vals に無いので formValues が refs から作る) */
@@ -21,13 +24,15 @@ function inputOf(f: Field, stored: unknown): FieldInput {
   return String(stored)
 }
 
-/** 入力欄の値を API の値にする(空は null = キーを消す)。整数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4) */
+/** 入力欄の値を API の値にする(空は null = キーを消す)。整数・小数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4・VL23) */
 export function valOf(f: Pick<Field, 'type'>, input: FieldInput): unknown {
   if (Array.isArray(input)) return input
   if (input.trim() === '') return null
   switch (f.type) {
     case 'integer':
       return /^-?\d+$/.test(input.trim()) ? Number(input.trim()) : input
+    case 'decimal':
+      return DECIMAL_TEXT.test(input.trim()) ? Number(input.trim()) : input
     case 'rating':
     case 'enum':
       return Number(input)
@@ -86,6 +91,8 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
       return typeof v === 'number' ? '★'.repeat(v) + '☆'.repeat(RATING_MAX - v) : String(v)
     case 'tristate':
       return TRISTATE_LABELS[v as keyof typeof TRISTATE_LABELS] ?? String(v)
+    case 'date':
+      return typeof v === 'string' ? v.replaceAll('-', '/') : String(v)
     case 'enum':
       return (Array.isArray(v) ? v : [v])
         .map((id) => {

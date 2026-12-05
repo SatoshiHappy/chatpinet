@@ -15,7 +15,7 @@ type CellLook = 'option' | 'yes' | 'no' | 'stars' | 'plain'
 export type Cell = { field: Field; text: string; look: CellLook }
 
 /** 2 行目(短い値)に出す型。テキストは 3 行目 */
-const SHORT_TYPES: ReadonlySet<FieldType> = new Set(['enum', 'tristate', 'rating', 'integer'])
+const SHORT_TYPES: ReadonlySet<FieldType> = new Set(['enum', 'tristate', 'rating', 'integer', 'decimal', 'date'])
 
 function lookOf(f: Field, v: unknown): CellLook {
   if (f.type === 'enum') return 'option'

@@ -101,7 +101,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
         module: moduleArg,
         name: nameArg,
         label: z.string().describe('画面に出す名前'),
-        type: z.enum(FIELD_TYPE_NAMES as [string, ...string[]]).describe('text = 文字・integer = 整数・rating = 1〜5・tristate = yes/no/unknown・enum = 選択肢・relation = ほかのレコードを指す'),
+        type: z.enum(FIELD_TYPE_NAMES as [string, ...string[]]).describe('text = 文字・integer = 整数・decimal = 小数・date = 日付(YYYY-MM-DD)・rating = 1〜5・tristate = yes/no/unknown・enum = 選択肢・relation = ほかのレコードを指す'),
         description: z.string().optional().describe('何を入れるか・単位(AI への説明)'),
         block: blockArg.optional(),
         multiple: z.boolean().optional().describe('enum・relation だけ。true = 複数を選べる(既定 false)'),

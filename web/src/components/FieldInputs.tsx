@@ -45,7 +45,7 @@ export function FieldEditor({ note, onNote, ...props }: InputProps & { note: str
   )
 }
 
-/** 1 つの値を持つ型(text・integer・rating・tristate・1 つの enum) */
+/** 1 つの値を持つ型(text・integer・decimal・date・rating・tristate・1 つの enum) */
 function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
   const common = {
     id: `f${field.id}`,
@@ -64,6 +64,11 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
     case 'integer':
       // 数字だけのキーボード(inputMode=numeric)は iPhone でマイナスを打てないので、文字のキーボードにする(負の整数も通す = VL3)
       return <input {...common} pattern="-?[0-9]+" title="整数" onChange={(e) => onChange(e.target.value)} />
+    case 'decimal':
+      // integer と同じく文字のキーボード(マイナスを打てるように)
+      return <input {...common} pattern="-?[0-9]+(\.[0-9]+)?" title="数(小数を含む)" onChange={(e) => onChange(e.target.value)} />
+    case 'date':
+      return <input {...common} type="date" onChange={(e) => onChange(e.target.value)} />
     case 'rating':
       return select(
         Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, i) => RATING_MIN + i).map((n) => (
