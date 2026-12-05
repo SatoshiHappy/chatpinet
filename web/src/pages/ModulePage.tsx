@@ -5,21 +5,23 @@ import { SavedChips } from '../components/list/SavedChips'
 import { Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
 import { useModule, useQueryRecords, useRecords } from '../lib/queries'
-import { filterOfState, queryOfState, useSavedFilter } from '../lib/saved-filter'
+import { filterOfState, listModuleOf, queryOfState, useSavedFilter } from '../lib/saved-filter'
 
 /** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): 検索 → 保存条件のチップ → ページの帯と 10 件ずつのページ */
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
-  const { module: mod, isPending: modulesPending } = useModule(moduleId)
-  // 定義を読めない・そのモジュールが無いときは有効と同じに扱う(一覧の読みが断りを出す。表 FL)
-  const filter = useSavedFilter(moduleId, modulesPending ? 'loading' : mod?.archived === true ? 'archived' : 'open')
+  const definitions = useModule(moduleId)
+  const mod = definitions.module
+  const listModule = listModuleOf(definitions)
+  const filter = useSavedFilter(moduleId, listModule)
   // 保存条件か絞り込みを当てていれば条件で探す(先頭の 200 件)。当てていなければモジュールの全部
   const plain = useRecords(moduleId, filter.kind === 'none')
   const filtered = useQueryRecords(filter.kind === 'none' ? undefined : queryOfState(filter, moduleId))
   return (
     <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱と保存条件のチップを出さない */}
-      {mod?.archived !== true && (
+      {/* 定義を読むまでも出さない(廃止なら出してはいけないため) */}
+      {listModule === 'open' && (
         <>
           <SearchBox moduleId={moduleId}>
             <FilterButton initial={filterOfState(filter, moduleId)} />

@@ -328,7 +328,7 @@ test('LM8 断られたら一覧も読み直す(絞った一覧から外れた行
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
 })
 
-test('LM8 消している途中にシートを閉じたら、遅れて返った断りでシートを開き直さない', async ({ page, request }) => {
+test('LM8 消している間はシートを閉じない(Esc・外を押す・閉じる)。結果が返ると断りを出す', async ({ page, request }) => {
   const word = `おそいきょうごう${unique()}`
   const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `遅い競合 ${word}` })
   const id = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
@@ -337,7 +337,7 @@ test('LM8 消している途中にシートを閉じたら、遅れて返った�
   await expect(row).toBeVisible()
   const put = await request.put(`/api/records/${id}`, { headers, data: { title: `${word} 行`, body: '直した', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
   expect(put.status(), await put.text()).toBe(200)
-  // 消すの応答を、シートを閉じるまで止める
+  // 消すの応答を止めておく
   let release = () => {}
   const gate = new Promise<void>((done) => (release = done))
   await page.route(`**/api/records/${id}`, async (route) => {
@@ -348,11 +348,16 @@ test('LM8 消している途中にシートを閉じたら、遅れて返った�
   const menu = page.getByRole('dialog', { name: `${word} 行` })
   page.once('dialog', (d) => void d.accept())
   await menu.getByRole('button', { name: '削除' }).click()
+  await expect(menu).toHaveAttribute('aria-busy', 'true')
   await page.keyboard.press('Escape')
-  await expect(menu).toBeHidden()
-  const reread = page.waitForResponse((res) => res.url().endsWith(`/api/records/${id}`) && res.request().method() === 'GET')
+  await page.keyboard.press('Escape')
+  await page.mouse.click(5, 5)
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('button', { name: '閉じる' })).toBeDisabled()
   release()
-  await reread
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(menu.getByRole('alert')).toHaveText('ほかの人がちょうど直しました。もう一度お試しください。')
+  await expect(menu).not.toHaveAttribute('aria-busy', 'true')
+  await menu.getByRole('button', { name: '閉じる' }).click()
+  await expect(menu).toBeHidden()
   await expect(row).toBeVisible()
 })

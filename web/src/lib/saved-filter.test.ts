@@ -1,6 +1,6 @@
 // 見た目.md の表 FL(一覧に当てる絞り込み)・表 SC(保存条件のチップ)
 import { describe, expect, it } from 'vitest'
-import { chipsOf, queryOfState, stateOf } from './saved-filter'
+import { chipsOf, listModuleOf, queryOfState, stateOf } from './saved-filter'
 import { savedSearch } from './saved-search.fixture'
 
 const saved = (id: number, moduleId: number | null = 3) => savedSearch({ id, name: `条件${id}`, moduleId, showOnHome: false, sortOrder: id })
@@ -45,6 +45,12 @@ describe('表 FL stateOf', () => {
       expect(state).toEqual({ kind: 'loading' })
       expect(queryOfState(state, 3)).toBeUndefined()
     }
+  })
+  it('FL7 FL8 一覧のモジュールの状態: 定義を読むまで loading・廃止は archived・有効と、読めない・無いモジュールは open(一覧の読みが断りを出す)', () => {
+    expect(listModuleOf({ isPending: true, module: undefined })).toBe('loading')
+    expect(listModuleOf({ isPending: false, module: { archived: true } })).toBe('archived')
+    expect(listModuleOf({ isPending: false, module: { archived: false } })).toBe('open')
+    expect(listModuleOf({ isPending: false, module: undefined })).toBe('open')
   })
   it('FL8 ?f= か ?ss= があり、一覧のモジュールが廃止なら何も絞らない(外す手が無いので = VS2)', () => {
     for (const url of [{ f, ss: null }, { f: '{', ss: null }, { f: null, ss: '1' }]) expect(stateOf({ ...url, saved: [saved(1)] }, 3, 'archived')).toEqual({ kind: 'none' })

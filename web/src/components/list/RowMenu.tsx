@@ -2,10 +2,9 @@
 // Esc・外を押す・閉じるで閉じる。同じ操作はレコードの画面の下にもある(キーボードはそちらから)。
 // 削除は確かめてから、一覧で読んだ時のバージョンで消す(読んだ後にほかの人が直していれば断る = データモデル §2 の 12・テーブル DL の DL3。もう消されていたら消せた時と同じ = DL2)。
 // 断られたら、レコードの画面の削除と同じく、今の内容を読み直してから断りを出す(LM8): シートの題を今の題にし、もう一度押すと読み直したバージョンで消す。
-// 読み直した中身はシートが持つ(絞った一覧では直された行が一覧から外れうるので、一覧の行に頼らない)。断ったときに一覧とそのレコードの読みも読み直す。
-// 消している途中にシートを閉じたら、遅れて返った結果ではシートを開き直さない
+// 消している間はシートを閉じさせない(Sheet の busy)。消すを始めた行はシートが持つ(読み直しや絞った一覧で行が外れても、結果を出すまで閉じない)。断ったときに一覧とそのレコードの読みも読み直す
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, errorText } from '../../lib/api'
 import { closeDialog } from '../../lib/dialog'
@@ -18,18 +17,16 @@ const isError = (e: unknown, code: string) => e instanceof ApiError && e.body?.e
 
 export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void }) {
   const client = useQueryClient()
-  // 断られた後に読み直した行(題とバージョン)。あれば一覧の行より先に出す
-  const [fresh, setFresh] = useState<Row | null>(null)
-  const shown = fresh ?? row
-  // シートを閉じるたびに 1 上げる(消すを始めた時と違えば、遅れて返った結果を捨てる)
-  const opened = useRef(0)
+  // 消すを始めた行・断られた後に読み直した行(題とバージョン)。あれば一覧の行より先に出す
+  const [held, setHeld] = useState<Row | null>(null)
+  const shown = held ?? row
   const reload = async (moduleId: number, except?: number) => {
     const { list, query } = refreshAfterWrite(client, moduleId, except)
     await Promise.all([list, query])
   }
   const remove = useMutation({
     mutationFn: async (r: Row) => {
-      const at = opened.current
+      setHeld(r)
       try {
         await api('DELETE /api/records/:recordId', { params: { recordId: r.id }, body: { baseVersion: r.version } })
       } catch (e) {
@@ -40,7 +37,7 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
             throw g
           })
           if (now !== null) {
-            if (opened.current === at) setFresh({ ...r, title: now.title, version: now.version })
+            setHeld({ ...r, title: now.title, version: now.version })
             void reload(r.moduleId)
             throw e
           }
@@ -51,7 +48,7 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
     },
     // 閉じる(行が無くなればシートが閉じる)
     onSuccess: () => {
-      setFresh(null)
+      setHeld(null)
       onClose()
     },
   })
@@ -59,11 +56,11 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
     // 行が来たら開き、行が無くなったら(消した・一覧が替わった)閉じる。断られた後は読み直した行で開いたまま
     <Sheet
       open={shown !== null}
+      busy={remove.isPending}
       aria-label={shown?.title ?? 'レコード'}
       onClose={() => {
-        opened.current += 1
         remove.reset()
-        setFresh(null)
+        setHeld(null)
         onClose()
       }}
     >
@@ -92,7 +89,7 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
           >
             削除
           </button>
-          <Button variant="text" onClick={closeDialog}>
+          <Button variant="text" disabled={remove.isPending} onClick={closeDialog}>
             閉じる
           </Button>
         </>

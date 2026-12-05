@@ -13,6 +13,10 @@ export type SavedFilterState = { kind: 'none' } | { kind: 'loading' } | { kind: 
 /** 一覧のモジュールの状態(表 FL の列。横断の一覧と、定義を読めない・そのモジュールが無いときは open) */
 export type ListModule = 'loading' | 'archived' | 'open'
 
+/** モジュールの一覧の画面の ListModule(定義の読みが終わるまで loading。読めない・無いは open = 一覧の読みが断りを出す) */
+export const listModuleOf = (definitions: { isPending: boolean; module: { archived: boolean } | undefined }): ListModule =>
+  definitions.isPending ? 'loading' : definitions.module?.archived === true ? 'archived' : 'open'
+
 /** ?ss= の保存条件を読む。読み終えるまでは探さない(読む前に全件を出さない)。無い・別のモジュールのもの・読めない ?f= = broken */
 export function useSavedFilter(moduleId: number | null, listModule: ListModule): SavedFilterState {
   const [params] = useSearchParams()
