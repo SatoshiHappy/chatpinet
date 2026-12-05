@@ -59,7 +59,7 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
       className="drawer"
       aria-label="モジュール"
       onClose={onClose}
-      onClick={lightDismiss()}
+      onClick={lightDismiss}
     >
       <div className="drawer-sheet">
         <div className="drawer-head">
@@ -68,21 +68,21 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
             ×
           </button>
         </div>
-        {open && <ModuleList onLink={close} />}
+        {open && <ModuleList />}
       </div>
     </dialog>
   )
 }
 
 /** メニューのモジュール。読み込みの間は aria-busy */
-function ModuleList({ onLink }: { onLink: () => void }) {
+function ModuleList() {
   const my = useMyUser()
   const modules = useModules()
   const loading = modules.isPending || my.isPending
   // 開くたびに読み直すので、読み直しの間も busy(古い一覧を読み終えた形で見せない)
   const busy = loading || modules.isFetching || my.reading
   return (
-    <nav aria-label="モジュール" aria-busy={busy} onClick={(e) => (e.target as Element).closest('a') && onLink()}>
+    <nav aria-label="モジュール" aria-busy={busy}>
       {loading ? <p className="hint">読み込み中…</p> : modules.isError || my.isError ? <p className="error">読み込めませんでした。</p> : <Groups modules={modules.data.modules} hidden={my.hiddenIds} />}
     </nav>
   )

@@ -47,7 +47,7 @@ export function FilterButton({ initial }: { initial: Filter }) {
           </span>
         )}
       </button>
-      <dialog ref={ref} className="filter-dialog" aria-labelledby="filter-title" onClick={lightDismiss()}>
+      <dialog ref={ref} className="filter-dialog" aria-labelledby="filter-title" onClick={lightDismiss}>
         {/* 開くたびに今の絞り込みから始める */}
         {/* 余白は中の入れ物に持たせる(dialog の余白を押すと外を押したことになって閉じるため) */}
         <div className="filter-sheet">{open > 0 && <FilterBody key={open} initial={initial} close={() => ref.current?.close()} />}</div>
