@@ -103,7 +103,14 @@ export const canEditLeaf = (leaf: Leaf, targets: readonly Target[]) =>
   targets.some((t) => t.key === targetKeyOf(leaf) && OPS[t.kind].some((o) => o.op === leaf.op))
 
 /** 選び欄に無い比べ方の文(AI や前の画面が作った条件を一覧に出すため。日付は前後、数は大小) */
-const OTHER_OPS: Partial<Record<Leaf['op'], [date: string, number: string]>> = { gt: ['より後', 'より大きい'], lt: ['より前', 'より小さい'] }
+const OTHER_OPS: Partial<Record<Leaf['op'], { date: string; number: string }>> = { gt: { date: 'より後', number: 'より大きい' }, lt: { date: 'より前', number: 'より小さい' } }
+
+/** 比べ方の文(選び欄の文。無ければ OTHER_OPS) */
+function opLabel(kind: TargetKind, op: Leaf['op']): string | undefined {
+  const picked = OPS[kind].find((o) => o.op === op)
+  if (picked !== undefined) return picked.label
+  return OTHER_OPS[op]?.[kind === 'date' || kind === 'day' ? 'date' : 'number']
+}
 
 /** 条件の段の下書き(対象・比べ方・値の欄の字・三値の状態) */
 export type Draft = { key: string; op: Leaf['op']; text: string; states: (keyof typeof STATE_LABELS)[] }
@@ -130,12 +137,9 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
     case 'words':
       return text === '' ? undefined : { op: 'text', value: text }
     case 'number':
-    case 'enum': {
-      const value = integerOf(text)
-      return value === undefined ? undefined : ({ op: d.op, field: Number(target.key), value } as Leaf)
-    }
+    case 'enum':
     case 'decimal': {
-      const value = decimalOf(text)
+      const value = (target.kind === 'decimal' ? decimalOf : integerOf)(text)
       return value === undefined ? undefined : ({ op: d.op, field: Number(target.key), value } as Leaf)
     }
     case 'date':
@@ -160,9 +164,7 @@ const SPACED: ReadonlySet<TargetKind> = new Set(['enum', 'number', 'decimal', 'd
 export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly Tag[]): string {
   const target = targets.find((t) => t.key === targetKeyOf(leaf))
   const name = target?.label ?? '(読めない項目)'
-  const other = OTHER_OPS[leaf.op]
-  const op =
-    target === undefined ? undefined : (OPS[target.kind].find((o) => o.op === leaf.op)?.label ?? other?.[target.kind === 'date' || target.kind === 'day' ? 0 : 1])
+  const op = target === undefined ? undefined : opLabel(target.kind, leaf.op)
   switch (leaf.op) {
     case 'tag':
     case 'not_tag':

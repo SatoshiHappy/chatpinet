@@ -94,26 +94,21 @@ export function summaryOf(columns: readonly Field[], vals: Readonly<Record<strin
 export function relatedTabs(module: Pick<Module, 'fields'>, record: Pick<Detail, 'refs' | 'referencedBy'>, modules: readonly Module[]): RelatedTab[] {
   const shown = new Set(module.fields.filter((f) => !f.archived).map((f) => f.id))
   const archivedFields = new Set(modules.flatMap((m) => m.fields.filter((f) => f.archived).map((f) => f.id)))
-  const links = [
-    ...record.refs.filter((r) => !r.deleted && shown.has(r.fieldId)).map((l) => ({ ...l, viaArchived: false })),
-    ...record.referencedBy.map((l) => ({ ...l, viaArchived: archivedFields.has(l.fieldId) })),
-  ]
+  const refs = record.refs.filter((r) => !r.deleted && shown.has(r.fieldId))
+  const links = [...refs, ...record.referencedBy]
+  // 有効なつながり(指す先と、有効なフィールドで指す側)があるレコード。無ければ題に「(廃止)」
+  const live = new Set([...refs, ...record.referencedBy.filter((l) => !archivedFields.has(l.fieldId))].map((l) => l.recordId))
   // 一覧の列はモジュールごとに 1 回だけ求める
   const columns = new Map(modules.map((m) => [m.id, listColumns(m.fields)]))
-  const byModule = new Map<number, Map<number, RelatedRow & { archived: boolean }>>()
+  const byModule = new Map<number, Map<number, RelatedRow>>()
   for (const l of links) {
-    const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow & { archived: boolean }>()
+    const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow>()
     byModule.set(l.moduleId, rows)
-    const row = rows.get(l.recordId)
-    if (row) row.archived &&= l.viaArchived
-    else rows.set(l.recordId, { recordId: l.recordId, title: l.title, summary: summaryOf(columns.get(l.moduleId) ?? [], l.vals), archived: l.viaArchived })
+    if (!rows.has(l.recordId))
+      rows.set(l.recordId, { recordId: l.recordId, title: archivedLabel({ label: l.title, archived: !live.has(l.recordId) }), summary: summaryOf(columns.get(l.moduleId) ?? [], l.vals) })
   }
   return modules
     .filter((m) => byModule.has(m.id))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map((m) => ({
-      module: m,
-      label: archivedLabel(m),
-      rows: [...(byModule.get(m.id)?.values() ?? [])].map(({ archived, ...r }) => ({ ...r, title: archivedLabel({ label: r.title, archived }) })),
-    }))
+    .map((m) => ({ module: m, label: archivedLabel(m), rows: [...(byModule.get(m.id)?.values() ?? [])] }))
 }

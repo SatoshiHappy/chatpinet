@@ -1,5 +1,5 @@
 // レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
-import { DECIMAL_DIGITS, isDecimal, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
+import { DECIMAL_DIGITS, isDecimal, isInteger, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
 import type { Res } from '../../shared/contracts'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
@@ -22,7 +22,7 @@ export function integerOf(text: string): number | undefined {
   const t = text.trim()
   if (!/^-?\d+$/.test(t)) return undefined
   const n = Number(t)
-  return Number.isSafeInteger(n) ? n : undefined
+  return isInteger(n) ? n : undefined
 }
 
 /**

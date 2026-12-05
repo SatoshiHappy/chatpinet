@@ -5,12 +5,13 @@
 // 上の角を丸めた白い板(ふんわりの影)。今のモジュールのマークは開いたときに跳ねる(styles.css の .bottom-tabs)
 import { House } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import { listPath } from '../../lib/saved-search'
 import { tabModules } from '../../lib/tabs'
 import { useModules, useMyUser } from '../../lib/queries'
 import { ModuleMark } from './ModuleMark'
 
 const ITEM =
-  'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 text-note text-muted-foreground no-underline aria-[current=page]:font-bold aria-[current=page]:text-foreground aria-[current=true]:font-bold aria-[current=true]:text-foreground'
+  'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 text-note text-muted-foreground no-underline [&[aria-current]]:font-bold [&[aria-current]]:text-foreground'
 
 export function BottomTabs({ current, hidden }: { current: number | null; hidden: boolean }) {
   const my = useMyUser()
@@ -31,7 +32,7 @@ export function BottomTabs({ current, hidden }: { current: number | null; hidden
         </li>
         {tabs.map((m) => (
           <li key={m.id} className="min-w-0">
-            <Link to={`/m/${m.id}`} aria-current={m.id !== current ? undefined : pathname === `/m/${m.id}` ? 'page' : 'true'} className={ITEM}>
+            <Link to={listPath(m.id)} aria-current={m.id !== current ? undefined : pathname === listPath(m.id) ? 'page' : 'true'} className={ITEM}>
               <ModuleMark module={m} size="tab" tile={m.id === current} />
               <span className="w-full truncate text-center">{m.label}</span>
             </Link>

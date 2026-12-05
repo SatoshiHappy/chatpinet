@@ -42,7 +42,6 @@ export function stateOf(
     const filter = readFilter(url.f, moduleId)
     return filter === undefined ? { kind: 'broken' } : { kind: 'adhoc', filter }
   }
-  if (url.ss === null) return { kind: 'none' }
   if (url.saved === undefined) return { kind: 'loading' }
   const saved = url.saved.find((s) => String(s.id) === url.ss)
   return saved === undefined || saved.moduleId !== moduleId ? { kind: 'broken' } : { kind: 'on', saved }

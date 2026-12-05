@@ -11,9 +11,10 @@ import { okBody, tagIdsOf } from './names'
 const tagArg = z.string().describe('タグの今の名前')
 
 export function registerTagTools(server: McpServer, call: Call) {
+  // 返す名前は保存した形(前後の空白を除く = tagName。成功したなら名前は合っている)
   const done = (r: Awaited<ReturnType<Call>>, tag: string) => {
     okBody<Res<'PATCH /api/tags/:tagId'>>(null, r)
-    return { tag }
+    return { tag: tagName(tag) ?? tag }
   }
 
   server.registerTool(
@@ -25,7 +26,7 @@ export function registerTagTools(server: McpServer, call: Call) {
     },
     tool(async ({ tag, name }) => {
       const [tagId] = await tagIdsOf(call, [tag])
-      return done(await call(pathOf('PATCH /api/tags/:tagId', { tagId: must(tagId, '1 つの名前') }), { method: 'PATCH', json: { name } }), name.trim())
+      return done(await call(pathOf('PATCH /api/tags/:tagId', { tagId: must(tagId, '1 つの名前') }), { method: 'PATCH', json: { name } }), name)
     }),
   )
 
@@ -38,7 +39,7 @@ export function registerTagTools(server: McpServer, call: Call) {
     },
     tool(async ({ tag, into }) => {
       const [from, to] = await tagIdsOf(call, [tag, into])
-      return done(await call(pathOf('POST /api/tags/:tagId/merge', { tagId: must(from, '2 つの名前') }), { method: 'POST', json: { intoTagId: to } }), tagName(into) ?? into)
+      return done(await call(pathOf('POST /api/tags/:tagId/merge', { tagId: must(from, '2 つの名前') }), { method: 'POST', json: { intoTagId: to } }), into)
     }),
   )
 
@@ -51,7 +52,7 @@ export function registerTagTools(server: McpServer, call: Call) {
     },
     tool(async ({ tag }) => {
       const [tagId] = await tagIdsOf(call, [tag])
-      return done(await call(pathOf('DELETE /api/tags/:tagId', { tagId: must(tagId, '1 つの名前') }), { method: 'DELETE' }), tagName(tag) ?? tag)
+      return done(await call(pathOf('DELETE /api/tags/:tagId', { tagId: must(tagId, '1 つの名前') }), { method: 'DELETE' }), tag)
     }),
   )
 }

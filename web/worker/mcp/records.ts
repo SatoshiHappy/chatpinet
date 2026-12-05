@@ -95,7 +95,7 @@ export function registerRecordTools(server: McpServer, call: Call) {
       const body = { requestId, records: records.map((x, i) => ({ title: x.title, body: x.body, tags: x.tags, ...converted[i] })) }
       const r = await call(pathOf('POST /api/modules/:moduleId/records/bulk', { moduleId: m.id }), { method: 'POST', json: body })
       const out = okBody<Res<'POST /api/modules/:moduleId/records/bulk'>>(defs, r)
-      // 題は API が前後の空白を除いて保存するので、同じ形で返す
+      // 題は API が前後の空白を除いて保存する(契約の title = shared/contracts/index.ts)ので、同じ形で返す
       return { records: out.records.map((w, i) => ({ ...w, title: records[i]?.title.trim() })) }
     }),
   )
@@ -192,7 +192,7 @@ export function registerRecordTools(server: McpServer, call: Call) {
       refuseRecords(refused)
       const r = await call(pathOf('POST /api/records/bulk-update', {}), { method: 'POST', json: { requestId, records: bodies } })
       const out = okBody<Res<'POST /api/records/bulk-update'>>(defs, r)
-      // 題は API が前後の空白を除いて保存するので、同じ形で返す
+      // 題は API が前後の空白を除いて保存する(契約の title = shared/contracts/index.ts)ので、同じ形で返す
       return { records: out.records.map((w, i) => ({ ...w, title: bodies[i]?.title.trim() })) }
     }),
   )

@@ -14,6 +14,9 @@ export const TRISTATE_VALUES = ['yes', 'no', 'unknown'] as const
 export const DECIMAL_LIMIT = 1e15
 export const DECIMAL_DIGITS = 15
 
+/** integer の値か(VL3・VL4。安全な整数) */
+export const isInteger = (v: unknown): v is number => Number.isSafeInteger(v)
+
 /** decimal の値か(VL22・VL23。条件の値も同じ = テーブル OT の OT9) */
 export const isDecimal = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < DECIMAL_LIMIT && Number(v.toPrecision(DECIMAL_DIGITS)) === v
@@ -46,7 +49,7 @@ type TypeSpec = {
 
 export const FIELD_TYPES = {
   text: { valid: (v) => typeof v === 'string' && v.length <= TEXT_MAX }, // VL1・VL2
-  integer: { valid: (v) => Number.isSafeInteger(v) }, // VL3・VL4
+  integer: { valid: isInteger }, // VL3・VL4
   rating: { valid: (v) => Number.isInteger(v) && (v as number) >= RATING_MIN && (v as number) <= RATING_MAX }, // VL5・VL6
   decimal: { valid: isDecimal }, // VL22・VL23
   date: { valid: isDay }, // VL24・VL25
