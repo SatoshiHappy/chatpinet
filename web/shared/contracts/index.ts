@@ -1,115 +1,75 @@
 // API と画面の契約の対応表(基盤 §10)。鍵は「メソッド + パス」(パスの中の値は :名前 で、どれも正の整数の id)。
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
-import { z } from "zod";
-import { COMMON_ITEM_NAMES, MULTI_MAX } from "../field-types";
-import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from "../module-looks";
-import { splitTerms, TERMS_MAX } from "../normalize";
-import { condition, sortDirection, sortField } from "./condition";
-import { revisionSnapshot } from "./snapshot";
+import { z } from 'zod'
+import { COMMON_ITEM_NAMES, MULTI_MAX } from '../field-types'
+import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
+import { splitTerms, TERMS_MAX } from '../normalize'
+import { condition, sortDirection, sortField } from './condition'
+import { revisionSnapshot } from './snapshot'
 
-const id = z.number().int().positive();
-const iso = z.string();
-const name = z
-  .string()
-  .regex(/^[a-z][a-z0-9_]*$/)
-  .max(64);
-const fieldName = name.refine(
-  (n) => !(COMMON_ITEM_NAMES as readonly string[]).includes(n),
-  "共通項目の名前は使えない",
-);
-const label = z.string().trim().min(1).max(200);
-const description = z.string().max(2000);
-const fieldIdKey = z.string().regex(/^[1-9]\d{0,15}$/);
+const id = z.number().int().positive()
+const iso = z.string()
+const name = z.string().regex(/^[a-z][a-z0-9_]*$/).max(64)
+const fieldName = name.refine((n) => !(COMMON_ITEM_NAMES as readonly string[]).includes(n), '共通項目の名前は使えない')
+const label = z.string().trim().min(1).max(200)
+const description = z.string().max(2000)
+const fieldIdKey = z.string().regex(/^[1-9]\d{0,15}$/)
 /** vals: キーはフィールドの id(10 進の文字)。値の検査はテーブル VL(shared/field-types.ts)。null と空の配列はキーを消す */
-const vals = z.record(fieldIdKey, z.unknown());
+const vals = z.record(fieldIdKey, z.unknown())
 /** 補足: キーはフィールドの id。値の検査はテーブル VL(VL18・VL19) */
-const notes = z.record(fieldIdKey, z.unknown());
+const notes = z.record(fieldIdKey, z.unknown())
 /** 体の中の生の配列の上限(テーブル RW の RW1。重ねを除いた後の個数はテーブル VL が見る) */
-const RAW_LIST_MAX = 1_000;
+const RAW_LIST_MAX = 1_000
 /** タグの名前(VL20・VL21 は書き込みの処理が見る) */
-const tags = z.array(z.string()).max(RAW_LIST_MAX);
+const tags = z.array(z.string()).max(RAW_LIST_MAX)
 /** 重ならない id の一覧(max 個まで) */
 const uniqueIds = (max: number) =>
   z
     .array(id)
     .max(max)
-    .refine((xs) => new Set(xs).size === xs.length, "id が重なる");
+    .refine((xs) => new Set(xs).size === xs.length, 'id が重なる')
 /** 関連: キーは relation のフィールドの id、値は指す先のレコードの id の配列(全部を置き換える。VL14〜VL17) */
-const refs = z.record(fieldIdKey, z.array(z.unknown()).max(RAW_LIST_MAX));
-const title = z.string().trim().min(1).max(500);
-const category = z.string().max(100);
+const refs = z.record(fieldIdKey, z.array(z.unknown()).max(RAW_LIST_MAX))
+const title = z.string().trim().min(1).max(500)
+const category = z.string().max(100)
 /** 問い合わせの中の id(パスの id と同じく 16 桁までの安全な整数) */
 const idParam = z
   .string()
   .regex(/^[1-9]\d{0,15}$/)
-  .refine((v) => Number.isSafeInteger(Number(v)), "安全な整数でない");
+  .refine((v) => Number.isSafeInteger(Number(v)), '安全な整数でない')
 /** 検索語(§2 の 13。語に分けて 1〜20 語) */
 const searchTerms = z
   .string()
   .trim()
   .min(1)
   .max(200)
-  .refine((q) => splitTerms(q).length <= TERMS_MAX, `${TERMS_MAX} 語まで`);
-const body = z.string().max(100_000);
+  .refine((q) => splitTerms(q).length <= TERMS_MAX, `${TERMS_MAX} 語まで`)
+const body = z.string().max(100_000)
 /** モジュールのマークを書く値(一式のキー・null = 選んでいない に戻す。データモデル §2 の 16) */
-const icon = z.enum(MODULE_ICONS).nullable();
-const color = z.enum(MODULE_COLORS).nullable();
+const icon = z.enum(MODULE_ICONS).nullable()
+const color = z.enum(MODULE_COLORS).nullable()
 
 /** フィールドを作る体(テーブル DF)。型と config は作った後に変えない(データモデル §2 の 6・8)。blockId = 置くブロック(無ければブロックの外) */
-const fieldCommon = {
-  name: fieldName,
-  label,
-  description: description.optional(),
-  blockId: id.optional(),
-};
-const noConfig = z.strictObject({}).optional();
-const newField = z.discriminatedUnion("type", [
-  z.strictObject({ ...fieldCommon, type: z.literal("text"), config: noConfig }),
-  z.strictObject({
-    ...fieldCommon,
-    type: z.literal("integer"),
-    config: noConfig,
-  }),
-  z.strictObject({
-    ...fieldCommon,
-    type: z.literal("rating"),
-    config: noConfig,
-  }),
-  z.strictObject({
-    ...fieldCommon,
-    type: z.literal("tristate"),
-    config: noConfig,
-  }),
+const fieldCommon = { name: fieldName, label, description: description.optional(), blockId: id.optional() }
+const noConfig = z.strictObject({}).optional()
+const newField = z.discriminatedUnion('type', [
+  z.strictObject({ ...fieldCommon, type: z.literal('text'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('integer'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('rating'), config: noConfig }),
+  z.strictObject({ ...fieldCommon, type: z.literal('tristate'), config: noConfig }),
   // options = 作るときの選択肢(並べた順。足す・直す・廃止は選択肢の API = 線 1A)
-  z.strictObject({
-    ...fieldCommon,
-    type: z.literal("enum"),
-    config: z.strictObject({ multiple: z.boolean() }),
-    options: z.array(label).max(MULTI_MAX).optional(),
-  }),
-  z.strictObject({
-    ...fieldCommon,
-    type: z.literal("relation"),
-    config: z.strictObject({ targetModuleId: id, multiple: z.boolean() }),
-  }),
-]);
+  z.strictObject({ ...fieldCommon, type: z.literal('enum'), config: z.strictObject({ multiple: z.boolean() }), options: z.array(label).max(MULTI_MAX).optional() }),
+  z.strictObject({ ...fieldCommon, type: z.literal('relation'), config: z.strictObject({ targetModuleId: id, multiple: z.boolean() }) }),
+])
 
-const optionRow = z.strictObject({
-  id,
-  label: z.string(),
-  sortOrder: z.number().int(),
-  archived: z.boolean(),
-});
+const optionRow = z.strictObject({ id, label: z.string(), sortOrder: z.number().int(), archived: z.boolean() })
 const fieldRow = z.strictObject({
   id,
   name: z.string(),
   label: z.string(),
   description: z.string(),
   type: z.string(),
-  config: z.strictObject({
-    multiple: z.boolean().optional(),
-    targetModuleId: id.optional(),
-  }),
+  config: z.strictObject({ multiple: z.boolean().optional(), targetModuleId: id.optional() }),
   blockId: id.nullable(),
   sortOrder: z.number().int(),
   /** 一覧の列に出す並び(null = 出さない) */
@@ -117,12 +77,8 @@ const fieldRow = z.strictObject({
   archived: z.boolean(),
   /** enum の選択肢(廃止を含む。ほかの型は空) */
   options: z.array(optionRow),
-});
-const blockRow = z.strictObject({
-  id,
-  name: z.string(),
-  sortOrder: z.number().int(),
-});
+})
+const blockRow = z.strictObject({ id, name: z.string(), sortOrder: z.number().int() })
 const moduleRow = z.strictObject({
   id,
   name: z.string(),
@@ -136,19 +92,12 @@ const moduleRow = z.strictObject({
   archived: z.boolean(),
   blocks: z.array(blockRow),
   fields: z.array(fieldRow),
-});
+})
 /** タグ(レコードの詳細のタグと、条件の選び欄のタグの一覧) */
-const tagRef = z.strictObject({ id, name: z.string() });
-const recordSummary = z.strictObject({
-  id,
-  moduleId: id,
-  title: z.string(),
-  updatedAt: iso,
-});
+const tagRef = z.strictObject({ id, name: z.string() })
+const recordSummary = z.strictObject({ id, moduleId: id, title: z.string(), updatedAt: iso })
 /** モジュールのレコードの一覧の 1 行(一覧の列 = list_order のあるフィールドの値を出すため vals を含む = テーブル VS の VS3) */
-const recordListItem = recordSummary.extend({
-  vals: z.record(z.string(), z.unknown()),
-});
+const recordListItem = recordSummary.extend({ vals: z.record(z.string(), z.unknown()) })
 const recordDetail = z.strictObject({
   id,
   moduleId: id,
@@ -159,43 +108,19 @@ const recordDetail = z.strictObject({
   tags: z.array(tagRef),
   /** このレコードが指す先(フィールドごと。消した指す先も出す = テーブル VS の VS8) */
   /** vals = つながったレコードの一覧の列の値(関連の箱の短い説明 = テーブル RD。消した指す先は空) */
-  refs: z.array(
-    z.strictObject({
-      fieldId: id,
-      recordId: id,
-      moduleId: id,
-      title: z.string(),
-      deleted: z.boolean(),
-      vals: z.record(z.string(), z.unknown()),
-    }),
-  ),
+  refs: z.array(z.strictObject({ fieldId: id, recordId: id, moduleId: id, title: z.string(), deleted: z.boolean(), vals: z.record(z.string(), z.unknown()) })),
   /** このレコードを指すレコード(消したものを除く) */
-  referencedBy: z.array(
-    z.strictObject({
-      fieldId: id,
-      recordId: id,
-      moduleId: id,
-      title: z.string(),
-      vals: z.record(z.string(), z.unknown()),
-    }),
-  ),
+  referencedBy: z.array(z.strictObject({ fieldId: id, recordId: id, moduleId: id, title: z.string(), vals: z.record(z.string(), z.unknown()) })),
   version: z.number().int(),
   createdAt: iso,
   updatedAt: iso,
-});
-const written = z.strictObject({ id, version: z.number().int() });
-const version = z.number().int().positive();
+})
+const written = z.strictObject({ id, version: z.number().int() })
+const version = z.number().int().positive()
 /** 作るの体(POST /api/modules/:moduleId/records とまとめて作るの各件)。notes・tags・refs は省ける(空)。テーブル RW・VL */
-const newRecord = z.strictObject({
-  title,
-  body: body.optional(),
-  vals,
-  notes: notes.optional(),
-  tags: tags.optional(),
-  refs: refs.optional(),
-});
-const savedSearchName = z.string().trim().min(1).max(100);
-const homeCount = z.number().int().min(1).max(50);
+const newRecord = z.strictObject({ title, body: body.optional(), vals, notes: notes.optional(), tags: tags.optional(), refs: refs.optional() })
+const savedSearchName = z.string().trim().min(1).max(100)
+const homeCount = z.number().int().min(1).max(50)
 const savedSearchRow = z.strictObject({
   id,
   name: z.string(),
@@ -209,9 +134,9 @@ const savedSearchRow = z.strictObject({
   /** DB の制約と同じ範囲(書くときは homeCount = 1〜50) */
   homeCount: z.number().int().min(1),
   sortOrder: z.number().int(),
-});
+})
 /** まとめて作るの件数の上限(テーブル BK の BK1) */
-export const BULK_MAX = 50;
+export const BULK_MAX = 50
 
 /**
  * 並列の線が足す鍵の体と応答の形(docs/進め方.md §1.1。共通の段が形を決め、線が鍵と実装を足す。
@@ -232,10 +157,7 @@ export const lineShapes = {
   /** 線 1A。POST /api/modules/:moduleId/blocks → 201 { id } */
   newBlock: z.strictObject({ name: label }),
   /** 線 1A。PATCH /api/blocks/:blockId → 200 { id } */
-  updateBlock: z.strictObject({
-    name: label.optional(),
-    sortOrder: z.number().int().optional(),
-  }),
+  updateBlock: z.strictObject({ name: label.optional(), sortOrder: z.number().int().optional() }),
   /** 線 1A。PATCH /api/fields/:fieldId → 200 { id }。blockId: null = ブロックの外へ。listOrder: null = 一覧の列から外す。型と config は変えない(§2 の 8) */
   updateField: z.strictObject({
     name: fieldName.optional(),
@@ -249,11 +171,7 @@ export const lineShapes = {
   /** 線 1A。POST /api/fields/:fieldId/options → 201 { id }(enum のフィールドだけ = DF4) */
   newOption: z.strictObject({ label }),
   /** 線 1A。PATCH /api/options/:optionId → 200 { id } */
-  updateOption: z.strictObject({
-    label: label.optional(),
-    sortOrder: z.number().int().optional(),
-    archived: z.boolean().optional(),
-  }),
+  updateOption: z.strictObject({ label: label.optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
   /** 線 1B(テーブル DL)。DELETE /api/records/:recordId → 200 written */
   deleteRecord: z.strictObject({ baseVersion: version }),
   /** 線 1C(テーブル RS)。GET /api/records/:recordId/revisions の応答(消したレコードでも読める。version = 今のバージョン = 戻すときの baseVersion) */
@@ -265,10 +183,10 @@ export const lineShapes = {
     revisions: z.array(
       z.strictObject({
         version,
-        action: z.enum(["create", "update", "delete", "restore", "import"]),
+        action: z.enum(['create', 'update', 'delete', 'restore', 'import']),
         snapshot: revisionSnapshot,
         userId: id.nullable(),
-        via: z.enum(["screen", "mcp", "import"]),
+        via: z.enum(['screen', 'mcp', 'import']),
         client: z.string().nullable(),
         createdAt: iso,
       }),
@@ -288,10 +206,7 @@ export const lineShapes = {
       limit: z.number().int().min(1).max(200).optional(),
       offset: z.number().int().min(0).optional(),
     }),
-    response: z.strictObject({
-      total: z.number().int(),
-      records: z.array(recordListItem),
-    }),
+    response: z.strictObject({ total: z.number().int(), records: z.array(recordListItem) }),
   },
   /** 線 2A(テーブル SS)。GET /api/saved-searches → 200(自分のものを sort_order の順) */
   savedSearches: z.strictObject({ savedSearches: z.array(savedSearchRow) }),
@@ -318,214 +233,94 @@ export const lineShapes = {
     sortOrder: z.number().int().optional(),
   }),
   /** 線 2B(テーブル HD)。GET /api/users → 200(全員。画面は自分の分を GET /api/me の id で選ぶ) */
-  users: z.strictObject({
-    users: z.array(
-      z.strictObject({
-        id,
-        name: z.string(),
-        hiddenModuleIds: z.array(id),
-        tabModuleIds: z.array(id),
-      }),
-    ),
-  }),
+  users: z.strictObject({ users: z.array(z.strictObject({ id, name: z.string(), hiddenModuleIds: z.array(id), tabModuleIds: z.array(id) })) }),
   /** 線 2B。PUT /api/users/:userId/hidden-modules → 200 defined(id = ユーザーの id)。一覧で置き換える */
   hiddenModules: z.strictObject({ moduleIds: uniqueIds(RAW_LIST_MAX) }),
   /** ホームの共通の段(テーブル TB)。PUT /api/users/:userId/tab-modules → 200 defined(id = ユーザーの id)。一覧(この順)で置き換える。空 = 選んでいない */
   tabModules: z.strictObject({ moduleIds: uniqueIds(TAB_MODULES_MAX) }),
   /** 線 3A(テーブル BK)。POST /api/modules/:moduleId/records/bulk → 201(送り直しの BK2 も前の結果を 201 で返す) */
   bulk: {
-    body: z.strictObject({
-      requestId: z.string().min(1).max(100),
-      records: z.array(newRecord).min(1).max(BULK_MAX),
-    }),
+    body: z.strictObject({ requestId: z.string().min(1).max(100), records: z.array(newRecord).min(1).max(BULK_MAX) }),
     response: z.strictObject({ records: z.array(written) }),
   },
   /** 線 3A。GET /api/deleted-records?moduleId&q&limit&offset → 200(全部のモジュール・消した日時の降順・id の降順。q = タイトルに語の全部が当たる。limit 1〜50・既定 50) */
   deletedRecords: {
-    query: z.strictObject({
-      moduleId: idParam.optional(),
-      q: searchTerms.optional(),
-      limit: z
-        .string()
-        .regex(/^(?:[1-9]|[1-4]\d|50)$/)
-        .optional(),
-      offset: z
-        .string()
-        .regex(/^\d{1,15}$/)
-        .optional(),
-    }),
-    response: z.strictObject({
-      total: z.number().int(),
-      records: z.array(
-        z.strictObject({ id, moduleId: id, title: z.string(), deletedAt: iso }),
-      ),
-    }),
+    query: z.strictObject({ moduleId: idParam.optional(), q: searchTerms.optional(), limit: z.string().regex(/^(?:[1-9]|[1-4]\d|50)$/).optional(), offset: z.string().regex(/^\d{1,15}$/).optional() }),
+    response: z.strictObject({ total: z.number().int(), records: z.array(z.strictObject({ id, moduleId: id, title: z.string(), deletedAt: iso })) }),
   },
   /** 定義を作る・直すの成功の応答 */
   defined: z.strictObject({ id }),
-};
+}
 
 /** 成功の応答の種類。json = 体を schema に通す / jsonRpc = 形は MCP の SDK が決める */
-type ResponseSpec =
-  | { kind: "json"; schema: z.ZodType; status: 200 | 201 }
-  | { kind: "jsonRpc" };
-type Contract = { query?: z.ZodType; body?: z.ZodType; response: ResponseSpec };
+type ResponseSpec = { kind: 'json'; schema: z.ZodType; status: 200 | 201 } | { kind: 'jsonRpc' }
+type Contract = { query?: z.ZodType; body?: z.ZodType; response: ResponseSpec }
 
-const json = <S extends z.ZodType>(schema: S, status: 200 | 201 = 200) =>
-  ({ kind: "json", schema, status }) as const;
+const json = <S extends z.ZodType>(schema: S, status: 200 | 201 = 200) => ({ kind: 'json', schema, status }) as const
 
 export const contracts = {
-  "GET /api/me": {
+  'GET /api/me': {
     // backupStale = 最後の書き出しから 2 日を過ぎた(基盤 §8。ホームに知らせを出す)
-    response: json(
-      z.strictObject({
-        id,
-        email: z.string(),
-        name: z.string(),
-        backupStale: z.boolean(),
-      }),
-    ),
+    response: json(z.strictObject({ id, email: z.string(), name: z.string(), backupStale: z.boolean() })),
   },
-  "GET /api/modules": {
-    response: json(z.strictObject({ modules: z.array(moduleRow) })),
-  },
-  "POST /api/modules": {
-    body: z.strictObject({
-      name,
-      label,
-      description: description.optional(),
-      category: category.optional(),
-      icon: icon.optional(),
-      color: color.optional(),
-    }),
+  'GET /api/modules': { response: json(z.strictObject({ modules: z.array(moduleRow) })) },
+  'POST /api/modules': {
+    body: z.strictObject({ name, label, description: description.optional(), category: category.optional(), icon: icon.optional(), color: color.optional() }),
     response: json(z.strictObject({ id }), 201),
   },
-  "POST /api/modules/:moduleId/fields": {
+  'POST /api/modules/:moduleId/fields': {
     body: newField,
     response: json(z.strictObject({ id }), 201),
   },
   // 定義を直す・ブロックと選択肢を足す(テーブル DF。線 1A。形は lineShapes)
-  "PATCH /api/modules/:moduleId": {
-    body: lineShapes.updateModule,
-    response: json(lineShapes.defined),
-  },
-  "POST /api/modules/:moduleId/blocks": {
-    body: lineShapes.newBlock,
-    response: json(lineShapes.defined, 201),
-  },
-  "PATCH /api/blocks/:blockId": {
-    body: lineShapes.updateBlock,
-    response: json(lineShapes.defined),
-  },
-  "PATCH /api/fields/:fieldId": {
-    body: lineShapes.updateField,
-    response: json(lineShapes.defined),
-  },
-  "POST /api/fields/:fieldId/options": {
-    body: lineShapes.newOption,
-    response: json(lineShapes.defined, 201),
-  },
-  "PATCH /api/options/:optionId": {
-    body: lineShapes.updateOption,
-    response: json(lineShapes.defined),
-  },
-  "GET /api/modules/:moduleId/records": {
-    response: json(z.strictObject({ records: z.array(recordListItem) })),
-  },
-  "POST /api/modules/:moduleId/records": {
-    body: newRecord,
-    response: json(written, 201),
-  },
-  "GET /api/records/:recordId": { response: json(recordDetail) },
-  "PUT /api/records/:recordId": {
+  'PATCH /api/modules/:moduleId': { body: lineShapes.updateModule, response: json(lineShapes.defined) },
+  'POST /api/modules/:moduleId/blocks': { body: lineShapes.newBlock, response: json(lineShapes.defined, 201) },
+  'PATCH /api/blocks/:blockId': { body: lineShapes.updateBlock, response: json(lineShapes.defined) },
+  'PATCH /api/fields/:fieldId': { body: lineShapes.updateField, response: json(lineShapes.defined) },
+  'POST /api/fields/:fieldId/options': { body: lineShapes.newOption, response: json(lineShapes.defined, 201) },
+  'PATCH /api/options/:optionId': { body: lineShapes.updateOption, response: json(lineShapes.defined) },
+  'GET /api/modules/:moduleId/records': { response: json(z.strictObject({ records: z.array(recordListItem) })) },
+  'POST /api/modules/:moduleId/records': { body: newRecord, response: json(written, 201) },
+  'GET /api/records/:recordId': { response: json(recordDetail) },
+  'PUT /api/records/:recordId': {
     // baseVersion = 呼び手が読んだバージョン(データモデル §2 の 12)。vals・notes・tags・refs は全部を置き換える
-    body: z.strictObject({
-      title,
-      body,
-      vals,
-      notes,
-      tags,
-      refs,
-      baseVersion: z.number().int().positive(),
-    }),
+    body: z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: z.number().int().positive() }),
     response: json(written),
   },
   // テーブル RS(線 1C)。消したレコードでも読める
-  "GET /api/records/:recordId/revisions": {
-    response: json(lineShapes.revisions),
-  },
-  "POST /api/records/:recordId/restore": {
-    body: lineShapes.restoreRecord,
-    response: json(written),
-  },
+  'GET /api/records/:recordId/revisions': { response: json(lineShapes.revisions) },
+  'POST /api/records/:recordId/restore': { body: lineShapes.restoreRecord, response: json(written) },
   // テーブル DL(線 1B)。baseVersion = 呼び手が読んだバージョン
-  "DELETE /api/records/:recordId": {
-    body: lineShapes.deleteRecord,
-    response: json(lineShapes.written),
-  },
-  "GET /api/search": {
+  'DELETE /api/records/:recordId': { body: lineShapes.deleteRecord, response: json(lineShapes.written) },
+  'GET /api/search': {
     query: z.strictObject({ q: searchTerms, moduleId: idParam.optional() }),
     response: json(z.strictObject({ records: z.array(recordSummary) })),
   },
   // テーブル QS(線 2A)。moduleId を省くと横断
-  "POST /api/records/query": {
-    body: lineShapes.query.body,
-    response: json(lineShapes.query.response),
-  },
+  'POST /api/records/query': { body: lineShapes.query.body, response: json(lineShapes.query.response) },
   // 条件のタグの選び欄(線 2A)。全部のタグを名前の順で
-  "GET /api/tags": {
-    response: json(z.strictObject({ tags: z.array(tagRef) })),
-  },
+  'GET /api/tags': { response: json(z.strictObject({ tags: z.array(tagRef) })) },
   // テーブル SS(線 2A)。自分の保存条件だけ
-  "GET /api/saved-searches": { response: json(lineShapes.savedSearches) },
-  "POST /api/saved-searches": {
-    body: lineShapes.newSavedSearch,
-    response: json(lineShapes.defined, 201),
-  },
-  "PATCH /api/saved-searches/:savedSearchId": {
-    body: lineShapes.updateSavedSearch,
-    response: json(lineShapes.defined),
-  },
-  "DELETE /api/saved-searches/:savedSearchId": {
-    response: json(lineShapes.defined),
-  },
+  'GET /api/saved-searches': { response: json(lineShapes.savedSearches) },
+  'POST /api/saved-searches': { body: lineShapes.newSavedSearch, response: json(lineShapes.defined, 201) },
+  'PATCH /api/saved-searches/:savedSearchId': { body: lineShapes.updateSavedSearch, response: json(lineShapes.defined) },
+  'DELETE /api/saved-searches/:savedSearchId': { response: json(lineShapes.defined) },
   // テーブル HD(線 2B)。誰でもどのユーザーの分でも書ける(要求 R4)
-  "GET /api/users": { response: json(lineShapes.users) },
-  "PUT /api/users/:userId/hidden-modules": {
-    body: lineShapes.hiddenModules,
-    response: json(lineShapes.defined),
-  },
-  "PUT /api/users/:userId/tab-modules": {
-    body: lineShapes.tabModules,
-    response: json(lineShapes.defined),
-  },
+  'GET /api/users': { response: json(lineShapes.users) },
+  'PUT /api/users/:userId/hidden-modules': { body: lineShapes.hiddenModules, response: json(lineShapes.defined) },
+  'PUT /api/users/:userId/tab-modules': { body: lineShapes.tabModules, response: json(lineShapes.defined) },
   // テーブル BK(線 3A)。MCP の create_records が呼ぶ
-  "POST /api/modules/:moduleId/records/bulk": {
-    body: lineShapes.bulk.body,
-    response: json(lineShapes.bulk.response, 201),
-  },
+  'POST /api/modules/:moduleId/records/bulk': { body: lineShapes.bulk.body, response: json(lineShapes.bulk.response, 201) },
   // 消したレコードを探す(線 3A。データモデル §2.14)。MCP の list_deleted_records が呼ぶ
-  "GET /api/deleted-records": {
-    query: lineShapes.deletedRecords.query,
-    response: json(lineShapes.deletedRecords.response),
-  },
-  "POST /mcp": { response: { kind: "jsonRpc" } },
-} as const satisfies Record<string, Contract>;
+  'GET /api/deleted-records': { query: lineShapes.deletedRecords.query, response: json(lineShapes.deletedRecords.response) },
+  'POST /mcp': { response: { kind: 'jsonRpc' } },
+} as const satisfies Record<string, Contract>
 
-export type ContractKey = keyof typeof contracts;
-type C = typeof contracts;
+export type ContractKey = keyof typeof contracts
+type C = typeof contracts
 
-type JsonResponse<K extends ContractKey> = C[K]["response"] extends {
-  kind: "json";
-  schema: infer S extends z.ZodType;
-}
-  ? S
-  : never;
+type JsonResponse<K extends ContractKey> = C[K]['response'] extends { kind: 'json'; schema: infer S extends z.ZodType } ? S : never
 /** 成功の応答の型(画面の呼び出しとルーターの戻り値が使う) */
-export type Res<K extends ContractKey> = z.output<JsonResponse<K>>;
+export type Res<K extends ContractKey> = z.output<JsonResponse<K>>
 /** 体の型(画面が送る形) */
-export type Body<K extends ContractKey> = C[K] extends {
-  body: infer S extends z.ZodType;
-}
-  ? z.input<S>
-  : never;
+export type Body<K extends ContractKey> = C[K] extends { body: infer S extends z.ZodType } ? z.input<S> : never
