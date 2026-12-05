@@ -1,4 +1,4 @@
-// レコードのフォームの入力の部品(型ごとの入力欄・補足・タグ・関連)と、詳細の画面と共用の補足の見出し(NoteSummary)。値の形は src/lib/vals.ts、値の検査はサーバー(テーブル VL)
+// レコードのフォームの入力の部品(型ごとの入力欄・補足・タグ・関連)と補足の見出し(NoteSummary)。値の形は src/lib/vals.ts、値の検査はサーバー(テーブル VL)
 import { useMemo, useState, type ReactNode } from 'react'
 import { MULTI_MAX, RATING_MAX, RATING_MIN, TRISTATE_VALUES } from '../../shared/field-types'
 import { useModule, useRecords } from '../lib/queries'
@@ -235,7 +235,7 @@ function RemovableChips<K extends string | number>({ label, items, onRemove }: {
 }
 
 /** 補足の見出し(v1 と同じく ⓘ。読み上げではフィールドの名前を添える)。フォームと詳細で使う */
-export function NoteSummary({ label }: { label: string }) {
+function NoteSummary({ label }: { label: string }) {
   return (
     <summary>
       ⓘ <span className="visually-hidden">{label}の</span>補足

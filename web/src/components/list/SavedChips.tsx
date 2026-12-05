@@ -60,7 +60,7 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
           </li>
         )}
       </ul>
-      <dialog ref={all} className="row-menu" aria-label="保存した条件" onClick={lightDismiss}>
+      <dialog ref={all} className="sheet" aria-label="保存した条件" onClick={lightDismiss}>
         <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <h2 className="m-0 text-head font-bold">保存した条件</h2>
           <ul className="list">

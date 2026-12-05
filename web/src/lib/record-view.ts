@@ -3,7 +3,7 @@
 import type { Res } from '../../shared/contracts'
 import { emptyFilter, filterPath, type Module } from './filter'
 import { rowCells } from './list-rows'
-import { archivedLabel, deletedTitle, listColumns, TRISTATE_LABELS, type Block, type Field } from './vals'
+import { archivedLabel, blockGroups, deletedTitle, displayValue, listColumns, type Field } from './vals'
 
 type Detail = Res<'GET /api/records/:recordId'>
 
@@ -40,32 +40,23 @@ export function fieldCell(field: Field, record: Pick<Detail, 'vals' | 'refs'>, m
     }
     case 'rating':
       return { field, wide: false, kind: 'stars', value: Number(v) }
-    case 'tristate':
-      return { field, wide: false, kind: 'text', text: TRISTATE_LABELS[v as keyof typeof TRISTATE_LABELS] ?? String(v) }
-    case 'enum': {
-      const ids = Array.isArray(v) ? v : [v]
-      const text = ids.map((id) => {
-        const o = field.options.find((x) => x.id === id)
-        return o === undefined ? String(id) : archivedLabel(o)
-      })
-      return { field, wide: Array.isArray(v), kind: 'text', text: text.join('・') }
-    }
     default:
-      return { field, wide: false, kind: 'text', text: String(v) }
+      // 数・三値・選択肢(複数は「・」でつなぎ 1 行)
+      return { field, wide: Array.isArray(v), kind: 'text', text: displayValue(field, v, '・') }
   }
 }
 
 /** 箱のタブ(表 RT)。memo = 本文(Markdown で描く) */
-export type RecordTab = { key: string; label: string; cells: FieldCell[] } | { key: 'memo'; label: 'メモ'; body: string }
+type RecordTab = { key: string; label: string; cells: FieldCell[] } | { key: 'memo'; label: 'メモ'; body: string }
 
 /** タブの並び: 基本(ブロックの外)→ ブロックの並び → メモ。出す値の無いまとまりは出さない */
 export function recordTabs(module: Pick<Module, 'fields' | 'blocks'>, record: Pick<Detail, 'vals' | 'refs' | 'body'>, modules: readonly Module[]): RecordTab[] {
-  const fields = module.fields.filter((f) => !f.archived).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-  const cellsOf = (blockId: number | null) => fields.filter((f) => f.blockId === blockId).flatMap((f) => fieldCell(f, record, modules) ?? [])
-  const blocks: readonly Block[] = [...module.blocks].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-  const tabs: RecordTab[] = [{ key: 'basic', label: '基本', cells: cellsOf(null) }, ...blocks.map((b) => ({ key: `b${b.id}`, label: b.name, cells: cellsOf(b.id) }))].filter(
-    (t) => t.cells.length > 0,
+  const tabs: RecordTab[] = blockGroups(
+    module.fields.filter((f) => !f.archived),
+    module.blocks,
   )
+    .map((g) => ({ key: g.block === null ? 'basic' : `b${g.block.id}`, label: g.block?.name ?? '基本', cells: g.fields.flatMap((f) => fieldCell(f, record, modules) ?? []) }))
+    .filter((t) => t.cells.length > 0)
   return record.body.trim() === '' ? tabs : [...tabs, { key: 'memo', label: 'メモ', body: record.body }]
 }
 
@@ -83,14 +74,13 @@ export function updatedText(iso: string, now: Date): string {
 export const tagPath = (tagId: number) => filterPath({ ...emptyFilter(null), leaves: [{ op: 'tag', tagId }] })
 
 /** 関連の箱の行(表 RL の RL6): 題と短い説明(一覧の列の値を表 LV の出す順に先頭から 2 つ) */
-export type RelatedRow = { recordId: number; title: string; summary: string }
+type RelatedRow = { recordId: number; title: string; summary: string }
 /** 関連の箱のタブ(モジュールごと) */
 export type RelatedTab = { module: Module; label: string; rows: RelatedRow[] }
 
-/** つながったレコードの短い説明(値は API が一覧の列だけ返す = データモデルのテーブル RD) */
-export function summaryOf(module: Module | undefined, vals: Readonly<Record<string, unknown>>): string {
-  if (module === undefined) return ''
-  const { short, text } = rowCells(listColumns(module.fields), vals)
+/** つながったレコードの短い説明(値は API が一覧の列だけ返す = データモデルのテーブル RD)。columns = そのモジュールの listColumns */
+export function summaryOf(columns: readonly Field[], vals: Readonly<Record<string, unknown>>): string {
+  const { short, text } = rowCells(columns, vals)
   return [...short, ...text]
     .slice(0, 2)
     .map((c) => c.text)
@@ -101,19 +91,13 @@ export function summaryOf(module: Module | undefined, vals: Readonly<Record<stri
 export function relatedTabs(module: Pick<Module, 'fields'>, record: Pick<Detail, 'refs' | 'referencedBy'>, modules: readonly Module[]): RelatedTab[] {
   const shown = new Set(module.fields.filter((f) => !f.archived).map((f) => f.id))
   const links = [...record.refs.filter((r) => !r.deleted && shown.has(r.fieldId)), ...record.referencedBy]
+  // 一覧の列はモジュールごとに 1 回だけ求める
+  const columns = new Map(modules.map((m) => [m.id, listColumns(m.fields)]))
   const byModule = new Map<number, Map<number, RelatedRow>>()
   for (const l of links) {
     const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow>()
     byModule.set(l.moduleId, rows)
-    if (!rows.has(l.recordId))
-      rows.set(l.recordId, {
-        recordId: l.recordId,
-        title: l.title,
-        summary: summaryOf(
-          modules.find((m) => m.id === l.moduleId),
-          l.vals,
-        ),
-      })
+    if (!rows.has(l.recordId)) rows.set(l.recordId, { recordId: l.recordId, title: l.title, summary: summaryOf(columns.get(l.moduleId) ?? [], l.vals) })
   }
   return modules
     .filter((m) => byModule.has(m.id))

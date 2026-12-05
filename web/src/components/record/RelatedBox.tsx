@@ -14,7 +14,6 @@ export function RelatedBox({ tabs, onPeek }: { tabs: readonly RelatedTab[]; onPe
       </h2>
       <SwipeTabs
         label="関連のモジュール"
-        look="modules"
         // モジュールの名前と件数を見せるので、タブが 1 つでも列を出す(表 RL の RL2)
         list
         items={tabs.map((t) => ({

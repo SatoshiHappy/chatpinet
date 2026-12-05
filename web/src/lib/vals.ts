@@ -79,8 +79,8 @@ export const archivedLabel = (d: { label: string; archived: boolean }) => (d.arc
 /** 消した指す先の題に「削除済み」と添える(テーブル VS の VS8) */
 export const deletedTitle = (title: string) => `${title}(削除済み)`
 
-/** 値を表示の文字にする(relation は詳細の画面が指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6) */
-export function displayValue(f: Field, v: unknown): string {
+/** 値を表示の文字にする(relation は値に入らない。指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6)。複数の選択肢は sep でつなぐ */
+export function displayValue(f: Field, v: unknown, sep = '、'): string {
   switch (f.type) {
     case 'rating':
       return typeof v === 'number' ? '★'.repeat(v) + '☆'.repeat(RATING_MAX - v) : String(v)
@@ -92,7 +92,7 @@ export function displayValue(f: Field, v: unknown): string {
           const o = f.options.find((x) => x.id === id)
           return o === undefined ? String(id) : archivedLabel(o)
         })
-        .join('、')
+        .join(sep)
     default:
       return String(v)
   }

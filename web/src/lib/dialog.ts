@@ -6,3 +6,6 @@ import type { MouseEvent } from 'react'
 export const lightDismiss = (e: MouseEvent<HTMLDialogElement>) => {
   if (e.target === e.currentTarget || (e.target as Element).closest('a')) e.currentTarget.close()
 }
+
+/** 中のボタン(「閉じる」)の onClick に渡す。そのボタンのある dialog を閉じる */
+export const closeDialog = (e: MouseEvent<HTMLElement>) => e.currentTarget.closest('dialog')?.close()

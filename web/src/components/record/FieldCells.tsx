@@ -1,12 +1,14 @@
 // レコードの項目の板(見た目.md の表 RF): 2 列の格子。長い値・URL・関連は 1 行。項目名 = 注記の字、値 = 本文の字。
-// 関連の札は押すと のぞき見(表 PK)。消した指す先の札は押せない
+// 関連の札は押すと のぞき見(表 PK)。消した指す先の札は押せない。onPeek が無ければ押せない札(のぞき見の中)
 import { RATING_MAX } from '../../../shared/field-types'
 import { refLabel, type FieldCell, type RefChip } from '../../lib/record-view'
 import { ModuleMark } from '../app/ModuleMark'
 
 const ALL = { label: '?', icon: null, color: null }
 
-export function FieldCells({ cells, onPeek }: { cells: readonly FieldCell[]; onPeek: (recordId: number) => void }) {
+type OnPeek = ((recordId: number) => void) | undefined
+
+export function FieldCells({ cells, onPeek }: { cells: readonly FieldCell[]; onPeek?: OnPeek }) {
   return (
     <dl className="rec-grid">
       {cells.map((c) => (
@@ -21,7 +23,7 @@ export function FieldCells({ cells, onPeek }: { cells: readonly FieldCell[]; onP
   )
 }
 
-function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: (recordId: number) => void }) {
+function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: OnPeek }) {
   switch (c.kind) {
     case 'link':
       return (
@@ -49,7 +51,7 @@ function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: (recordId: number
   }
 }
 
-function RefChipView({ chip, onPeek }: { chip: RefChip; onPeek: (recordId: number) => void }) {
+function RefChipView({ chip, onPeek }: { chip: RefChip; onPeek: OnPeek }) {
   const inner = (
     <>
       <ModuleMark module={chip.module ?? ALL} size="row" />
@@ -57,7 +59,7 @@ function RefChipView({ chip, onPeek }: { chip: RefChip; onPeek: (recordId: numbe
     </>
   )
   // 消した指す先は押せない(VS8)
-  if (chip.deleted) return <span className="ref-chip gone">{inner}</span>
+  if (chip.deleted || onPeek === undefined) return <span className="ref-chip">{inner}</span>
   return (
     <button type="button" className="ref-chip" data-variant="chip" aria-haspopup="dialog" onClick={() => onPeek(chip.recordId)}>
       {inner}

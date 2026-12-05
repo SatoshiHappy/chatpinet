@@ -29,7 +29,7 @@ async function setup(request: APIRequestContext) {
   })
   // 指した後に消す(札は「削除済み」で押せず、関連の箱には出ない = RF8・RL4)
   expect((await request.delete(`/api/records/${gone}`, { headers, data: { baseVersion: 1 } })).status()).toBe(200)
-  return { word, moduleId, id, eat, gone }
+  return { word, id, eat }
 }
 
 test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱の高さは一番高い板のまま', async ({ page, request }) => {
@@ -79,7 +79,7 @@ test('PK1 PK4 PK5 関連の札・関連の行を押すと のぞき見(モジュ
   const peek = page.getByRole('dialog', { name: `${word} 食堂` })
 
   // ブロックの関連の札(消した指す先は押せない)
-  await page.getByRole('button', { name: `${word} 食堂`, exact: true }).click()
+  await page.locator('main dl').getByRole('button', { name: `${word} 食堂` }).click()
   await expect(peek).toBeVisible()
   await expect(peek).toContainText(`飲食店 ${word}`)
   await expect(peek).toContainText('料理')
@@ -103,7 +103,7 @@ test('PK1 PK4 PK5 関連の札・関連の行を押すと のぞき見(モジュ
   await expect(page).toHaveURL(new RegExp(`/r/${id}$`))
 
   // 開く: そのレコードの画面へ(のぞき見は閉じている)
-  await page.getByRole('button', { name: `${word} 食堂`, exact: true }).click()
+  await page.locator('main dl').getByRole('button', { name: `${word} 食堂` }).click()
   await peek.getByRole('link', { name: '開く' }).click()
   await expect(page).toHaveURL(new RegExp(`/r/${eat}$`))
   await expect(page.getByRole('heading', { name: `${word} 食堂`, level: 2 })).toBeVisible()
@@ -123,7 +123,7 @@ test('PK2 PK3 読み込み中は「読み込み中…」で閉じるは押せる
     await held
     await route.fulfill({ status: 404, json: { error: 'not_found' } })
   })
-  await page.getByRole('button', { name: `${word} 食堂`, exact: true }).click()
+  await page.locator('main dl').getByRole('button', { name: `${word} 食堂` }).click()
   await expect(peek.getByText('読み込み中…')).toBeVisible()
   await expect(peek.getByRole('button', { name: '閉じる' })).toBeEnabled()
   // PK3: 読めない(404)

@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Link, useLocation } from 'react-router'
 import { rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
+import { onScrollSettle, pageIndex } from '../../lib/scroll-settle'
 import { listColumns } from '../../lib/vals'
 import { Button } from '../ui/button'
 import { Loading } from '../Shell'
@@ -120,7 +121,7 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
   useEffect(() => {
     const el = track.current
     if (el === null) return
-    const at = () => Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
+    const at = () => pageIndex(el)
     let settled = at()
     let frame = 0
     const onScroll = () => {
@@ -138,20 +139,12 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
       const top = el.getBoundingClientRect().top - snapTop(el)
       if (top < 0) scrollBy({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     }
-    // scrollend の無いブラウザは、止まってしばらくしたら落ち着いたとみなす
-    let idle: ReturnType<typeof setTimeout> | undefined
-    const onScrollIdle = () => {
-      clearTimeout(idle)
-      idle = setTimeout(onSettle, 150)
-    }
-    const hasEnd = 'onscrollend' in window
     el.addEventListener('scroll', onScroll, { passive: true })
-    el.addEventListener(hasEnd ? 'scrollend' : 'scroll', hasEnd ? onSettle : onScrollIdle, { passive: true })
+    const stop = onScrollSettle(el, onSettle)
     return () => {
       cancelAnimationFrame(frame)
-      clearTimeout(idle)
       el.removeEventListener('scroll', onScroll)
-      el.removeEventListener(hasEnd ? 'scrollend' : 'scroll', hasEnd ? onSettle : onScrollIdle)
+      stop()
     }
   }, [pages.length])
 

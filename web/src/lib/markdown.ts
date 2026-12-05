@@ -9,7 +9,7 @@ import remarkGfm from 'remark-gfm'
 const SAFE = /^(https?:|mailto:|#)/i
 
 /** react-markdown が href・src を渡す前の変換。許さない URL は空にする(下の a・img が字のまま出す) */
-export const safeUrl = (url: string) => (SAFE.test(url.trim()) ? url.trim() : '')
+const safeUrl = (url: string) => (SAFE.test(url.trim()) ? url.trim() : '')
 
 const components: Components = {
   // 許した URL だけリンク(外へは別のタブで開く。本文の中の行き先 #… はその場で)。空なら字のまま

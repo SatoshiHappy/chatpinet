@@ -153,7 +153,7 @@ describe('表 RL 関連の箱(relatedTabs)', () => {
       { recordId: 1, title: 'R1', summary: '家族・2026-11-22〜23' },
       { recordId: 2, title: 'R2', summary: '' },
     ])
-    expect(summaryOf(undefined, { 22: 'x' })).toBe('')
+    expect(summaryOf([], { 22: 'x' })).toBe('')
   })
   it('RL7 廃止したフィールドで指す先は関連の箱に出さない(ブロックにも出ない = VS4)', () => {
     const archived = module(3, [{ ...link, archived: true }])

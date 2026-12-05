@@ -15,10 +15,14 @@ const listItem = (r: { id: number; module_id: number; title: string; vals: strin
   updatedAt: r.updated_at,
 })
 
-/** つながったレコードの値を、そのモジュールの一覧の列だけに絞る(テーブル RD の RD5。1 つのレコードを読む tx で列を 1 回だけ読む) */
-const listValsOf = (fields: readonly { id: number; module_id: number }[]) => (x: { module_id: number; vals: string }) => {
-  const vals = JSON.parse(x.vals) as Record<string, unknown>
-  return Object.fromEntries(fields.filter((f) => f.module_id === x.module_id && String(f.id) in vals).map((f) => [String(f.id), vals[String(f.id)]]))
+/** つながったレコードの値を、そのモジュールの一覧の列だけに絞る(テーブル RD の RD5。列はモジュールごとにまとめておく) */
+const listValsOf = (fields: readonly { id: number; module_id: number }[]) => {
+  const byModule = new Map<number, (typeof fields)[number][]>()
+  for (const f of fields) byModule.set(f.module_id, [...(byModule.get(f.module_id) ?? []), f])
+  return (x: { module_id: number; vals: string }) => {
+    const vals = JSON.parse(x.vals) as Record<string, unknown>
+    return Object.fromEntries((byModule.get(x.module_id) ?? []).filter((f) => String(f.id) in vals).map((f) => [String(f.id), vals[String(f.id)]]))
+  }
 }
 
 export const recordRoutes = [
@@ -45,7 +49,10 @@ export const recordRoutes = [
     transact(c.get('db'), (t) => {
       const r = t.first(recordById(params.recordId))
       if (!r || r.deleted_at !== null) return t.refuse('not_found')
-      const columns = listValsOf(t.all(listColumnFields()))
+      const targets = t.all(refTargetsOf(r.id))
+      const referrers = t.all(referrersOf(r.id))
+      // つながりが無ければ一覧の列を読まない(つながりのあるレコードを読む tx で 1 回だけ読む)
+      const columns = listValsOf(targets.length + referrers.length === 0 ? [] : t.all(listColumnFields()))
       return ok({
         id: r.id,
         moduleId: r.module_id,
@@ -54,7 +61,7 @@ export const recordRoutes = [
         vals: JSON.parse(r.vals) as Record<string, unknown>,
         notes: JSON.parse(r.notes) as Record<string, string>,
         tags: t.all(tagsOf(r.id)),
-        refs: t.all(refTargetsOf(r.id)).map((x) => ({
+        refs: targets.map((x) => ({
           fieldId: x.field_id,
           recordId: x.id,
           moduleId: x.module_id,
@@ -62,7 +69,7 @@ export const recordRoutes = [
           deleted: x.deleted_at !== null,
           vals: x.deleted_at === null ? columns(x) : {},
         })),
-        referencedBy: t.all(referrersOf(r.id)).map((x) => ({ fieldId: x.field_id, recordId: x.id, moduleId: x.module_id, title: x.title, vals: columns(x) })),
+        referencedBy: referrers.map((x) => ({ fieldId: x.field_id, recordId: x.id, moduleId: x.module_id, title: x.title, vals: columns(x) })),
         version: r.version,
         createdAt: r.created_at,
         updatedAt: r.updated_at,

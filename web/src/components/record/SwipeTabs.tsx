@@ -2,42 +2,30 @@
 // タブを押す・板を横にスワイプする・タブで ← → Home End のどれでも替わる(選ぶと焦点も移る = 選びは焦点に従う。タブの列は Tab の 1 つの止まり)。
 // 板は横に並べた flex の行なので、帯の高さは一番高い板のまま(替えても下が動かない = RX4)。選んでいない板は inert(焦点と読み上げの外)
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { onScrollSettle, pageIndex } from '../../lib/scroll-settle'
 
-export type SwipeTab = { key: string; tab: ReactNode; panel: ReactNode }
+type SwipeTab = { key: string; tab: ReactNode; panel: ReactNode }
 
-/** 帯の位置から今の板(横の幅で割った位置) */
-const indexAt = (el: HTMLElement) => Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
-
-export function SwipeTabs({ label, items, look, list }: { label: string; items: readonly SwipeTab[]; look: 'blocks' | 'modules'; list: boolean }) {
+/** list = タブの列を出すか(出さなければ板だけ) */
+export function SwipeTabs({ label, items, list }: { label: string; items: readonly SwipeTab[]; list: boolean }) {
   const id = useId()
   const track = useRef<HTMLDivElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const [at, setAt] = useState(0)
   const current = Math.min(at, items.length - 1)
 
-  // スワイプが止まったら、その板のタブを選ぶ(scrollend の無いブラウザは、止まってしばらくしたら)
+  // スワイプが止まったら、その板のタブを選ぶ
   useEffect(() => {
     const el = track.current
     if (el === null) return
     // 焦点が隠れる板の中にあれば、新しいタブへ移す(inert で焦点を失わない)。選んだタブをタブの列の見える所へ
-    const settle = () => {
-      const i = indexAt(el)
+    return onScrollSettle(el, () => {
+      const i = pageIndex(el)
       setAt(i)
       const tab = tabs.current[i]
       tab?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
       if (el.contains(document.activeElement) && !el.children[i]?.contains(document.activeElement)) tab?.focus({ preventScroll: true })
-    }
-    let idle: ReturnType<typeof setTimeout> | undefined
-    const onIdle = () => {
-      clearTimeout(idle)
-      idle = setTimeout(settle, 150)
-    }
-    const hasEnd = 'onscrollend' in window
-    el.addEventListener(hasEnd ? 'scrollend' : 'scroll', hasEnd ? settle : onIdle, { passive: true })
-    return () => {
-      clearTimeout(idle)
-      el.removeEventListener(hasEnd ? 'scrollend' : 'scroll', hasEnd ? settle : onIdle)
-    }
+    })
   }, [])
 
   /** i の板を出す(動きは styles.css の .swiper の scroll-behavior。動きを減らす設定では動かさない) */
@@ -58,7 +46,7 @@ export function SwipeTabs({ label, items, look, list }: { label: string; items: 
   return (
     <>
       {list && (
-        <div role="tablist" aria-label={label} className={`rtabs ${look}`} onKeyDown={onKey}>
+        <div role="tablist" aria-label={label} className="rtabs" onKeyDown={onKey}>
           {items.map((t, i) => (
             <button
               key={t.key}

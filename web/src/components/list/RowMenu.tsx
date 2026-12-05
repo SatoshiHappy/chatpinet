@@ -2,25 +2,16 @@
 // Esc・外を押す・閉じるで閉じる。同じ操作はレコードの画面の下にもある(キーボードはそちらから)。
 // 削除は確かめてから、今のバージョンを読み直して消す(一覧の行はバージョンを持たない。もう消されていたら消せた時と同じ = テーブル DL の DL2)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, errorText } from '../../lib/api'
-import { lightDismiss } from '../../lib/dialog'
+import { closeDialog } from '../../lib/dialog'
 import { refreshAfterWrite } from '../../lib/refresh'
+import { Sheet } from '../app/Sheet'
 import { Button } from '../ui/button'
 import type { Row } from './RecordRow'
 
 export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const client = useQueryClient()
-  // 行が来たら開き、行が無くなったら(消した・一覧が替わった)閉じる
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog === null) return
-    if (row !== null && !dialog.open) dialog.showModal()
-    else if (row === null && dialog.open) dialog.close()
-  }, [row])
-  const close = () => ref.current?.close()
   const remove = useMutation({
     mutationFn: async (r: Row) => {
       try {
@@ -32,22 +23,21 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
       client.removeQueries({ queryKey: ['GET /api/records/:recordId', r.id] })
       await refreshAfterWrite(client, r.moduleId, r.id).list
     },
-    onSuccess: close,
+    // 閉じる(行が無くなればシートが閉じる)
+    onSuccess: onClose,
   })
   return (
-    <dialog
-      ref={ref}
-      className="row-menu"
+    // 行が来たら開き、行が無くなったら(消した・一覧が替わった)閉じる
+    <Sheet
+      open={row !== null}
       aria-label={row?.title ?? 'レコード'}
       onClose={() => {
         remove.reset()
         onClose()
       }}
-      onClick={lightDismiss}
     >
       {row !== null && (
-        <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <span aria-hidden="true" className="mx-auto mb-1 h-1.25 w-10 rounded-full bg-border" />
+        <>
           <h2 className="m-0 truncate text-head font-bold">{row.title}</h2>
           {remove.isError && (
             <p className="error m-0 text-label" role="alert">
@@ -71,11 +61,11 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
           >
             削除
           </button>
-          <Button variant="text" onClick={close}>
+          <Button variant="text" onClick={closeDialog}>
             閉じる
           </Button>
-        </div>
+        </>
       )}
-    </dialog>
+    </Sheet>
   )
 }
