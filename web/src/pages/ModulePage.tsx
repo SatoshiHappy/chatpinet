@@ -1,40 +1,35 @@
-import { Link, useParams } from 'react-router'
-import { RecordList } from '../components/RecordList'
-import { SavedFilterBar } from '../components/SavedFilter'
+import { useParams } from 'react-router'
+import { RecordPages } from '../components/list/RecordPages'
+import { SavedChips } from '../components/list/SavedChips'
 import { Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
 import { useModule, useQueryRecords, useRecords } from '../lib/queries'
 import { useSavedFilter } from '../lib/saved-filter'
 import { queryOf } from '../lib/saved-search'
-import { columnValues, listColumns } from '../lib/vals'
 
+/** 条件で探すの件数(API の上限。一覧はページを手元で分ける) */
+const QUERY_LIMIT = 200
+
+/** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): 検索 → 保存条件のチップ → ページの帯と 10 件ずつのページ */
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
   const { module: mod } = useModule(moduleId)
   const filter = useSavedFilter(moduleId)
-  // 保存条件を当てていれば条件で探す(先頭の 50 件)。当てていなければモジュールの全部
+  // 保存条件を当てていれば条件で探す(先頭の 200 件)。当てていなければモジュールの全部
   const plain = useRecords(moduleId, filter.kind === 'none')
-  const filtered = useQueryRecords(filter.kind === 'on' ? queryOf(filter.saved) : undefined)
-  const columns = listColumns(mod?.fields ?? [])
+  const filtered = useQueryRecords(filter.kind === 'on' ? queryOf(filter.saved, QUERY_LIMIT) : undefined)
   return (
     <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱を出さない */}
       {mod?.archived !== true && <SearchBox moduleId={moduleId} />}
-      <p>
-        <Link className="button" to={`/m/${moduleId}/new`}>
-          新しく作る
-        </Link>
-      </p>
-      <SavedFilterBar state={filter} clearTo={`/m/${moduleId}`} />
+      <SavedChips moduleId={moduleId} state={filter} clearTo={`/m/${moduleId}`} />
       {filter.kind !== 'broken' && (
-        <RecordList
+        <RecordPages
           records={filter.kind === 'none' ? plain : filtered}
+          modules={mod === undefined ? [] : [mod]}
+          cross={false}
+          addTo={`/m/${moduleId}/new`}
           empty={filter.kind === 'none' ? 'レコードがまだありません。' : '当たるレコードはありません。'}
-          second={(r) =>
-            columnValues(columns, r.vals)
-              .map((v) => `${v.field.label} ${v.text}`)
-              .join('・')
-          }
         />
       )}
     </Screen>

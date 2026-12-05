@@ -31,8 +31,9 @@ test('画面下部のメニュー: 選んだ順に出し、押すと一覧を開
 
   await page.goto('/')
   const tabs = page.getByRole('navigation', { name: '画面下部のメニュー' })
-  await expect(tabs.getByRole('link')).toHaveText([`タブ二 ${suffix}`, `タブ一 ${suffix}`])
-  await expect(tabs.locator('[aria-current]')).toHaveCount(0)
+  // 左端はいつもホーム(ホームではホームが今の画面)
+  await expect(tabs.getByRole('link')).toHaveText(['ホーム', `タブ二 ${suffix}`, `タブ一 ${suffix}`])
+  await expect(tabs.locator('[aria-current]')).toHaveText('ホーム')
 
   await tabs.getByRole('link', { name: `タブ一 ${suffix}` }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${first}$`))
@@ -48,32 +49,46 @@ test('画面下部のメニュー: 選んだ順に出し、押すと一覧を開
   }
 })
 
-test('画面下部のメニュー: 選んでいなければメニューの順の先頭 5 つまで', async ({ page }) => {
+test('画面下部のメニュー: 選んでいなければホームとメニューの順の先頭 4 つまで', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'メニュー' }).click()
   const menu = page.getByRole('dialog', { name: 'モジュール' })
   await expect(menu.getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
-  const inMenu = (await menu.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 5)
+  const inMenu = (await menu.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 4)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('navigation', { name: '画面下部のメニュー' }).getByRole('link')).toHaveText(inMenu)
+  await expect(page.getByRole('navigation', { name: '画面下部のメニュー' }).getByRole('link')).toHaveText(['ホーム', ...inMenu])
 })
 
-test('下に送ると上下の帯が隠れ、上に戻すと出る', async ({ page, request }) => {
+test('ホームは下に送ると上下の帯が隠れ、上に戻すと出る・一覧では画面下部のメニューを隠さない(行の高さを合わせるため)', async ({ page, request }) => {
   const suffix = unique()
   const moduleId = await addModule(request, `長い一覧 ${suffix}`)
   for (let i = 0; i < 30; i++) await post(request, `/api/modules/${moduleId}/records`, { title: `行 ${i} ${suffix}`, vals: {} })
   await setTabs(request, [moduleId])
+  // ホームを長くする(ウィジェットを 4 つ)
+  const widgets: number[] = []
+  for (let i = 0; i < 4; i++)
+    widgets.push(await post(request, '/api/saved-searches', { name: `長いホーム ${i} ${suffix}`, moduleId, condition: { op: 'and', children: [] }, showOnHome: true, homeCount: 3 }))
 
-  await page.goto(`/m/${moduleId}`)
-  const tabs = page.getByRole('navigation', { name: '画面下部のメニュー' })
-  await expect(page.getByRole('link', { name: `行 29 ${suffix}` })).toBeVisible()
-  await expect(tabs).toHaveAttribute('data-hidden', 'false')
-  await page.evaluate(() => window.scrollTo(0, 600))
-  await expect(tabs).toHaveAttribute('data-hidden', 'true')
-  await expect(page.getByRole('banner')).toHaveAttribute('data-hidden', 'true')
-  await page.evaluate(() => window.scrollTo(0, 100))
-  await expect(tabs).toHaveAttribute('data-hidden', 'false')
-  await expect(page.getByRole('banner')).toHaveAttribute('data-hidden', 'false')
+  try {
+    await page.goto('/')
+    const tabs = page.getByRole('navigation', { name: '画面下部のメニュー' })
+    await expect(page.getByRole('region', { name: `長いホーム 3 ${suffix}` })).toBeVisible()
+    await expect(tabs).toHaveAttribute('data-hidden', 'false')
+    await page.evaluate(() => window.scrollTo(0, 600))
+    await expect(tabs).toHaveAttribute('data-hidden', 'true')
+    await expect(page.getByRole('banner')).toHaveAttribute('data-hidden', 'true')
+    await page.evaluate(() => window.scrollTo(0, 100))
+    await expect(tabs).toHaveAttribute('data-hidden', 'false')
+    await expect(page.getByRole('banner')).toHaveAttribute('data-hidden', 'false')
+
+    await page.goto(`/m/${moduleId}`)
+    await expect(page.getByRole('link', { name: `行 29 ${suffix}` })).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 600))
+    await expect(tabs).toBeVisible()
+    await expect(tabs).toHaveAttribute('data-hidden', 'false')
+  } finally {
+    for (const id of widgets) await request.delete(`/api/saved-searches/${id}`, { headers })
+  }
 })
 
 test('設定の画面下部のメニュー: 足す・前へ(押せなくなれば隣のボタンに焦点)・外す・選ぶのをやめる。押すたびに保存する', async ({ page, request }) => {
@@ -109,7 +124,7 @@ test('設定の画面下部のメニュー: 足す・前へ(押せなくなれ�
 
   // ホームの画面下部のメニューに出る
   await page.goto('/')
-  await expect(page.getByRole('navigation', { name: '画面下部のメニュー' }).getByRole('link')).toHaveText([`設定の二 ${suffix}`])
+  await expect(page.getByRole('navigation', { name: '画面下部のメニュー' }).getByRole('link')).toHaveText(['ホーム', `設定の二 ${suffix}`])
 
   await page.goto('/settings')
   await section.getByRole('button', { name: /選ぶのをやめる/ }).click()

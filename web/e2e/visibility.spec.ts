@@ -144,9 +144,9 @@ test('VS3 有効なフィールドは詳細とフォームに出る(全部の型
   await expect(page.getByRole('checkbox', { name: 'ミスト' })).not.toBeChecked()
   await expect(page.getByLabel('メモの補足')).toHaveValue('https://example.com/shikiji')
 
-  // 一覧の列(list_order の順)
+  // 一覧の列(list_order の順。短い値(数)は 2 行目、テキストは 3 行目)
   await page.goto(`/m/${moduleId}`)
-  await expect(page.getByRole('link', { name: /しきじ/ })).toContainText('メモ 静岡・料金 1300')
+  await expect(page.getByRole('link', { name: /しきじ/ })).toContainText('しきじ料金1300メモ静岡')
 })
 
 test('VS4 廃止したフィールドは詳細とフォームに出ず、保存しても値が残る', async ({ page, request }) => {

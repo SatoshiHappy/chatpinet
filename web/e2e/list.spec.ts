@@ -1,0 +1,100 @@
+// 一覧の画面(見た目.md の「画面: 一覧とレコード」= モック 18 版): 10 件ずつのページ・行の値(項目名と値)・長押しのメニュー(編集 / 複製 / 削除)・横断の一覧
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
+
+const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
+
+async function post(request: APIRequestContext, path: string, data: unknown) {
+  const res = await request.post(path, { headers, data })
+  expect(res.status(), `${path} ${await res.text()}`).toBe(201)
+  return ((await res.json()) as { id: number }).id
+}
+const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+
+/** 一覧の列(list_order)を持つフィールドを足す */
+async function listField(request: APIRequestContext, moduleId: number, data: Record<string, unknown>, listOrder: number) {
+  const id = await post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, ...data })
+  expect((await request.patch(`/api/fields/${id}`, { headers, data: { listOrder } })).status()).toBe(200)
+  return id
+}
+
+test('10 件ずつのページ: ‹ › と下の帯で替える・端では押せない・行は 題 / 短い値 / テキスト', async ({ page, request }) => {
+  const word = `ぺーじ${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `ページ ${word}` })
+  const area = await listField(request, moduleId, { label: '地域', type: 'enum', config: { multiple: false }, options: ['静岡'] }, 1)
+  const outdoor = await listField(request, moduleId, { label: '外気浴', type: 'tristate' }, 2)
+  const memo = await listField(request, moduleId, { label: '水風呂', type: 'text' }, 3)
+  const fields = ((await (await request.get('/api/modules', { headers })).json()) as { modules: { id: number; fields: { id: number; options: { id: number }[] }[] }[] }).modules
+    .find((m) => m.id === moduleId)!
+    .fields
+  const shizuoka = fields.find((f) => f.id === area)!.options[0]!.id
+  for (let n = 1; n <= 21; n++)
+    await post(request, `/api/modules/${moduleId}/records`, { title: `${word} ${String(n).padStart(2, '0')}`, vals: { [area]: shizuoka, [outdoor]: 'yes', [memo]: '16℃' } })
+
+  await page.goto(`/m/${moduleId}`)
+  const pager = page.getByRole('region', { name: 'レコード' })
+  await expect(pager.getByText('/ 3 ページ')).toBeVisible()
+  await expect(pager.getByText('(21 件)')).toBeVisible()
+  const first = pager.getByRole('group', { name: '1 / 3' })
+  await expect(first.getByRole('link')).toHaveCount(10)
+  // 行 = 題・項目名と値の組
+  const row = first.getByRole('link').first()
+  await expect(row).toContainText(`${word} 21`)
+  await expect(row).toContainText('地域静岡')
+  await expect(row).toContainText('外気浴あり')
+  await expect(row).toContainText('水風呂16℃')
+
+  await expect(pager.getByRole('button', { name: '前のページ' })).toBeDisabled()
+  await pager.getByRole('button', { name: '次のページ' }).click()
+  await expect(pager.getByRole('status')).toHaveText('2 / 3 ページ')
+  await pager.getByRole('button', { name: '次の 10 件 ›' }).click()
+  await expect(pager.getByRole('status')).toHaveText('3 / 3 ページ')
+  await expect(pager.getByRole('button', { name: '次のページ' })).toBeDisabled()
+  await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link')).toHaveCount(1)
+  await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link')).toBeInViewport()
+})
+
+test('長押し(右クリック)のメニュー: 編集・複製へ移る・確かめてから削除すると一覧から消える', async ({ page, request }) => {
+  const word = `ながおし${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `長押し ${word}` })
+  const keep = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 残す`, vals: {} })
+  await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 消す`, vals: {} })
+
+  await page.goto(`/m/${moduleId}`)
+  await page.getByRole('link', { name: new RegExp(`${word} 残す`) }).click({ button: 'right' })
+  const menu = page.getByRole('dialog', { name: `${word} 残す` })
+  await menu.getByRole('link', { name: '複製' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}/new\\?copy=${keep}$`))
+  await page.goBack()
+  await page.getByRole('link', { name: new RegExp(`${word} 残す`) }).click({ button: 'right' })
+  await page.getByRole('dialog', { name: `${word} 残す` }).getByRole('link', { name: '編集' }).click()
+  await expect(page).toHaveURL(new RegExp(`/r/${keep}/edit$`))
+  await page.goBack()
+
+  // 削除: やめれば消さない・確かめれば消えて、メニューが閉じる
+  const gone = page.getByRole('link', { name: new RegExp(`${word} 消す`) })
+  await gone.click({ button: 'right' })
+  page.once('dialog', (d) => void d.dismiss())
+  await page.getByRole('dialog', { name: `${word} 消す` }).getByRole('button', { name: '削除' }).click()
+  await page.getByRole('dialog', { name: `${word} 消す` }).getByRole('button', { name: '閉じる' }).click()
+  await expect(gone).toBeVisible()
+  await gone.click({ button: 'right' })
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('dialog', { name: `${word} 消す` }).getByRole('button', { name: '削除' }).click()
+  await expect(page.getByRole('dialog', { name: `${word} 消す` })).toHaveCount(0)
+  await expect(gone).toHaveCount(0)
+  await expect(page.getByRole('link', { name: new RegExp(`${word} 残す`) })).toBeVisible()
+})
+
+test('横断の一覧: 行にモジュール名を添える', async ({ page, request }) => {
+  const word = `おうだん${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `横断 ${word}` })
+  await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
+  const saved = await post(request, '/api/saved-searches', { name: `横断 ${word}`, moduleId: null, condition: { op: 'and', children: [{ op: 'contains', field: 'title', value: word }] }, showOnHome: false, homeCount: 3 })
+
+  await page.goto(`/all?ss=${saved}`)
+  const row = page.getByRole('list', { name: 'レコード' }).getByRole('link')
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText(`${word} 行`)
+  await expect(row).toContainText(`横断 ${word}`)
+})

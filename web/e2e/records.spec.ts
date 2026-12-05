@@ -19,7 +19,7 @@ test('レコードを作る → 見る → 直す → 検索で見つかる', as
   await page.getByRole('button', { name: 'メニュー' }).click()
   await page.getByRole('dialog', { name: 'モジュール' }).getByRole('link', { name: `サウナ ${suffix}` }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
-  await page.getByRole('link', { name: '新しく作る' }).click()
+  await page.getByRole('link', { name: '追加' }).click()
   await page.getByLabel('タイトル').fill(`しきじ ${suffix}`)
   await page.getByLabel('エリア', { exact: true }).fill('静岡')
   await page.getByLabel('本文').fill('水風呂が良い')

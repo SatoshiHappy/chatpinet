@@ -44,14 +44,15 @@ test('ウィジェット: 名前・対象のモジュール・新しい順に ho
   await expect(rows.first()).toContainText(`${word} その4`)
   await expect(widget.getByRole('link', { name: `${word} その1` })).toHaveCount(0)
 
-  // 「すべて見る」= 保存条件を当てたモジュールの一覧(名前と「外す」。条件に当たるものを全部)
+  // 「すべて見る」= 保存条件を当てたモジュールの一覧(当てている条件のチップ。条件に当たるものを全部)。チップを押すと外す
   await widget.getByRole('link', { name: 'すべて見る' }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}\\?ss=${savedId}$`))
-  await expect(page.getByLabel('当てている条件')).toContainText(`条件: 新しい 3 件 ${word}`)
+  const chip = page.getByRole('list', { name: '保存した条件' }).getByRole('link', { name: `新しい 3 件 ${word}(当てている。押すと外す)` })
+  await expect(chip).toHaveAttribute('aria-current', 'true')
   await expect(page.getByRole('list', { name: 'レコード' }).getByRole('link')).toHaveCount(4)
-  await page.getByLabel('当てている条件').getByRole('link', { name: '外す', exact: true }).click()
+  await chip.click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
-  await expect(page.getByLabel('当てている条件')).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '保存した条件' }).getByRole('link', { name: `新しい 3 件 ${word}`, exact: true })).not.toHaveAttribute('aria-current')
 
   await page.goto('/')
   await page.getByRole('region', { name: `新しい 3 件 ${word}` }).getByRole('link', { name: new RegExp(`${word} その4`) }).click()

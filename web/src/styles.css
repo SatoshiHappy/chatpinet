@@ -6,6 +6,7 @@
 /* utilities は Tailwind で書いた所(components/ui)だけを読んで作る。今の画面の class(block・inline など)を読むと、同じ名前の utility が今の画面の規則に勝って見た目を変えるため。載せ替えた画面の置き場はここに足す */
 @source './components/ui';
 @source './components/app';
+@source './components/list';
 
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
@@ -578,6 +579,54 @@ section > h2 {
   .shelf > li { scroll-snap-align: start; }
   /* 並べ替えの間は、指がつまみを離れても掴んだ形の矢印を出す */
   html[data-dragging], html[data-dragging] * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+
+  /* 一覧(見た目.md の「画面: 一覧とレコード」・components/list/RecordPages.tsx): 10 件ずつのページを横に並べ、1 ページずつ止める。
+     縦は画面ごとスクロールし、一覧の頭で止まる(proximity なので途中でも止められる)。帯は画面の端まで広げ、ページの中で余白を戻す */
+  html:has(.pager) { scroll-snap-type: y proximity; }
+  /* 画面の頭にも止まる所を置く(開いたときに一覧の頭へ吸い寄せない) */
+  html:has(.pager) .topbar { scroll-snap-align: start; }
+  /* 下の帯にも止まる所を置く(下まで送ったとき一覧の頭へ引き戻して、下の帯を画面下部のメニューの下に隠さない) */
+  .pager-foot { scroll-snap-align: end; }
+  .pager {
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-snap-align: start;
+    scroll-margin-top: env(safe-area-inset-top, 0px);
+    scrollbar-width: none;
+    touch-action: manipulation;
+    margin-inline: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px))) calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  }
+  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)); scroll-snap-align: start; scroll-snap-stop: always; }
+  @media (prefers-reduced-motion: no-preference) { .pager { scroll-behavior: smooth; } }
+  /* 長押しでメニューを開く行: iPhone のリンクの吹き出しと字の選択を出さない */
+  .record-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* 保存条件のチップは 1 行で横に流す(帯は画面の端まで) */
+  .chip-row {
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px))) calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+    padding: 0 max(0.75rem, env(safe-area-inset-right, 0px)) 4px max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+  .chip-plain { --btn-shadow: none; --btn-press: 0px; min-block-size: auto; }
+  /* 下から出るシート(行のメニュー・保存した条件の一覧)。外を押す・Esc で閉じる。開いている間は下の画面をスクロールさせない */
+  .row-menu {
+    inset: auto 0 0;
+    inline-size: 100%;
+    max-inline-size: 36rem;
+    max-block-size: 80dvh;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--surface-radius) var(--surface-radius) 0 0;
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: 0 -8px 30px rgb(20 60 40 / 0.18);
+    overscroll-behavior: contain;
+  }
+  .row-menu::backdrop { background: rgb(0 0 0 / 0.35); overflow: hidden; overscroll-behavior: contain; }
 
   /* 下へ読み進める間は上のバーと画面下部のメニューを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
