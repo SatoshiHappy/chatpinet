@@ -23,7 +23,7 @@
   --line: #dbebe5; /* 区切りの線 */
   --edge: #c6e7d9; /* ぷっくりの縁(薄いミント) */
   --soft-shadow: #aedbc9; /* ぷっくりの下の影(薄いミント) */
-  --line-strong: #7f948b; /* 入力欄の枠 */
+  --line-strong: #738a80; /* 入力欄の枠(白・画面の地・ホームの頭に対して 3:1 以上) */
   --accent: #0d774d; /* ミントの濃い緑: 主ボタンの地・緑の字 */
   --accent-fg: #ffffff; /* 主ボタンの上の字 */
   --accent-deep: #095335; /* ぷっくり: 主ボタンの下の影 */
@@ -31,6 +31,17 @@
   --danger-soft: #fde8e5; /* 危険のボタンの地 */
   --danger-shadow: #f3c9c2; /* 危険のボタンの下の影 */
   --card-shadow: 0 6px 18px rgb(20 80 55 / 0.07), 0 2px 0 var(--edge); /* 浮いた面の影 */
+  --bar-shadow: 0 2px 12px rgb(20 80 55 / 0.06); /* 上の帯の影 */
+  --tabs-shadow: 0 -4px 18px rgb(20 80 55 / 0.08); /* 画面下部のメニューの影 */
+  --glass: rgb(255 255 255 / 0.8); /* ホームの頭の上のアイコンボタンの地 */
+  /* 字の大きさと角(Tailwind の名前と今の画面の規則が同じ値を使う) */
+  --size-title: 26px; /* 画面の題(太字) */
+  --size-head: 18px; /* まとまりの見出し(太字) */
+  --size-body: 15px; /* 本文・一覧の題 */
+  --size-label: 13px; /* 補足・ラベル・ボタン */
+  --size-note: 11px; /* 注記・タブ・タグ */
+  --surface-radius: 24px;
+  --control-radius: 16px;
   --radius: 10px;
   --target-size: 44px;
   accent-color: var(--accent);
@@ -59,15 +70,15 @@
   --color-input: var(--line-strong);
   --color-ring: var(--accent);
   --text-*: initial;
-  --text-title: 26px; /* 画面の題(太字) */
-  --text-head: 18px; /* まとまりの見出し(太字) */
-  --text-body: 15px; /* 本文・一覧の題 */
-  --text-label: 13px; /* 補足・ラベル・ボタン */
-  --text-note: 11px; /* 注記・タブ・タグ */
+  --text-title: var(--size-title);
+  --text-head: var(--size-head);
+  --text-body: var(--size-body);
+  --text-label: var(--size-label);
+  --text-note: var(--size-note);
   /* 入力欄の字だけは 16(iPhone は 16 より小さい入力欄に触ると画面を拡大する)。下の input・select の規則が決める */
   --radius-*: initial;
-  --radius-surface: 24px;
-  --radius-control: 16px;
+  --radius-surface: var(--surface-radius);
+  --radius-control: var(--control-radius);
   --radius-tile: 30%; /* モジュールのマークの札(角の丸い四角) */
   --radius-full: calc(infinity * 1px);
   /* ぷっくり(見た目.md の「崩し」の 4): 面・ボタン・入力欄・チップの下の影。押すと沈んで影が消える(動きを減らす設定では影だけ消える) */
@@ -76,6 +87,7 @@
   --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
   /* 浮いた面(ウィジェット・一覧・設定の一覧): ふんわりの影と下の縁 */
   --shadow-card: var(--card-shadow);
+  --shadow-tabs: var(--tabs-shadow);
 }
 /* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定と今の画面の規則を消す。
    components の層は base の層(今の画面)より強いので、今の画面の規則はここで消す性質では部品に効かない。Tailwind の class(utilities の層)はこの上に効く */
@@ -129,13 +141,13 @@ a {
   gap: 0.5rem;
   padding: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.75rem, env(safe-area-inset-left, 0px));
   background: var(--surface);
-  border-radius: 0 0 22px 22px;
-  box-shadow: 0 2px 12px rgb(20 80 55 / 0.06);
+  border-radius: 0 0 var(--surface-radius) var(--surface-radius);
+  box-shadow: var(--bar-shadow);
 }
 .topbar h1 {
   flex: 1;
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--size-body);
   text-align: center;
   text-wrap: balance;
 }
@@ -155,9 +167,8 @@ main {
   margin: 0;
   padding: 0;
   background: var(--surface);
-  border-radius: 22px;
+  border-radius: var(--surface-radius);
   box-shadow: var(--card-shadow);
-  overflow: hidden;
 }
 .list li + li {
   border-block-start: 1.5px dashed var(--line);
@@ -174,6 +185,7 @@ main {
 }
 .list a::after {
   content: '›';
+  content: '›' / ''; /* 飾りなので読み上げない(代わりの字を空にする) */
   margin-inline-start: auto;
   color: var(--accent);
   font-size: 1.25rem;
@@ -215,7 +227,11 @@ textarea {
 }
 textarea {
   min-block-size: 8rem;
-  border-radius: 18px;
+  border-radius: var(--control-radius);
+}
+input[type='checkbox'],
+input[type='radio'] {
+  padding: 0;
 }
 /* ボタン: まるくて、押すとぷにっと沈む(動きを減らす設定では沈まず、影だけ消える) */
 button,
@@ -229,23 +245,12 @@ button,
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 0.875rem;
+  font-size: var(--size-label);
   font-weight: 800;
   text-decoration: none;
   min-block-size: var(--target-size);
   box-shadow: 0 3px 0 var(--accent-deep);
   transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.6, 1), box-shadow 0.12s;
-}
-button:active,
-.button:active {
-  transform: translateY(3px);
-  box-shadow: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  button:active,
-  .button:active {
-    transform: none;
-  }
 }
 .row {
   display: flex;
@@ -277,10 +282,10 @@ dl > div + div {
 dt {
   justify-self: start;
   padding: 0.125rem 0.625rem;
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   background: var(--soft);
   color: var(--accent);
-  font-size: 0.75rem;
+  font-size: var(--size-note);
   font-weight: 800;
 }
 dd {
@@ -337,6 +342,18 @@ button.danger {
   color: var(--danger);
   box-shadow: 0 3px 0 var(--danger-shadow);
 }
+/* 押すと影の分だけ沈んで影が消える(種類ごとの影より後に置いて勝たせる) */
+button:active,
+.button:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active,
+  .button:active {
+    transform: none;
+  }
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -352,7 +369,7 @@ button.danger {
   padding: 0.125rem 0.75rem;
   border-radius: 999px;
   background: var(--chip);
-  font-size: 0.8125rem;
+  font-size: var(--size-label);
 }
 .chips button {
   min-inline-size: var(--target-size);
@@ -374,7 +391,6 @@ button.danger {
 }
 .choice input {
   min-block-size: auto;
-  padding: 0;
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
@@ -393,17 +409,17 @@ button.danger {
 main > section:has(> dl) {
   padding: 0.375rem 1rem;
   margin-block-end: 1rem;
-  border-radius: 22px;
+  border-radius: var(--surface-radius);
   background: var(--surface);
   box-shadow: var(--card-shadow);
-}
-.block h2 {
-  margin-block-start: 0.625rem;
 }
 .block h2,
 section > h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
+}
+.block h2 {
+  margin-block-start: 0.625rem;
 }
 .refs {
   margin: 0;
@@ -412,7 +428,7 @@ section > h2 {
 .list small {
   display: block;
   margin-block-start: 0.125rem;
-  font-size: 0.75rem;
+  font-size: var(--size-label);
   font-weight: 500;
 }
 /* 上のバーのメニュー(線 2B。v1 のヘッダー = ハンバーガーのドロワーと歯車のメニュー) */
@@ -487,14 +503,14 @@ section > h2 {
   [data-module-color='pink'] { --mc-bg: #f6e5ec; --mc-fg: #a04a72; }
   [data-module-color='brown'] { --mc-bg: #f3e8dc; --mc-fg: #88562b; }
   /* 選んでいない = 灰色の丸に頭文字 */
-  [data-module-color='unset'] { --mc-bg: #e9efed; --mc-fg: #5e7066; }
+  [data-module-color='unset'] { --mc-bg: #e9efed; --mc-fg: #556d63; }
   .module-mark { color: var(--mc-fg); }
   .module-initial { background: var(--mc-bg); }
   .module-initial::before { content: attr(data-initial); }
 
   /* ホーム(見た目.md のホーム・崩し)。ヘッダーの題はロゴと Poppins の斜めの太字(題の字はここだけ) */
   .topbar[data-tone='soft'] { background: var(--hero-top); border-radius: 0; box-shadow: none; }
-  .topbar[data-tone='soft'] button.icon { background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.8) 95%, transparent 100%); }
+  .topbar[data-tone='soft'] button.icon { background: radial-gradient(circle closest-side, var(--glass) 95%, transparent 100%); }
   .brand { font-family: Poppins, system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: 0.01em; }
   /* 崩しの 1 = 波: 検索の面を端まで広げ、下の縁だけを波にする(1 画面に 1 つ)。地はミントに、右下へ桃・左下へ青をにじませる */
   .wave {
@@ -507,11 +523,11 @@ section > h2 {
     mask: linear-gradient(#000 0 0) top / 100% calc(100% - 14px) no-repeat, var(--wave);
   }
   .wave .row { margin-block-end: 0; }
-  .wave input { border-color: var(--surface); box-shadow: 0 3px 0 var(--soft-shadow); }
+  .wave input { box-shadow: 0 3px 0 var(--soft-shadow); }
   /* 遊び: 頭の右上で 2 つの星がまたたく(飾り。動きを減らす設定では止める) */
   .wave::before, .wave::after { position: absolute; color: var(--sparkle); pointer-events: none; animation: twinkle 2.4s ease-in-out infinite; }
-  .wave::before { content: '✦'; top: 10px; right: 26px; font-size: 20px; }
-  .wave::after { content: '✧'; top: 34px; right: 56px; font-size: 13px; animation-delay: 0.8s; }
+  .wave::before { content: '✦'; content: '✦' / ''; top: 10px; right: 26px; font-size: 20px; }
+  .wave::after { content: '✧'; content: '✧' / ''; top: 34px; right: 56px; font-size: 13px; animation-delay: 0.8s; }
   @keyframes twinkle { 50% { opacity: 0.35; transform: scale(0.8) rotate(20deg); } }
   /* 崩しの 2 = 蛍光ペン: まとまりの見出しの下に、モジュールの色の線 */
   .highlight { background: linear-gradient(transparent 58%, var(--mc-bg) 58%); padding-inline: 2px; }

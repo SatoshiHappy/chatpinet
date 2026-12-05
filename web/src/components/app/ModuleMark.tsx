@@ -16,7 +16,7 @@ export function ModuleMark({ module, size, tile = size !== 'tab' }: { module: Lo
   const Icon = module.icon === null ? undefined : MODULE_ICON_COMPONENTS[module.icon as keyof typeof MODULE_ICON_COMPONENTS]
   return (
     <span aria-hidden="true" data-module-color={module.color ?? 'unset'} className={`module-mark grid shrink-0 place-items-center ${BOX[size]} ${tile ? 'bg-(--mc-bg)' : ''}`}>
-      {Icon ? <Icon className={ICON[size]} strokeWidth={1.8} /> : <span className="module-initial grid size-full place-items-center rounded-full font-bold" data-initial={[...module.label][0] ?? '?'} />}
+      {Icon ? <Icon className={ICON[size]} strokeWidth={1.8} /> : <span className="module-initial grid aspect-square h-full place-items-center rounded-full font-bold" data-initial={[...module.label][0] ?? '?'} />}
     </span>
   )
 }

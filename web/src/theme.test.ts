@@ -41,7 +41,11 @@ const pairs: [string, string, number][] = [
   ['line-strong', 'bg', 3],
   ['line-strong', 'surface', 3],
   ['line-strong', 'page', 3],
+  ['line-strong', 'hero-top', 3],
 ]
+
+// モジュールの色: 濃い字を淡い地(札)と白(札の無い画面下部のメニュー)の上に描く
+const moduleColors = [...css.matchAll(/data-module-color='([a-z]+)'\] \{ --mc-bg: (#[0-9a-f]{6}); --mc-fg: (#[0-9a-f]{6});/g)].map((m) => [m[1] ?? '', m[2] ?? '', m[3] ?? ''] as const)
 
 describe('テーマのコントラスト', () => {
   it.each(pairs)('%s / %s が %s:1 以上', (fg, bg, min) => {
@@ -50,5 +54,10 @@ describe('テーマのコントラスト', () => {
     expect(f, `--${fg}`).toBeDefined()
     expect(b, `--${bg}`).toBeDefined()
     expect(contrast(f!, b!)).toBeGreaterThanOrEqual(min)
+  })
+  it('モジュールの色が全部読めている', () => expect(moduleColors.length).toBeGreaterThanOrEqual(9))
+  it.each(moduleColors)('モジュールの色 %s の字が地と白に 4.5:1 以上', (_name, bg, fg) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(fg, tokens.get('bg')!)).toBeGreaterThanOrEqual(4.5)
   })
 })

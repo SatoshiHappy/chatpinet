@@ -13,7 +13,7 @@ export function BottomTabs({ current, hidden }: { current: number | null; hidden
   const tabs = tabModules(modules.data.modules, my.hiddenIds, my.tabIds)
   if (tabs.length === 0) return null
   return (
-    <nav aria-label="画面下部のメニュー" data-hidden={hidden} className="bottom-tabs fixed inset-x-0 bottom-0 z-10 rounded-t-surface bg-background shadow-[0_-4px_18px_rgb(20_80_55/0.08)]">
+    <nav aria-label="画面下部のメニュー" data-hidden={hidden} className="bottom-tabs fixed inset-x-0 bottom-0 z-10 rounded-t-surface bg-background shadow-tabs">
       <ul className="m-0 mx-auto grid max-w-150 list-none grid-cols-5 p-0">
         {tabs.map((m) => (
           <li key={m.id} className="min-w-0">
