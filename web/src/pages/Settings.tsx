@@ -1,6 +1,6 @@
 // 設定の画面: ユーザーごとの画面下部のメニュー(データモデル §2 の 17・テーブル TB)と、モジュールの表示・非表示(要求 R4・テーブル HD)。
 // 誰でもどのユーザーの分でも変えられる。表示・非表示は切り替えるたびにその人の一覧の全体を送る(廃止したモジュールの非表示はそのまま送り返す)
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { BottomMenuPicker } from '../components/app/BottomMenuPicker'
 import { UserSelect } from '../components/app/UserSelect'
@@ -26,16 +26,18 @@ function SettingsBody() {
   const users = useUsers()
   const modules = useModules()
   const [picked, setPicked] = useState<number | null>(null)
+  // 保存している間はユーザーを替えさせない(送っている途中の断りを、別のユーザーの画面に出したり、出せずに捨てたりしない)
+  const saving = useIsMutating() > 0
   if (me.isPending || users.isPending || modules.isPending) return <Loading />
   if (me.isError || users.isError || modules.isError) return <p className="error">読み込めませんでした。</p>
   const userId = picked ?? me.data.id
   const user = users.data.users.find((u) => u.id === userId)
   return (
     <>
-      <UserSelect users={users.data.users} meId={me.data.id} value={userId} onChange={setPicked} />
-      {/* ユーザーを替えたら、送っている途中の並びを前のユーザーの分として残さない */}
+      <UserSelect users={users.data.users} meId={me.data.id} value={userId} onChange={setPicked} disabled={saving} />
+      {/* ユーザーを替えたら、前のユーザーの断りを残さない */}
       <BottomMenuPicker key={userId} userId={userId} hiddenIds={user?.hiddenModuleIds ?? []} tabIds={user?.tabModuleIds ?? []} modules={modules.data.modules} />
-      <HiddenModules userId={userId} savedHidden={user?.hiddenModuleIds ?? []} modules={modules.data.modules} />
+      <HiddenModules key={userId} userId={userId} savedHidden={user?.hiddenModuleIds ?? []} modules={modules.data.modules} />
     </>
   )
 }

@@ -23,6 +23,9 @@ export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userI
   const save = useMutation({
     scope: { id: 'tab-modules' },
     mutationFn: (moduleIds: number[]) => api('PUT /api/users/:userId/tab-modules', { params: { userId }, body: { moduleIds } }),
+    // 保存できた並びは手元の読みにも書く(読み直しが落ちても、保存した並びを出す)
+    onSuccess: (_res, moduleIds) =>
+      client.setQueryData<Res<'GET /api/users'>>(USERS, (d) => d && { users: d.users.map((u) => (u.id === userId ? { ...u, tabModuleIds: moduleIds } : u)) }),
     // 断られても読み直す(ほかの所で消えたモジュールを外した並びを出す)
     onSettled: () => client.invalidateQueries({ queryKey: USERS }),
   })
@@ -49,18 +52,20 @@ export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userI
   }
   const send = (moduleIds: number[], focus: string[], message: string) => {
     refocus.current = focus
-    setAnnounce(message)
+    // 同じ文が続いても読み上げるよう、前と同じなら末尾を変える
+    setAnnounce((prev) => (prev === message ? `${message}\u00a0` : message))
     save.mutate(moduleIds)
   }
   const move = (m: Module, i: number, to: number) => {
     const [first, second] = to < i ? ['up', 'down'] : ['down', 'up']
     send(moveTo(ids, i, to), [`${first}-${m.id}`, `${second}-${m.id}`], `${m.label}を ${to + 1} 番目にしました`)
   }
+  // 最後の 1 つを外すと空の一覧 = 選んでいない(§2 の 17)なので、メニューの順の先頭に戻る
   const remove = (m: Module, i: number) =>
     send(
       ids.filter((id) => id !== m.id),
       [`remove-${ids[i + 1]}`, `remove-${ids[i - 1]}`],
-      `${m.label}を外しました`,
+      ids.length === 1 ? `${m.label}を外しました。選んでいるものが無いので、メニューの順の先頭 ${TAB_MODULES_MAX} つに戻しました` : `${m.label}を外しました`,
     )
   const add = (m: Module, j: number) =>
     send([...ids, m.id], [`add-${rest[j + 1]?.id}`, `add-${rest[j - 1]?.id}`, `remove-${m.id}`], `${m.label}を足しました(${ids.length + 1} 番目)`)
@@ -74,7 +79,7 @@ export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userI
         ホームとモジュールの一覧の下に出すモジュール({TAB_MODULES_MAX} つまで・この順)。押すたびに保存します。{stored.length === 0 && '今はメニューの順の先頭のモジュールを出しています。'}
       </p>
       {chosen.length === 0 ? (
-        <p className="text-label text-muted-foreground">出せるモジュールがありません。</p>
+        <p className="text-label text-muted-foreground">{rest.length === 0 ? '出せるモジュールがありません。' : '選んだモジュールは、どれも非表示か廃止です。下から足してください。'}</p>
       ) : (
         <ul aria-labelledby="bottom-menu-title" className="m-0 list-none rounded-control border-2 border-border p-0 shadow-puffy">
           {chosen.map((m, i) => (
@@ -98,7 +103,7 @@ export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userI
       {rest.length > 0 && (
         <>
           <h3 className="mt-4 mb-1.5 text-label font-bold text-muted-foreground">
-            足せるモジュール{full ? `(${TAB_MODULES_MAX} つ選んでいます。外すと足せます)` : `(あと ${TAB_MODULES_MAX - ids.length} つ)`}
+            足せるモジュール{!full ? `(あと ${TAB_MODULES_MAX - ids.length} つ)` : stored.length === 0 ? `(今は先頭の ${TAB_MODULES_MAX} つです。外すと足せます)` : `(${TAB_MODULES_MAX} つ選んでいます。外すと足せます)`}
           </h3>
           <ul aria-label="足せるモジュール" className="m-0 list-none rounded-control border-2 border-border p-0 shadow-puffy">
             {rest.map((m, j) => (
