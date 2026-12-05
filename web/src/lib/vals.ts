@@ -14,6 +14,8 @@ export const isListInput = (f: Pick<Field, 'type' | 'config'>) => f.type === 're
 
 /** 数を指数を使わない字にする(入力欄・表示・条件の下書き)。整数はそのまま、小数は有効数字 15 桁まで(VL22。1e-7 → 0.0000001) */
 export const numberText = (v: number) => (Number.isInteger(v) ? String(v) : v.toLocaleString('en-US', { useGrouping: false, maximumSignificantDigits: DECIMAL_DIGITS }))
+/** 値を字にする(数は numberText) */
+export const valueText = (v: unknown) => (typeof v === 'number' ? numberText(v) : String(v))
 
 /** 小数の入力の字を数にする。数の形でないか、有効数字が 15 桁を超える(数にすると丸まる)なら undefined(字のまま送り、サーバーが断る = VL23) */
 export function decimalOf(text: string): number | undefined {
@@ -29,7 +31,7 @@ export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> =
 function inputOf(f: Field, stored: unknown): FieldInput {
   if (isListInput(f)) return Array.isArray(stored) ? (stored as number[]) : []
   if (stored === undefined || stored === null) return ''
-  return typeof stored === 'number' ? numberText(stored) : String(stored)
+  return valueText(stored)
 }
 
 /** 入力欄の値を API の値にする(空は null = キーを消す)。整数・小数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4・VL23) */
@@ -102,7 +104,7 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
     case 'date':
       return typeof v === 'string' ? v.replaceAll('-', '/') : String(v)
     case 'decimal':
-      return typeof v === 'number' ? numberText(v) : String(v)
+      return valueText(v)
     case 'enum':
       return (Array.isArray(v) ? v : [v])
         .map((id) => {

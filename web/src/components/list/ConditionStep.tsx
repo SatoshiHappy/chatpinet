@@ -70,8 +70,6 @@ function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draf
     case 'number':
       if (target.field?.type === 'rating') return select(Array.from({ length: RATING_MAX }, (_, i) => ({ value: String(i + 1), label: '★'.repeat(i + 1) })))
       return <InputField label="値" type="text" inputMode="numeric" value={d.text} onChange={set} />
-    case 'decimal':
-      return <InputField label="値" type="text" value={d.text} onChange={set} />
     case 'date':
     case 'day':
       return <InputField label="日付" type="date" value={d.text} onChange={set} />

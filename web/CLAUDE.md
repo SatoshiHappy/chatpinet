@@ -40,7 +40,7 @@
 ## Worker の SQL
 - SQL を書くのは `worker/db/` だけ。層の関数は `read(文, 行の schema, 束ねる値)`・`write(文, 束ねる値)` で定義する(文は定数)。流すのは tx の包み(`transact`・`transactOk`)のハンドル `t` だけ。
 - 1 つの API の DB の仕事は tx 1 回: 入力を読む → tx → 応答(受け付けが user を引く tx は別に 1 回。`worker/auth.ts`)。MCP のツールは中で API を呼ぶので、呼んだ API の数だけ tx がある。callback は同期で「読む → 判定 → 書く」。断りは読みで判定し、制約は最後の守り(当たれば 500)。
-- レコードを作る・直す処理は `worker/services/records.ts` の `writeRecord` だけを通す(値の検査を 1 か所に保つ = データモデル §2 の 7)。消す・戻すも含め、record の行を書いた後は同じファイルの `finishWrite` を通す(履歴・検索用の文字列を 1 か所に保つ = §2 の 10・13。戻すは値の検査を通さない = §2.5)。
+- レコードを作る・直す処理は `worker/services/records.ts` の `writeRecord` だけを通す(値の検査を 1 か所に保つ = データモデル §2 の 7)。消す・戻す・タグの統合と削除(`retagRecord`)も含め、record の行を書いた後は同じファイルの `finishWrite` を通す(履歴・検索用の文字列を 1 か所に保つ = §2 の 10・13。戻すとタグの書き直しは値の検査を通さない = §2.5・テーブル TG)。
 - `test/statements.test.ts` が層の全部の文に `EXPLAIN` を掛ける。
 
 ## テスト

@@ -1,11 +1,9 @@
 // タグを直す(テーブル TG。データモデル §2.21)。改名はレコードの内容(タグの id)を変えないので検索用の文字列だけ、
-// 統合と削除はレコードの内容が変わるので retagRecord で書き直す(版・履歴)
+// 統合と削除はレコードの内容が変わるので retagRecord で書き直す(版・履歴。値の検査は通さない)
 import type { ConditionNode } from '../../shared/contracts/condition'
 import { ok, type Tx, type TxResult } from '../db/run'
-import { recordById, tagsOf } from '../db/records'
-import { otherTagNamed, recordIdsWithTag, renameTag, savedSearchesWithTag, setSavedSearchCondition, tagById } from '../db/tags'
+import { otherTagNamed, recordIdsWithTag, searchTextsWithTag, renameTag, savedSearchesWithTag, setSavedSearchCondition, tagById } from '../db/tags'
 import type { Actor } from '../types'
-import { must } from '../../shared/must'
 import { retagRecord, writeSearch } from './records'
 
 type Done = TxResult<{ id: number }, 'not_found' | 'duplicate_name' | 'invalid_value'>
@@ -15,7 +13,7 @@ export function renameTagIn(t: Tx, tagId: number, name: string, now: string): Do
   if (!t.first(tagById(tagId))) return t.refuse('not_found')
   if (t.first(otherTagNamed(name, tagId))) return t.refuse('duplicate_name')
   t.run(renameTag(tagId, name, now))
-  for (const { id } of t.all(recordIdsWithTag(tagId, false))) writeSearch(t, id, must(t.first(recordById(id)), 'タグの付いたレコード'), t.all(tagsOf(id)))
+  for (const r of t.all(searchTextsWithTag(tagId))) writeSearch(t, r.id, r, r.tags)
   return ok({ id: tagId })
 }
 
@@ -25,7 +23,7 @@ export function mergeTagsIn(t: Tx, tagId: number, intoTagId: number, actor: Acto
   const into = t.first(tagById(intoTagId))
   if (!from || !into) return t.refuse('not_found')
   if (from.id === into.id) return t.refuse('invalid_value')
-  for (const { id } of t.all(recordIdsWithTag(from.id, true))) retagRecord(t, id, (tags) => [...tags.filter((x) => x.id !== from.id).map((x) => x.name), into.name], actor, now)
+  for (const { id } of t.all(recordIdsWithTag(from.id))) retagRecord(t, id, { drop: from.id, into: into.id }, actor, now)
   for (const s of t.all(savedSearchesWithTag(from.id))) {
     const condition = JSON.stringify(withTag(JSON.parse(s.condition) as ConditionNode, from.id, into.id))
     if (condition !== s.condition) t.run(setSavedSearchCondition(s.id, condition, now))
@@ -36,7 +34,7 @@ export function mergeTagsIn(t: Tx, tagId: number, intoTagId: number, actor: Acto
 /** TG2・TG7 */
 export function deleteTagIn(t: Tx, tagId: number, actor: Actor, now: string): Done {
   if (!t.first(tagById(tagId))) return t.refuse('not_found')
-  for (const { id } of t.all(recordIdsWithTag(tagId, true))) retagRecord(t, id, (tags) => tags.filter((x) => x.id !== tagId).map((x) => x.name), actor, now)
+  for (const { id } of t.all(recordIdsWithTag(tagId))) retagRecord(t, id, { drop: tagId }, actor, now)
   return ok({ id: tagId })
 }
 

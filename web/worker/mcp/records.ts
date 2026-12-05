@@ -25,6 +25,12 @@ const recordFields = {
 }
 
 type Detail = Res<'GET /api/records/:recordId'>
+type Refused = { index: number; error: string; detail?: unknown }[]
+
+/** 断った件があれば、API の BK5・BU4 と同じ形(何件目か)で全部の件をまとめて断る */
+function refuseRecords(refused: Refused) {
+  if (refused.length > 0) refuse('invalid_records', { records: refused }, '断られた件を直し、同じ requestId で全部の件を送り直す')
+}
 
 /** 今の内容(送らなかった値は廃止したフィールドのものも残す = VS4)に差分を重ねた PUT の体(baseVersion を除く)。null は API がキーを消す */
 function merged(rec: Detail, change: { title?: string; body?: string; tags?: string[] }, diff: IdContent) {
@@ -78,15 +84,14 @@ export function registerRecordTools(server: McpServer, call: Call) {
     tool(async ({ module, requestId, records }) => {
       const defs = await Defs.load(call)
       const m = defs.module(module, { archived: false }) // MN1
-      // 名前の断りも API の BK5 と同じ形(何件目か)で全部の件をまとめて返す
-      const refused: { index: number; error: string; detail: unknown }[] = []
+      const refused: Refused = []
       const converted: IdContent[] = []
       records.forEach((x, index) => {
         const c = toIds(defs, m, x.values ?? {}, x.notes ?? {})
         if (c.ok) converted.push(c.value)
         else refused.push({ index, error: c.error, detail: c.detail })
       })
-      if (refused.length > 0) refuse('invalid_records', { records: refused }, '断られた件を直し、同じ requestId で全部の件を送り直す')
+      refuseRecords(refused)
       const body = { requestId, records: records.map((x, i) => ({ title: x.title, body: x.body, tags: x.tags, ...converted[i] })) }
       const r = await call(pathOf('POST /api/modules/:moduleId/records/bulk', { moduleId: m.id }), { method: 'POST', json: body })
       const out = okBody<Res<'POST /api/modules/:moduleId/records/bulk'>>(defs, r)
@@ -170,16 +175,20 @@ export function registerRecordTools(server: McpServer, call: Call) {
     tool(async ({ requestId, records }) => {
       const defs = await Defs.load(call)
       const read = await Promise.all(records.map(async (x) => ({ x, r: await call(pathOf('GET /api/records/:recordId', { recordId: x.id })) })))
-      // 読めない件(not_found)と名前の断りも API の BU4 と同じ形(何件目か)で全部の件をまとめて返す
-      const refused: { index: number; error: string; detail?: unknown }[] = []
-      const bodies = read.flatMap(({ x, r }, index) => {
-        if (!isOk(r)) return (refused.push({ index, error: (r.body as ApiError).error }), [])
+      // 読めない件(not_found)も名前の断りと一緒にまとめて返す
+      const refused: Refused = []
+      const bodies: (ReturnType<typeof merged> & { id: number; baseVersion: number })[] = []
+      for (const [index, { x, r }] of read.entries()) {
+        if (!isOk(r)) {
+          refused.push({ index, error: (r.body as ApiError).error })
+          continue
+        }
         const rec = r.body as Detail
         const c = toIds(defs, defs.moduleById(rec.moduleId), x.values ?? {}, x.notes ?? {})
-        if (!c.ok) return (refused.push({ index, error: c.error, detail: c.detail }), [])
-        return [{ ...merged(rec, x, c.value), id: x.id, baseVersion: x.baseVersion }]
-      })
-      if (refused.length > 0) refuse('invalid_records', { records: refused }, '断られた件を直し、同じ requestId で全部の件を送り直す')
+        if (c.ok) bodies.push({ ...merged(rec, x, c.value), id: x.id, baseVersion: x.baseVersion })
+        else refused.push({ index, error: c.error, detail: c.detail })
+      }
+      refuseRecords(refused)
       const r = await call(pathOf('POST /api/records/bulk-update', {}), { method: 'POST', json: { requestId, records: bodies } })
       const out = okBody<Res<'POST /api/records/bulk-update'>>(defs, r)
       return { records: out.records.map((w, i) => ({ ...w, title: bodies[i]?.title })) }

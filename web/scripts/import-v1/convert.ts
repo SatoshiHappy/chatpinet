@@ -274,8 +274,9 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
 
   // ---- レコード(移した時点の内容で、履歴を version 1・import の 1 行) ----
   let nextRevision = 1
-  // 履歴に写す名前(§2 の 10)
+  // 履歴に写す名前(§2 の 10。フィールドの id は全部のモジュールで重ならず、snapshotLabels が使ったものだけを選ぶ)
   const labelDefs = {
+    fields: [...fields.values()],
     options: [...optionIds.values()].flatMap((byLabel) => [...byLabel].map(([label, id]) => ({ id, label }))),
     tags: [...tagIds].map(([name, id]) => ({ id, name })),
   }
@@ -320,7 +321,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     tables.record.push({ id: row.id, module_id: moduleId, title: row.title, body: row.body, vals: JSON.stringify(vals), notes: JSON.stringify(notes), version: 1, deleted_at: deleted, created_at: created, updated_at: updated })
     for (const tagId of recordTagIds) tables.record_tag.push({ record_id: row.id, tag_id: tagId })
     const content = revisionSnapshot.parse({ title: row.title, body: row.body, vals, notes, tagIds: recordTagIds, refs: [] })
-    const snapshot = { ...content, labels: snapshotLabels(content, { ...labelDefs, fields: [...fields.values()].filter((f) => f.moduleId === moduleId) }) }
+    const snapshot = { ...content, labels: snapshotLabels(content, labelDefs) }
     tables.record_revision.push({
       id: nextRevision++,
       record_id: row.id,

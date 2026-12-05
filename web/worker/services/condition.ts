@@ -31,18 +31,20 @@ type Op = Leaf['op']
 /** テーブル OT の対象の種類 */
 type Target = 'title' | 'body' | 'date' | 'text' | 'number' | 'decimal' | 'day' | 'tristate' | 'enum' | 'none'
 
+/** 大小を比べる対象の比べ方 */
+const COMPARE: readonly Op[] = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte']
 /** テーブル OT(○ の演算子) */
 const TARGET_OPS: Record<Target, readonly Op[]> = {
   title: ['eq', 'ne', 'contains', 'not_contains'], // OT1
   body: ['contains', 'not_contains'], // OT2
   date: ['gt', 'lt', 'gte', 'lte'], // OT3
   text: ['eq', 'ne', 'contains', 'not_contains'], // OT4
-  number: ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'], // OT5
+  number: COMPARE, // OT5
   tristate: ['state'], // OT6
   enum: ['eq', 'ne'], // OT7
   none: [], // OT8(relation)と知らない型
-  decimal: ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'], // OT9
-  day: ['eq', 'ne', 'gt', 'lt', 'gte', 'lte'], // OT10
+  decimal: COMPARE, // OT9
+  day: COMPARE, // OT10
 }
 /** 並べられる対象(§2.8 の sort_field) */
 const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number', 'decimal', 'day']

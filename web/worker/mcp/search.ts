@@ -5,9 +5,9 @@ import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { COMPARE_OPS, CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, limitedTree, SORT_COMMON_ITEMS, TRISTATE_STATES, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
 import { pathOf } from '../../shared/contracts/paths'
-import { tagName } from '../../shared/field-types'
+import { must } from '../../shared/must'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
-import { Defs, okBody, toNames, type Field, type Mod } from './names'
+import { Defs, okBody, tagIdsOf, toNames, type Field, type Mod } from './names'
 
 // ---- 名前の条件木(§2.14: field = フィールドの name か共通項目・enum の値 = ラベル・タグ = 名前) ----
 
@@ -58,9 +58,8 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
     if ('children' in n) return { op: n.op, children: n.children.map(walk) }
     if (!('field' in n)) {
       if (n.op === 'text') return n
-      const name = tagName(n.value) ?? n.value // 書くときと同じ規則で直す(使えない名前はそのまま = 無いタグ)
       const node = { op: n.op, tagId: 0 }
-      leaves.push({ node, name })
+      leaves.push({ node, name: n.value }) // 名前は tagIdsOf が書くときと同じ規則で直す
       return node
     }
     const field = fieldOf(n.field)
@@ -85,10 +84,8 @@ async function toIdCondition(call: Call, defs: Defs, m: Mod | null, root: NamedG
     )
   if (badOptions.size > 0) refuse('invalid_value', { fields: [...badOptions.values()].map((f) => defs.invalidField(f)), tags: [] }, 'options のラベルから選び直す')
   if (leaves.length > 0) {
-    const tags = new Map(okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.name, t.id]))
-    const unknown = [...new Set(leaves.map((l) => l.name))].filter((x) => !tags.has(x))
-    if (unknown.length > 0) refuse('unknown_tag', { unknown }) // MN9
-    for (const l of leaves) l.node.tagId = tags.get(l.name) as number
+    const ids = await tagIdsOf(call, leaves.map((l) => l.name)) // MN9
+    leaves.forEach((l, i) => (l.node.tagId = must(ids[i], '名前ごとの id')))
   }
   return { condition, sortField: sortId }
 }

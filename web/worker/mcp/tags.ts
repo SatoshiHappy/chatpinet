@@ -3,23 +3,17 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
-import { tagName } from '../../shared/field-types'
-import { REPLACE, refuse, tool, type Call } from './call'
-import { okBody } from './names'
+import { must } from '../../shared/must'
+import { REPLACE, tool, type Call } from './call'
+import { okBody, tagIdsOf } from './names'
 
 const tagArg = z.string().describe('タグの今の名前')
 
 export function registerTagTools(server: McpServer, call: Call) {
-  /** タグの名前(前後の空白を除く = VL20)→ id(使っていないタグも引く)。無ければ使っているタグの名前の一覧を付けて断る(MN9) */
-  async function tagIds(...raw: string[]): Promise<number[]> {
-    const tags = okBody<Res<'GET /api/tags'>>(null, await call(pathOf('GET /api/tags', {}))).tags
-    const byName = new Map(tags.map((t) => [t.name, t.id]))
-    const names = raw.map((n) => tagName(n) ?? n)
-    const unknown = [...new Set(names)].filter((n) => !byName.has(n))
-    if (unknown.length > 0) refuse('unknown_tag', { unknown, tags: tags.filter((t) => t.used).map((t) => t.name) }, 'tags の名前から選び直す')
-    return names.map((n) => byName.get(n) as number)
+  const done = (r: Awaited<ReturnType<Call>>, tag: string) => {
+    okBody<Res<'PATCH /api/tags/:tagId'>>(null, r)
+    return { tag }
   }
-  const done = (r: Awaited<ReturnType<Call>>, tag: string) => (okBody<Res<'PATCH /api/tags/:tagId'>>(null, r), { tag })
 
   server.registerTool(
     'rename_tag',
@@ -29,8 +23,8 @@ export function registerTagTools(server: McpServer, call: Call) {
       annotations: REPLACE,
     },
     tool(async ({ tag, name }) => {
-      const [id] = await tagIds(tag)
-      return done(await call(pathOf('PATCH /api/tags/:tagId', { tagId: id as number }), { method: 'PATCH', json: { name } }), name.trim())
+      const [tagId] = await tagIdsOf(call, [tag])
+      return done(await call(pathOf('PATCH /api/tags/:tagId', { tagId: must(tagId, '1 つの名前') }), { method: 'PATCH', json: { name } }), name.trim())
     }),
   )
 
@@ -42,8 +36,8 @@ export function registerTagTools(server: McpServer, call: Call) {
       annotations: REPLACE,
     },
     tool(async ({ tag, into }) => {
-      const [from, to] = await tagIds(tag, into)
-      return done(await call(pathOf('POST /api/tags/:tagId/merge', { tagId: from as number }), { method: 'POST', json: { intoTagId: to } }), into)
+      const [from, to] = await tagIdsOf(call, [tag, into])
+      return done(await call(pathOf('POST /api/tags/:tagId/merge', { tagId: must(from, '2 つの名前') }), { method: 'POST', json: { intoTagId: to } }), into)
     }),
   )
 
@@ -55,8 +49,8 @@ export function registerTagTools(server: McpServer, call: Call) {
       annotations: REPLACE,
     },
     tool(async ({ tag }) => {
-      const [id] = await tagIds(tag)
-      return done(await call(pathOf('DELETE /api/tags/:tagId', { tagId: id as number }), { method: 'DELETE' }), tag)
+      const [tagId] = await tagIdsOf(call, [tag])
+      return done(await call(pathOf('DELETE /api/tags/:tagId', { tagId: must(tagId, '1 つの名前') }), { method: 'DELETE' }), tag)
     }),
   )
 }

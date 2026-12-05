@@ -120,7 +120,7 @@ const recordDetail = z.strictObject({
 const written = z.strictObject({ id, version: z.number().int() })
 const version = z.number().int().positive()
 /** 直すの体(PUT /api/records/:recordId。まとめて直すの各件は id を足す)。baseVersion = 呼び手が読んだバージョン(データモデル §2 の 12)。vals・notes・tags・refs は全部を置き換える */
-const replaceRecord = z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: z.number().int().positive() })
+const replaceRecord = z.strictObject({ title, body, vals, notes, tags, refs, baseVersion: version })
 /** 作るの体(POST /api/modules/:moduleId/records とまとめて作るの各件)。notes・tags・refs は省ける(空)。テーブル RW・VL */
 const newRecord = z.strictObject({ title, body: body.optional(), vals, notes: notes.optional(), tags: tags.optional(), refs: refs.optional() })
 const savedSearchName = z.string().trim().min(1).max(100)

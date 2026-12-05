@@ -3,6 +3,8 @@
 import type { Res } from '../../shared/contracts'
 import type { SnapshotLabels } from '../../shared/contracts/snapshot'
 import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
+import { tagName } from '../../shared/field-types'
+import { must } from '../../shared/must'
 import { normalizeText } from '../../shared/normalize'
 import { pathOf } from '../../shared/contracts/paths'
 import { isOk, refuse, type ApiError, type Call, type Reply } from './call'
@@ -15,6 +17,18 @@ export type Field = Mod['fields'][number]
 function refuseApi(defs: Defs | null, r: Reply): never {
   const body = r.body as ApiError
   refuse(body.error, defs === null ? body.detail : defs.namedDetail(body.error, body.detail), hintOf(body.error))
+}
+
+/**
+ * タグの名前(前後の空白を除く = VL20)→ id(使っていないタグも引く)。無い名前があれば、レコードに付いているタグの名前の一覧を付けて断る(MN9)
+ */
+export async function tagIdsOf(call: Call, raw: readonly string[]): Promise<number[]> {
+  const tags = okBody<Res<'GET /api/tags'>>(null, await call(pathOf('GET /api/tags', {}))).tags
+  const byName = new Map(tags.map((t) => [t.name, t.id]))
+  const names = raw.map((n) => tagName(n) ?? n)
+  const unknown = [...new Set(names)].filter((n) => !byName.has(n))
+  if (unknown.length > 0) refuse('unknown_tag', { unknown, tags: tags.filter((t) => t.used).map((t) => t.name) }, 'tags の名前から選び直す')
+  return names.map((n) => must(byName.get(n), '無い名前は断った'))
 }
 
 /** 成功の応答の体を返す(誤りなら名前に直して断る) */
@@ -191,27 +205,27 @@ export function idsOrRefuse(defs: Defs, m: Mod, values: NamedValues, notes: Name
   return r.value
 }
 
+/** withArchived = 廃止したフィールドも出す(履歴)。labels = 書いた時の名前(履歴の snapshot の labels。無ければ今の名前 = データモデル §2 の 10) */
+type Opts = { withArchived: boolean; labels?: SnapshotLabels }
+const labelName = (f: Field, labels: SnapshotLabels | undefined) => labels?.fields[String(f.id)]?.name ?? f.name
+
 /**
- * id の値を名前の値に直す(読むツール)。withArchived = 廃止したフィールドも出す(履歴)。既定は出さない(VS4)。
+ * id の値を名前の値に直す(読むツール)。廃止したフィールドは既定では出さない(VS4)。
  * 選んである選択肢は廃止でもラベルを出す(VS6)。relation は refs から足す
  */
-/** 名前に直すときの、書いた時の名前(履歴の snapshot の labels。無ければ今の名前 = データモデル §2 の 10) */
-type Opts = { withArchived: boolean; labels?: SnapshotLabels }
-
 export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonly { fieldId: number; recordId: number }[], opts: Opts) {
   const shown = (f: Field | undefined): f is Field => f !== undefined && (opts.withArchived || !f.archived)
-  const name = (f: Field) => opts.labels?.fields[String(f.id)]?.name ?? f.name
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(vals)) {
     const f = defs.fieldById(k)
     if (!shown(f)) continue
-    out[name(f)] = f.type === 'enum' ? optionLabels(f, v, opts.labels) : v
+    out[labelName(f, opts.labels)] = f.type === 'enum' ? optionLabels(f, v, opts.labels) : v
   }
   for (const r of refs) {
     const f = defs.fieldById(r.fieldId)
     if (!shown(f)) continue
-    if (f.config.multiple === true) out[name(f)] = [...((out[name(f)] as number[] | undefined) ?? []), r.recordId]
-    else out[name(f)] = r.recordId
+    const n = labelName(f, opts.labels)
+    out[n] = f.config.multiple === true ? [...((out[n] as number[] | undefined) ?? []), r.recordId] : r.recordId
   }
   return out
 }
@@ -226,7 +240,7 @@ export function notesToNames(defs: Defs, notes: Record<string, string>, opts: Op
   return Object.fromEntries(
     Object.entries(notes).flatMap(([k, v]) => {
       const f = defs.fieldById(k)
-      return f && (opts.withArchived || !f.archived) ? [[opts.labels?.fields[k]?.name ?? f.name, v]] : []
+      return f && (opts.withArchived || !f.archived) ? [[labelName(f, opts.labels), v]] : []
     }),
   )
 }

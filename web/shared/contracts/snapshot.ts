@@ -24,15 +24,20 @@ export const revisionSnapshot = z.strictObject({
 })
 export type RevisionSnapshot = z.output<typeof revisionSnapshot>
 export type SnapshotLabels = NonNullable<RevisionSnapshot['labels']>
+/** そのモジュールの今の定義と付けたタグ */
+export type SnapshotDefs = { fields: readonly { id: number; name: string; label: string; type: string }[]; options: readonly { id: number; label: string }[]; tags: readonly { id: number; name: string }[] }
 
-/** snapshot に写す、その時点の名前(値・補足・関連で使ったフィールド、選んだ選択肢、付けたタグだけ)。defs = そのモジュールの今の定義と付けたタグ */
+/** snapshot に写す、その時点の名前(値・補足・関連で使ったフィールド、選んだ選択肢、付けたタグだけ) */
 export function snapshotLabels(
   content: Pick<RevisionSnapshot, 'vals' | 'notes' | 'tagIds' | 'refs'>,
-  defs: { fields: readonly { id: number; name: string; label: string; type: string }[]; options: readonly { id: number; label: string }[]; tags: readonly { id: number; name: string }[] },
+  defs: SnapshotDefs,
 ): SnapshotLabels {
   const used = new Set([...Object.keys(content.vals), ...Object.keys(content.notes), ...content.refs.map((r) => String(r.fieldId))])
   const fields = defs.fields.filter((f) => used.has(String(f.id)))
-  const chosen = new Set(fields.filter((f) => f.type === 'enum').flatMap((f) => [content.vals[String(f.id)]].flat()))
+  const chosen = new Set(fields.filter((f) => f.type === 'enum').flatMap((f) => {
+    const v = content.vals[String(f.id)]
+    return Array.isArray(v) ? v : [v]
+  }))
   const tagIds = new Set(content.tagIds)
   return {
     fields: Object.fromEntries(fields.map((f) => [String(f.id), { name: f.name, label: f.label, type: f.type }])),

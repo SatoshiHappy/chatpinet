@@ -2,7 +2,8 @@
 // 当てた絞り込みは URL の ?f= に置く(戻る・開き直しで残る)。条件の形と、どの対象にどの演算子を使えるかの正本は データモデル §2.8・テーブル OT(検査はサーバー)。
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
-import { decimalOf, displayValue, type Field, numberText, TRISTATE_LABELS } from './vals'
+import { isDay } from '../../shared/field-types'
+import { decimalOf, displayValue, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 
 type QueryBody = Body<'POST /api/records/query'>
@@ -64,17 +65,18 @@ const EQ_NE: readonly OpDef[] = [
   { op: 'ne', label: 'と違う' },
 ]
 const NUMBER_OPS: readonly [OpDef, ...OpDef[]] = [{ op: 'gte', label: '以上' }, { op: 'lte', label: '以下' }, ...EQ_NE]
+const DATE_OPS: readonly [OpDef, OpDef] = [
+  { op: 'gte', label: '以後' },
+  { op: 'lte', label: '以前' },
+]
 export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = {
   // 題とテキストのフィールド
-  text: [...CONTAINS, { op: 'eq', label: 'と同じ' }, { op: 'ne', label: 'と違う' }],
+  text: [...CONTAINS, ...EQ_NE],
   body: CONTAINS,
-  date: [
-    { op: 'gte', label: '以後' },
-    { op: 'lte', label: '以前' },
-  ],
+  date: DATE_OPS,
   number: NUMBER_OPS,
   decimal: NUMBER_OPS, // FV10
-  day: [{ op: 'gte', label: '以後' }, { op: 'lte', label: '以前' }, ...EQ_NE], // FV11
+  day: [...DATE_OPS, ...EQ_NE], // FV11
   tristate: [{ op: 'state', label: 'が次のどれか' }],
   enum: [
     { op: 'eq', label: 'が' },
@@ -107,7 +109,7 @@ export const freshDraft = (t: Target): Draft => ({ key: t.key, op: OPS[t.kind][0
 
 export function draftOf(leaf: Leaf | undefined, targets: readonly Target[]): Draft {
   if (leaf === undefined) return freshDraft(targets[0] ?? TITLE_TARGET)
-  const text = 'value' in leaf ? (typeof leaf.value === 'number' ? numberText(leaf.value) : leaf.value) : 'tagId' in leaf ? String(leaf.tagId) : ''
+  const text = 'value' in leaf ? valueText(leaf.value) : 'tagId' in leaf ? String(leaf.tagId) : ''
   return { key: targetKeyOf(leaf), op: leaf.op, text, states: leaf.op === 'state' ? [...leaf.states] : [] }
 }
 
@@ -133,7 +135,7 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
     case 'date':
     case 'day': {
       const field = target.kind === 'day' ? Number(target.key) : target.key
-      return /^\d{4}-\d{2}-\d{2}$/.test(text) ? ({ op: d.op, field, value: text } as Leaf) : undefined
+      return isDay(text) ? ({ op: d.op, field, value: text } as Leaf) : undefined
     }
     default: {
       const field = target.field === undefined ? target.key : target.field.id
@@ -163,7 +165,7 @@ export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly 
       return `${name} が ${leaf.states.map((s) => STATE_LABELS[s]).join('・')}`
     default: {
       const f = target?.field
-      const value = f?.type === 'enum' ? displayValue(f, leaf.value) : f?.type === 'rating' ? `★${leaf.value}` : String(leaf.value)
+      const value = f?.type === 'enum' ? displayValue(f, leaf.value) : f?.type === 'rating' ? `★${leaf.value}` : valueText(leaf.value)
       return target !== undefined && SPACED.has(target.kind) ? `${name} ${op ?? ''} ${value}` : `${name} が「${value}」${op ?? ''}`
     }
   }

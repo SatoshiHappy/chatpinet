@@ -1,7 +1,8 @@
 // レコードを書く(作る・直す。データモデル §2 の 6・7・10・12・13 と テーブル RW・VL)。呼び手の tx の中で呼ぶ同期の関数。
 // 消す(テーブル DL = 線 1B)と戻す(テーブル RS = 線 1C)も、書いた後の仕事は finishWrite を通す(履歴と検索用の文字列を 1 か所に保つ)
+import { canonicalJson } from '../../shared/canonical-json'
 import { must } from '../../shared/must'
-import { revisionSnapshot, snapshotLabels } from '../../shared/contracts/snapshot'
+import { revisionSnapshot, snapshotLabels, type SnapshotDefs } from '../../shared/contracts/snapshot'
 import { isEmptyValue, tagName, TAGS_MAX, validNote, validRefList, validValue } from '../../shared/field-types'
 import { ok, type Tx, type TxResult } from '../db/run'
 import { fieldsOfModule, moduleById, optionsOfModule } from '../db/modules'
@@ -58,7 +59,8 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
 
   // RW4: vals・notes・refs のキーが、そのモジュールのフィールド(廃止を含む = §2 の 9)か
   const fields = t.all(fieldsOfModule(base.moduleId))
-  const options = optionsByField(t.all(optionsOfModule(base.moduleId)))
+  const optionRows = t.all(optionsOfModule(base.moduleId))
+  const options = optionsByField(optionRows)
   const byId = new Map(fields.map((f) => [String(f.id), f]))
   const unknown = [...new Set([...Object.keys(input.vals), ...Object.keys(input.notes), ...Object.keys(input.refs)])].filter((k) => !byId.has(k))
   if (unknown.length > 0) return t.refuse('unknown_field', { unknown, fields: fields.map((f) => fieldView(f, options.get(f.id) ?? [])) })
@@ -99,7 +101,9 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   const content = { title: input.title, body: input.body, vals: JSON.stringify(vals), notes: JSON.stringify(notes) }
   const knownTagIds = tagNames.map((name) => t.first(tagByName(name))?.id)
   // RW8: 書いた後の内容が今と同じなら書かない(版・履歴・更新日時を変えない)
-  if (target.kind === 'update' && current && sameContent(t, target.recordId, current, content, knownTagIds, refs)) return ok({ id: target.recordId, version: base.version })
+  if (target.kind === 'update' && current && sameContent(t, target.recordId, current, { title: input.title, body: input.body, vals, notes }, knownTagIds, refs)) {
+    return ok({ id: target.recordId, version: base.version })
+  }
   const version = base.version + 1
   let id: number
   if (target.kind === 'create') {
@@ -111,7 +115,7 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   }
   const tagIds = tagNames.map((name, i) => knownTagIds[i] ?? t.run(insertTag(name, now))[0].lastRowId)
   replaceRelations(t, id, tagIds, refs)
-  finishWrite(t, id, version, target.kind, actor, now)
+  finishWrite(t, id, version, target.kind, actor, now, { fields, options: optionRows })
   return ok({ id, version })
 }
 
@@ -120,17 +124,15 @@ function sameContent(
   t: Tx,
   recordId: number,
   current: { title: string; body: string; vals: string; notes: string },
-  next: { title: string; body: string; vals: string; notes: string },
+  next: { title: string; body: string; vals: object; notes: object },
   tagIds: readonly (number | undefined)[],
   refs: readonly (readonly [number, number])[],
 ): boolean {
-  const sorted = (json: string) => JSON.stringify(Object.entries(JSON.parse(json) as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
-  const ids = (xs: readonly number[]) => JSON.stringify([...xs].sort((a, b) => a - b))
-  const pairs = (xs: readonly (readonly [number, number])[]) => JSON.stringify([...xs].sort(([f1, r1], [f2, r2]) => f1 - f2 || r1 - r2))
-  if (current.title !== next.title || current.body !== next.body || sorted(current.vals) !== sorted(next.vals) || sorted(current.notes) !== sorted(next.notes)) return false
-  if (tagIds.some((x) => x === undefined)) return false
-  if (ids(tagIds as number[]) !== ids(t.all(tagsOf(recordId)).map((x) => x.id))) return false
-  return pairs(refs) === pairs(t.all(refsOf(recordId)).map((r) => [r.field_id, r.target_record_id] as const))
+  if (current.title !== next.title || current.body !== next.body || tagIds.some((x) => x === undefined)) return false
+  // tagsOf・refsOf は id の順で返すので、書く側だけ並べる
+  const now = { vals: JSON.parse(current.vals) as unknown, notes: JSON.parse(current.notes) as unknown, tagIds: t.all(tagsOf(recordId)).map((x) => x.id), refs: t.all(refsOf(recordId)).map((r) => [r.field_id, r.target_record_id]) }
+  const after = { vals: next.vals, notes: next.notes, tagIds: [...(tagIds as number[])].sort((a, b) => a - b), refs: [...refs].sort(([f1, r1], [f2, r2]) => f1 - f2 || r1 - r2) }
+  return canonicalJson(now) === canonicalJson(after)
 }
 
 /**
@@ -156,15 +158,16 @@ export function replaceRelations(t: Tx, recordId: number, tagIds: readonly numbe
 
 /**
  * 書いた後の仕事(§2 の 10・13): 今の内容の全体を履歴に 1 行足し、検索用の文字列を置き換える。
- * record の行(version を含む)とタグ・関連を書き終えてから呼ぶ。作る・直す・消す・戻すの全部がここを通る
+ * record の行(version を含む)とタグ・関連を書き終えてから呼ぶ。作る・直す・消す・戻す・タグを直すの全部がここを通る。
+ * defs = 呼び手が読み終えたそのモジュールのフィールドと選択肢(無ければ読む)
  */
-export function finishWrite(t: Tx, recordId: number, version: number, action: RevisionAction, actor: Actor, now: string) {
+export function finishWrite(t: Tx, recordId: number, version: number, action: RevisionAction, actor: Actor, now: string, defs?: Pick<SnapshotDefs, 'fields' | 'options'>) {
   const rec = must(t.first(recordById(recordId)), '書き終えたレコード')
   const tags = t.all(tagsOf(recordId))
   const refs = t.all(refsOf(recordId)).map((r) => ({ fieldId: r.field_id, targetRecordId: r.target_record_id }))
   const content = revisionSnapshot.parse({ title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as unknown, notes: JSON.parse(rec.notes) as unknown, tagIds: tags.map((x) => x.id), refs })
   // §2 の 10: その時点の名前を写す(後で名前を変えても、履歴は書いた時の名前で読める)
-  const labels = snapshotLabels(content, { fields: t.all(fieldsOfModule(rec.module_id)), options: t.all(optionsOfModule(rec.module_id)), tags })
+  const labels = snapshotLabels(content, { fields: defs?.fields ?? t.all(fieldsOfModule(rec.module_id)), options: defs?.options ?? t.all(optionsOfModule(rec.module_id)), tags })
   const snapshot = JSON.stringify({ ...content, labels })
   t.run(insertRevision({ recordId, version, action, snapshot, userId: actor.userId, via: actor.via, client: actor.client }, now))
   writeSearch(t, recordId, rec, tags)
@@ -186,14 +189,15 @@ export function writeSearch(t: Tx, recordId: number, rec: { title: string; body:
 }
 
 /**
- * 今の内容のまま、タグだけを置き換えて書き直す(テーブル TG の統合・削除)。writeRecord を通す(版・履歴・検索用の文字列を 1 か所に保つ)。
- * 今の内容は書けた値なので断らない(断れば 500)
+ * 今の内容のまま、タグを 1 つ外して(into があれば付けて)書き直す(テーブル TG の統合・削除)。版を上げ、履歴と検索用の文字列は finishWrite。
+ * 内容はタグの id だけが変わり、値は書いた時のまま(戻すと同じく値の検査を通さない = 今の規則に合わない値があっても止めない)
  */
-export function retagRecord(t: Tx, recordId: number, tagNames: (now: readonly { id: number; name: string }[]) => string[], actor: Actor, now: string) {
+export function retagRecord(t: Tx, recordId: number, change: { drop: number; into?: number }, actor: Actor, now: string) {
   const rec = must(t.first(recordById(recordId)), 'タグの付いたレコード')
-  const refs: Record<string, number[]> = {}
-  for (const r of t.all(refsOf(recordId))) (refs[String(r.field_id)] ??= []).push(r.target_record_id)
-  const input = { title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as Record<string, unknown>, notes: JSON.parse(rec.notes) as Record<string, unknown>, tags: tagNames(t.all(tagsOf(recordId))), refs }
-  const w = writeRecord(t, { kind: 'update', recordId, baseVersion: rec.version }, input, actor, now)
-  if (!w.ok) throw new Error(`retagRecord: 今の内容が書けない(${w.error})`)
+  const kept = t.all(tagsOf(recordId)).map((x) => x.id).filter((id) => id !== change.drop)
+  const tagIds = change.into === undefined || kept.includes(change.into) ? kept : [...kept, change.into]
+  const version = rec.version + 1
+  t.run(updateRecord(recordId, rec, version, now))
+  replaceRelations(t, recordId, tagIds, t.all(refsOf(recordId)).map((r) => [r.field_id, r.target_record_id] as const))
+  finishWrite(t, recordId, version, 'update', actor, now)
 }
