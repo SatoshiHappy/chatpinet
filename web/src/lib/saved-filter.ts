@@ -17,6 +17,9 @@ export type ListModule = 'loading' | 'archived' | 'open'
 export const listModuleOf = (definitions: { isPending: boolean; module: { archived: boolean } | undefined }): ListModule =>
   definitions.isPending ? 'loading' : definitions.module?.archived === true ? 'archived' : 'open'
 
+/** 検索の箱と保存条件のチップを出すか(FL7 = 定義を読むまで・FL8 = 廃止は出さない) */
+export const showsSearch = (listModule: ListModule) => listModule === 'open'
+
 /** ?ss= の保存条件を読む。読み終えるまでは探さない(読む前に全件を出さない)。無い・別のモジュールのもの・読めない ?f= = broken */
 export function useSavedFilter(moduleId: number | null, listModule: ListModule): SavedFilterState {
   const [params] = useSearchParams()
