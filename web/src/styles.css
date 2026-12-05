@@ -645,6 +645,60 @@ section > h2 {
   .cond-text { flex: 1; justify-content: flex-start; min-inline-size: 0; padding: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: start; --btn-shadow: none; --btn-press: 0px; }
   .row-menu { inset: auto 0 0; inline-size: 100%; max-inline-size: 36rem; max-block-size: 80dvh; margin: 0 auto; border-radius: var(--surface-radius) var(--surface-radius) 0 0; box-shadow: var(--sheet-shadow); }
 
+  /* レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版): 箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と関連の箱 */
+  .rec-box { margin-block: 0.75rem; padding: 0.75rem 0.875rem 0; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); overflow: hidden; }
+  .rec-box + .rec-box { margin-block-start: 1rem; }
+  /* 題: 太字・モジュールの色の蛍光ペン(字の下 4 分の 1 = 表 RG の RG1) */
+  .rec-title { margin: 0; font-size: var(--size-title); font-weight: 800; line-height: 1.3; }
+  .rec-title > span { padding-inline: 2px; background: linear-gradient(transparent 75%, var(--mc-bg) 75%); }
+  .boxh { margin: 0; font-size: var(--size-label); font-weight: 800; color: var(--accent); }
+  /* タグの札(押す所は 44 の高さ。見た目の札は小さいまま) */
+  .rec-tags { display: flex; flex-wrap: wrap; column-gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+  .rec-tags a { display: inline-flex; align-items: center; min-block-size: var(--target-size); min-inline-size: var(--target-size); color: var(--muted); font-size: var(--size-note); font-weight: 800; text-decoration: none; }
+  .rec-tags a > span { padding: 2px 8px; border-radius: 999px; background: var(--chip); }
+  /* ブロックのタブ・関連のモジュールのタブ(選んだタブは緑の字と下の線 = 表 RX の RX1) */
+  .rtabs { display: flex; margin: 0.25rem -0.875rem 0; padding-inline: 0.5rem; border-block-end: 1.5px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .rtabs > [role='tab'] { flex: none; gap: 0.3rem; margin: 0 0 -1.5px; padding: 0 0.75rem; border-radius: 0; border-block-end: 2px solid transparent; background: transparent; color: var(--muted); --btn-shadow: none; --btn-press: 0px; }
+  .rtabs > [aria-selected='true'] { color: var(--accent); border-block-end-color: var(--accent); }
+  .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--chip); color: var(--accent); font-size: var(--size-note); }
+  /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
+  .swiper { display: flex; margin-inline: -0.875rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .swiper > .pane { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding: 0.625rem 0.875rem 0.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
+  @media (prefers-reduced-motion: no-preference) { .swiper { scroll-behavior: smooth; } }
+  /* 項目の板: 2 列(長い値・URL・関連は 1 行)。項目名 = 注記の字、値 = 本文の字(表 RF) */
+  .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem 0.75rem; margin: 0; }
+  .rec-grid > div { display: block; min-inline-size: 0; padding: 0; border: 0; }
+  .rec-grid > .wide { grid-column: 1 / -1; }
+  .rec-grid dt { padding: 0; border-radius: 0; background: none; color: var(--muted); font-size: var(--size-note); font-weight: 500; }
+  .rec-grid dd { margin: 0.125rem 0 0; font-size: var(--size-body); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+  .rec-grid a { color: var(--accent); font-weight: 800; }
+  .stars { color: var(--mc-fg, var(--accent)); letter-spacing: 1px; }
+  .stars > .off { color: var(--line); }
+  .ref-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .ref-chip { gap: 0.375rem; max-inline-size: 100%; margin: 0; padding: 0 0.75rem 0 0.25rem; border: 1.5px solid var(--edge); background: var(--surface); color: var(--fg); font-size: var(--size-label); --btn-shadow: var(--puffy); }
+  span.ref-chip { display: inline-flex; align-items: center; min-block-size: var(--target-size); box-sizing: border-box; border-radius: 999px; color: var(--muted); }
+  /* メモ(Markdown = 表 MD)。見出しは本文より少し大きく、段は字の段の中 */
+  .markdown { font-size: var(--size-body); line-height: 1.7; overflow-wrap: anywhere; }
+  .markdown > :first-child { margin-block-start: 0; }
+  .markdown :is(h1, h2, h3, h4, h5, h6) { margin: 0.75rem 0 0.25rem; font-size: var(--size-head); }
+  .markdown :is(p, ul, ol, blockquote, pre, table) { margin: 0.375rem 0; }
+  .markdown blockquote { padding-inline-start: 0.75rem; border-inline-start: 3px solid var(--line); color: var(--muted); }
+  .markdown code { padding: 0 4px; border-radius: var(--radius); background: var(--chip); font-size: var(--size-label); }
+  .markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
+  .markdown :is(th, td) { padding: 4px 8px; border: 1px solid var(--line); }
+  .markdown hr { border: 0; border-block-start: 1.5px dashed var(--line); }
+  .markdown a { color: var(--accent); font-weight: 800; }
+  /* 箱の下の帯(編集 / 複製 / 削除) */
+  .boxfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 -0.875rem; padding: 0.625rem 0.875rem 0.75rem; border-block-start: 1.5px dashed var(--line); }
+  .boxfoot > button.danger { margin: 0; }
+  /* 関連の行(題と短い説明。押すと のぞき見) */
+  .rel-list { margin: 0; padding: 0; list-style: none; }
+  .rel-list > li + li { border-block-start: 1.5px dashed var(--line); }
+  .rel-list button { inline-size: 100%; justify-content: flex-start; gap: 0.5rem; margin: 0; padding: 0.375rem 0; border-radius: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: start; --btn-shadow: none; --btn-press: 0px; }
+  /* のぞき見: 下から出るシート(行のメニューと同じ形 = 表 PK) */
+  .peek { box-sizing: border-box; padding: 0; border: 0; background: var(--surface); color: var(--fg); overscroll-behavior: contain; inset: auto 0 0; inline-size: 100%; max-inline-size: 36rem; max-block-size: 80dvh; margin: 0 auto; border-radius: var(--surface-radius) var(--surface-radius) 0 0; box-shadow: var(--sheet-shadow); }
+  .peek::backdrop { background: var(--backdrop); overflow: hidden; overscroll-behavior: contain; }
+
   /* 下へ読み進める間は上のバーと画面下部のメニューを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
   /* 遊び: 今のモジュールのマークは、開いたときにぽよんと跳ねる */

@@ -3,8 +3,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { headers, post, unique } from './helpers'
 
-/** ボタンの種類(見た目.md の「ボタン(4 種)」と、操作の決まりの危険の字・チップ・選び欄・行・つまみ)。部品の Button は data-variant を自分で付け、今の画面のボタンは種類を data-variant に書く */
-const KINDS = ['primary', 'tonal', 'text', 'icon', 'danger', 'chip', 'pick', 'row', 'grip']
+/** ボタンの種類(見た目.md の「ボタン(4 種)」と、操作の決まりの危険の字・チップ・選び欄・行・つまみ・タブ)。部品の Button は data-variant を自分で付け、今の画面のボタンは種類を data-variant に書く */
+const KINDS = ['primary', 'tonal', 'text', 'icon', 'danger', 'chip', 'pick', 'row', 'grip', 'tab']
 
 /** 画面のずれを 1 回で数える: 押す所(リンク・ボタン・選び)の 44×44 未満・種類の外のボタン・波の数・横のはみ出し */
 const driftOf = (page: Page) =>
@@ -54,4 +54,30 @@ test('ずれの検知: 一覧(ページ・チップ・行のメニュー・絞�
   } finally {
     await request.delete(`/api/saved-searches/${saved}`, { headers })
   }
+})
+
+test('ずれの検知: レコード(箱・タブ・関連・のぞき見)', async ({ page, request }) => {
+  const word = `ずれ${unique()}`
+  const target = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `指す先 ${word}` })
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `ずれ ${word}` })
+  const block = await post(request, `/api/modules/${moduleId}/blocks`, { name: 'ブロック' })
+  const memo = await post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, label: 'メモ欄', type: 'text' })
+  const site = await post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, label: 'サイト', type: 'text', blockId: block })
+  const link = await post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, label: '関連', type: 'relation', config: { targetModuleId: target, multiple: true } })
+  const to = await post(request, `/api/modules/${target}/records`, { title: `${word} 指す先`, vals: {} })
+  const id = await post(request, `/api/modules/${moduleId}/records`, {
+    title: `${word} 本体`,
+    vals: { [memo]: 'a'.repeat(80), [site]: `https://example.com/${'a'.repeat(80)}` },
+    tags: [`た${word}`],
+    refs: { [link]: [to] },
+    body: `# 見出し\n\n| a | b |\n|---|---|\n| ${'x'.repeat(80)} | y |`,
+  })
+  await page.goto(`/r/${id}`)
+  await expect(page.getByRole('heading', { name: `${word} 本体` })).toBeVisible()
+  await noDrift(page)
+  await page.getByRole('tab', { name: 'メモ' }).click()
+  await noDrift(page)
+  await page.getByRole('region', { name: '関連' }).getByRole('button', { name: `${word} 指す先` }).click()
+  await expect(page.getByRole('dialog', { name: `${word} 指す先` })).toBeVisible()
+  await noDrift(page)
 })

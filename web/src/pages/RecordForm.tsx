@@ -177,7 +177,7 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
 
   const screen =
     target.kind === 'update'
-      ? { title: '直す', back: `/r/${target.recordId}` }
+      ? { title: '編集', back: `/r/${target.recordId}` }
       : target.copyOf !== null
         ? { title: '複製', back: `/r/${target.copyOf}` }
         : { title: '新しいレコード', back: `/m/${target.moduleId}` }

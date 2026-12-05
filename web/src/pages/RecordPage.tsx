@@ -1,12 +1,20 @@
-// レコードの詳細(型ごとの値・補足・タグ・関連・指される側の一覧)と、直す・複製・削除の入口。見え方はテーブル VS
+// レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版): 1 つの箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と、
+// 下の関連の箱。ブロックの関連の札・関連の行を押すと のぞき見。補足(notes)と作った日は出さない。見え方はテーブル VS
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { NoteSummary } from '../components/FieldInputs'
+import { FieldCells } from '../components/record/FieldCells'
+import { Peek } from '../components/record/Peek'
+import { RelatedBox } from '../components/record/RelatedBox'
+import { SwipeTabs } from '../components/record/SwipeTabs'
 import { Loading, Screen } from '../components/Shell'
+import { Button } from '../components/ui/button'
 import { api, ApiError, errorText } from '../lib/api'
-import { useModule, useModules, useRecord } from '../lib/queries'
+import { renderMarkdown } from '../lib/markdown'
+import { useModules, useRecord } from '../lib/queries'
+import { recordTabs, relatedTabs, tagPath, updatedText } from '../lib/record-view'
 import { refreshAfterWrite } from '../lib/refresh'
-import { archivedLabel, blockGroups, deletedTitle, displayValue, type Field } from '../lib/vals'
+import type { Module } from '../lib/filter'
 import type { Res } from '../../shared/contracts'
 
 type RecordDetail = Res<'GET /api/records/:recordId'>
@@ -14,7 +22,7 @@ type RecordDetail = Res<'GET /api/records/:recordId'>
 export function RecordPage() {
   const recordId = Number(useParams().recordId)
   const record = useRecord(recordId)
-  const modules = useModule(record.data?.moduleId)
+  const modules = useModules()
   if (record.isPending || modules.isPending)
     return (
       <Screen title="" back="/">
@@ -28,91 +36,59 @@ export function RecordPage() {
       </Screen>
     )
   const r = record.data
-  const mod = modules.module
-  // 有効なフィールドで、値か補足のあるものを出す(廃止したフィールドは出さない = VS3・VS4)
-  const refsOf = (f: Field) => r.refs.filter((x) => x.fieldId === f.id)
-  const shown = (mod?.fields ?? []).filter((f) => !f.archived && (r.vals[String(f.id)] !== undefined || refsOf(f).length > 0 || r.notes[String(f.id)] !== undefined))
+  const all = modules.data.modules
+  const mod = all.find((m) => m.id === r.moduleId)
   return (
-    <Screen title={r.title} back={`/m/${r.moduleId}`}>
-      <Actions record={r} />
-      {r.tags.length > 0 && (
-        <ul className="chips" aria-label="タグ">
-          {r.tags.map((t) => (
-            <li key={t.id}>{t.name}</li>
-          ))}
-        </ul>
-      )}
-      {blockGroups(shown, mod?.blocks ?? []).map((g) => (
-        <section key={g.block?.id ?? 'none'} className="block" aria-labelledby={g.block ? `b${g.block.id}` : undefined}>
-          {g.block && <h2 id={`b${g.block.id}`}>{g.block.name}</h2>}
-          <dl>
-            {g.fields.map((f) => (
-              <div key={f.id}>
-                <dt>{f.label}</dt>
-                <dd>
-                  {f.type === 'relation' ? <RefList refs={refsOf(f)} targetModuleId={f.config.targetModuleId} /> : r.vals[String(f.id)] !== undefined && <span>{displayValue(f, r.vals[String(f.id)])}</span>}
-                  {r.notes[String(f.id)] !== undefined && (
-                    <details className="note">
-                      <NoteSummary label={f.label} />
-                      <p>{r.notes[String(f.id)]}</p>
-                    </details>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-      {r.body !== '' && <div className="body">{r.body}</div>}
-      <ReferencedBy record={r} />
+    <Screen title={mod?.label ?? ''} back={`/m/${r.moduleId}`} tabs={r.moduleId}>
+      {/* 別のレコードへ移ったら(のぞき見の「開く」)、タブとのぞき見を始めから */}
+      <RecordView key={r.id} record={r} module={mod} modules={all} />
     </Screen>
   )
 }
 
-/** 指す先(消したものは「削除済み」と添えてリンクにしない = VS8。指す先のモジュールが廃止なら「廃止」と添える = VS2) */
-function RefList({ refs, targetModuleId }: { refs: RecordDetail['refs']; targetModuleId: number | undefined }) {
-  const archived = useModule(targetModuleId).module?.archived === true
+function RecordView({ record: r, module: mod, modules }: { record: RecordDetail; module: Module | undefined; modules: readonly Module[] }) {
+  const [peek, setPeek] = useState<number | null>(null)
+  // 「今年か」を決める今の時刻(開いた時に 1 回だけ読む)
+  const [now] = useState(() => new Date())
+  const tabs = mod === undefined ? [] : recordTabs(mod, r, modules)
   return (
-    <ul className="refs">
-      {refs.map((x) => (
-        <li key={x.recordId}>
-          {x.deleted ? deletedTitle(x.title) : <Link to={`/r/${x.recordId}`}>{archived ? archivedLabel({ label: x.title, archived }) : x.title}</Link>}
-        </li>
-      ))}
-    </ul>
+    <>
+      <section className="rec-box" aria-labelledby="record-title" data-module-color={mod?.color ?? 'unset'}>
+        <h2 id="record-title" className="rec-title">
+          <span>{r.title}</span>
+        </h2>
+        <p className="m-0 text-note text-muted-foreground">{updatedText(r.updatedAt, now)}</p>
+        {r.tags.length > 0 && (
+          <ul aria-label="タグ" className="rec-tags">
+            {r.tags.map((t) => (
+              <li key={t.id}>
+                <Link to={tagPath(t.id)}>
+                  <span>#{t.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {tabs.length > 0 && (
+          <SwipeTabs
+            label="ブロック"
+            look="blocks"
+            items={tabs.map((t) => ({
+              key: t.key,
+              tab: t.label,
+              panel: 'body' in t ? <div className="markdown">{renderMarkdown(t.body)}</div> : <FieldCells cells={t.cells} onPeek={setPeek} />,
+            }))}
+          />
+        )}
+        <Actions record={r} />
+      </section>
+      <RelatedBox tabs={relatedTabs(r, modules)} onPeek={setPeek} />
+      <Peek recordId={peek} modules={modules} onClose={() => setPeek(null)} />
+    </>
   )
 }
 
-/** このレコードを指すレコード(API が消したものを除く = VS8) */
-function ReferencedBy({ record }: { record: RecordDetail }) {
-  const modules = useModules()
-  const all = modules.data?.modules ?? []
-  const items = record.referencedBy.map((x) => {
-    const m = all.find((y) => y.id === x.moduleId)
-    const f = m?.fields.find((y) => y.id === x.fieldId)
-    return { ...x, where: [m, f].flatMap((d) => (d === undefined ? [] : [archivedLabel(d)])).join('・') }
-  })
-  if (items.length === 0) return null
-  return (
-    <section aria-labelledby="referenced-by">
-      <h2 id="referenced-by">このレコードを指すレコード</h2>
-      <ul className="list">
-        {items.map((x) => (
-          <li key={`${x.fieldId}-${x.recordId}`}>
-            <Link to={`/r/${x.recordId}`}>
-              <span>
-                {x.title}
-                <small className="hint">{x.where}</small>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/** 直す・複製(今の内容で新しいフォームを開く。保存して初めて作る)・削除(確かめてから。読んだバージョンで消す = テーブル DL) */
+/** 編集・複製(今の内容で新しいフォームを開く。保存して初めて作る)・削除(確かめてから。読んだバージョンで消す = テーブル DL) */
 function Actions({ record }: { record: RecordDetail }) {
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -143,32 +119,32 @@ function Actions({ record }: { record: RecordDetail }) {
     },
   })
   return (
-    <>
+    <div className="boxfoot">
       {remove.isError && (
-        <p className="error" role="alert">
+        <p className="error m-0 w-full" role="alert">
           {remove.error instanceof ApiError && remove.error.body?.error === 'version_conflict'
             ? 'ほかの人が先に直しました。今の内容を読み直したので、確かめてからもう一度削除してください。'
             : errorText(remove.error)}
         </p>
       )}
-      <p className="row">
-        <Link className="button" to={`/r/${record.id}/edit`}>
-          直す
-        </Link>
-        <Link className="button secondary" to={`/m/${record.moduleId}/new?copy=${record.id}`}>
-          複製
-        </Link>
-        <button
-          type="button"
-          className="danger"
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm('削除しますか?')) remove.mutate()
-          }}
-        >
-          削除
-        </button>
-      </p>
-    </>
+      <Button variant="primary" asChild>
+        <Link to={`/r/${record.id}/edit`}>編集</Link>
+      </Button>
+      <Button variant="tonal" asChild>
+        <Link to={`/m/${record.moduleId}/new?copy=${record.id}`}>複製</Link>
+      </Button>
+      <span className="flex-1" />
+      <button
+        type="button"
+        className="danger"
+        data-variant="danger"
+        disabled={remove.isPending}
+        onClick={() => {
+          if (window.confirm('削除しますか?')) remove.mutate()
+        }}
+      >
+        削除
+      </button>
+    </div>
   )
 }

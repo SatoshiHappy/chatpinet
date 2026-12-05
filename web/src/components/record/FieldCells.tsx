@@ -1,0 +1,66 @@
+// レコードの項目の板(見た目.md の表 RF): 2 列の格子。長い値・URL・関連は 1 行。項目名 = 注記の字、値 = 本文の字。
+// 関連の札は押すと のぞき見(表 PK)。消した指す先の札は押せない
+import { RATING_MAX } from '../../../shared/field-types'
+import { refLabel, type FieldCell, type RefChip } from '../../lib/record-view'
+import { ModuleMark } from '../app/ModuleMark'
+
+const ALL = { label: '?', icon: null, color: null }
+
+export function FieldCells({ cells, onPeek }: { cells: readonly FieldCell[]; onPeek: (recordId: number) => void }) {
+  return (
+    <dl className="rec-grid">
+      {cells.map((c) => (
+        <div key={c.field.id} className={c.wide ? 'wide' : undefined}>
+          <dt>{c.field.label}</dt>
+          <dd>
+            <Value cell={c} onPeek={onPeek} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: (recordId: number) => void }) {
+  switch (c.kind) {
+    case 'link':
+      return (
+        <a href={c.href} target="_blank" rel="noopener noreferrer">
+          {c.href}
+        </a>
+      )
+    case 'stars':
+      return (
+        <span className="stars" aria-label={`${c.value} / ${RATING_MAX}`}>
+          {'★'.repeat(c.value)}
+          <span className="off">{'★'.repeat(Math.max(0, RATING_MAX - c.value))}</span>
+        </span>
+      )
+    case 'refs':
+      return (
+        <span className="ref-chips">
+          {c.refs.map((r) => (
+            <RefChipView key={r.recordId} chip={r} onPeek={onPeek} />
+          ))}
+        </span>
+      )
+    default:
+      return <span className={c.wide ? 'whitespace-pre-line' : undefined}>{c.text}</span>
+  }
+}
+
+function RefChipView({ chip, onPeek }: { chip: RefChip; onPeek: (recordId: number) => void }) {
+  const inner = (
+    <>
+      <ModuleMark module={chip.module ?? ALL} size="row" />
+      <span className="truncate">{refLabel(chip)}</span>
+    </>
+  )
+  // 消した指す先は押せない(VS8)
+  if (chip.deleted) return <span className="ref-chip gone">{inner}</span>
+  return (
+    <button type="button" className="ref-chip" data-variant="chip" aria-haspopup="dialog" onClick={() => onPeek(chip.recordId)}>
+      {inner}
+    </button>
+  )
+}

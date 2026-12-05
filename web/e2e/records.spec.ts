@@ -29,7 +29,7 @@ test('レコードを作る → 見る → 直す → 検索で見つかる', as
   await expect(page.getByText('静岡')).toBeVisible()
   await expect(page.getByText('水風呂が良い')).toBeVisible()
 
-  await page.getByRole('link', { name: '直す' }).click()
+  await page.getByRole('link', { name: '編集' }).click()
   await page.getByLabel('エリア', { exact: true }).fill('')
   await page.getByLabel('タイトル').fill(`サウナしきじ ${suffix}`)
   await page.getByRole('button', { name: '保存する' }).click()
@@ -91,7 +91,7 @@ test('直す画面でタイトルだけ直して保存しても、ほかの値(t
   await page.goto(`/r/${id}/edit`)
   await page.getByLabel('タイトル').fill('b')
   await page.getByRole('button', { name: '保存する' }).click()
-  await expect(page.getByRole('heading', { name: 'b' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'b', exact: true })).toBeVisible()
   const after = (await (await request.get(`/api/records/${id}`, { headers })).json()) as { vals: object; notes: object; tags: { name: string }[]; refs: { recordId: number }[] }
   expect(after.vals).toEqual({ [tri.id]: 'yes' })
   expect(after.notes).toEqual({ [tri.id]: '出所' })
@@ -162,13 +162,13 @@ test('削除: 開いた後にほかの人が直していれば断りを出す(�
   const moduleId = await addModule(request, `e2e_dc_${suffix}`, `削除競合 ${suffix}`, [])
   const { id } = (await (await request.post(`/api/modules/${moduleId}/records`, { headers, data: { title: 'a', vals: {} } })).json()) as { id: number }
   await page.goto(`/r/${id}`)
-  await expect(page.getByRole('heading', { name: 'a' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'a', exact: true })).toBeVisible()
   expect((await request.put(`/api/records/${id}`, { headers, data: { title: 'b', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })).status()).toBe(200)
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: '削除' }).click()
   await expect(page.getByRole('alert')).toContainText('もう一度削除してください')
   // 断りを出す時には今の内容を読み直し終えている(待たずに読む)
-  expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe('b')
+  await expect(page.getByRole('heading', { name: 'b', exact: true, level: 2 })).toBeVisible()
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: '削除' }).click()
