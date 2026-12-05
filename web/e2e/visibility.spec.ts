@@ -63,8 +63,10 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   expect((await request.post('/api/modules', { headers, data: { name: `vs2c_${suffix}`, label: control } })).status()).toBe(201)
   // 廃止の前はモジュールのページに検索の箱と保存条件のチップが出る
   const savedName = `廃止の条件 ${suffix}`
-  const saved = { name: savedName, moduleId, condition: { op: 'and', children: [] }, showOnHome: false, homeCount: 3 }
-  expect((await request.post('/api/saved-searches', { headers, data: saved })).status()).toBe(201)
+  const saved = { name: savedName, moduleId, condition: { op: 'and', children: [{ op: 'contains', field: 'title', value: `当たらない ${suffix}` }] }, showOnHome: false, homeCount: 3 }
+  const savedRes = await request.post('/api/saved-searches', { headers, data: saved })
+  expect(savedRes.status()).toBe(201)
+  const { id: savedId } = (await savedRes.json()) as { id: number }
   await page.goto(`/m/${moduleId}`)
   await expect(page.getByRole('list', { name: '保存した条件' }).getByRole('link', { name: savedName })).toBeVisible()
 
@@ -89,6 +91,10 @@ test('VS2 廃止したモジュールはメニュー・一覧・検索に出ず�
   await expect(page.getByRole('link', { name: `廃止の中 ${suffix}` })).toBeVisible()
   // 検索の箱と保存条件のチップは出さない(VS2)
   await expect(page.getByRole('searchbox', { name: '検索' })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '保存した条件' })).toHaveCount(0)
+  // 保存条件の URL で開いても、外す手が無いので当てずに全部を出す
+  await page.goto(`/m/${moduleId}?ss=${savedId}`)
+  await expect(page.getByRole('link', { name: `廃止の中 ${suffix}` })).toBeVisible()
   await expect(page.getByRole('list', { name: '保存した条件' })).toHaveCount(0)
   await page.goto(`/r/${recordId}`)
   await expect(page.getByRole('heading', { name: `廃止の中 ${suffix}` })).toBeVisible()
