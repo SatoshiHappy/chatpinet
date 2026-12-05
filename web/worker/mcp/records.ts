@@ -199,18 +199,20 @@ export function registerRecordTools(server: McpServer, call: Call) {
     tool(async ({ id }) => {
       const defs = await Defs.load(call)
       const list = okBody<Res<'GET /api/records/:recordId/revisions'>>(defs, await call(pathOf('GET /api/records/:recordId/revisions', { recordId: id })))
-      const usesTags = list.revisions.some((x) => x.snapshot.tagIds.length > 0)
+      // 書いた時のタグの名前が無い(labels の前の)履歴だけ、今の名前を引く
+      const usesTags = list.revisions.some((x) => x.snapshot.labels === undefined && x.snapshot.tagIds.length > 0)
       const tagNames = new Map(usesTags ? okBody<Res<'GET /api/tags'>>(defs, await call(pathOf('GET /api/tags', {}))).tags.map((t) => [t.id, t.name]) : [])
       const module = defs.moduleById(list.moduleId)
-      // 履歴は廃止したフィールドの値も出す(戻すと戻る内容をそのまま見せる)
-      const opts = { withArchived: true }
+      // 履歴は廃止したフィールドの値も出す(戻すと戻る内容をそのまま見せる)。名前は書いた時のもの
       return {
         id: list.recordId,
         module: module.name,
         ...(module.archived ? { moduleArchived: true } : {}),
         version: list.version,
         deleted: list.deleted,
-        revisions: list.revisions.map((x) => ({
+        revisions: list.revisions.map((x) => {
+          const opts = { withArchived: true, labels: x.snapshot.labels }
+          return {
           version: x.version,
           action: x.action,
           via: x.via,
@@ -225,8 +227,9 @@ export function registerRecordTools(server: McpServer, call: Call) {
             opts,
           ),
           notes: notesToNames(defs, x.snapshot.notes, opts),
-          tags: x.snapshot.tagIds.map((t) => tagNames.get(t) ?? t),
-        })),
+          tags: x.snapshot.tagIds.map((t) => x.snapshot.labels?.tags[String(t)] ?? tagNames.get(t) ?? t),
+          }
+        }),
       }
     }),
   )

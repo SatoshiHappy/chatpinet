@@ -13,5 +13,30 @@ export const revisionSnapshot = z.strictObject({
   /** タグの id(名前は変わりうるので id で持つ = §2 の 4) */
   tagIds: z.array(id),
   refs: z.array(z.strictObject({ fieldId: id, targetRecordId: id })),
+  /** その時点の名前(2026-12-05 に足した。それより前の履歴には無く、今の名前で読む)。キー = id(10 進の文字) */
+  labels: z
+    .strictObject({
+      fields: z.record(z.string(), z.strictObject({ name: z.string(), label: z.string(), type: z.string() })),
+      options: z.record(z.string(), z.string()),
+      tags: z.record(z.string(), z.string()),
+    })
+    .optional(),
 })
 export type RevisionSnapshot = z.output<typeof revisionSnapshot>
+export type SnapshotLabels = NonNullable<RevisionSnapshot['labels']>
+
+/** snapshot に写す、その時点の名前(値・補足・関連で使ったフィールド、選んだ選択肢、付けたタグだけ)。defs = そのモジュールの今の定義と付けたタグ */
+export function snapshotLabels(
+  content: Pick<RevisionSnapshot, 'vals' | 'notes' | 'tagIds' | 'refs'>,
+  defs: { fields: readonly { id: number; name: string; label: string; type: string }[]; options: readonly { id: number; label: string }[]; tags: readonly { id: number; name: string }[] },
+): SnapshotLabels {
+  const used = new Set([...Object.keys(content.vals), ...Object.keys(content.notes), ...content.refs.map((r) => String(r.fieldId))])
+  const fields = defs.fields.filter((f) => used.has(String(f.id)))
+  const chosen = new Set(fields.filter((f) => f.type === 'enum').flatMap((f) => [content.vals[String(f.id)]].flat()))
+  const tagIds = new Set(content.tagIds)
+  return {
+    fields: Object.fromEntries(fields.map((f) => [String(f.id), { name: f.name, label: f.label, type: f.type }])),
+    options: Object.fromEntries(defs.options.filter((o) => chosen.has(o.id)).map((o) => [String(o.id), o.label])),
+    tags: Object.fromEntries(defs.tags.filter((t) => tagIds.has(t.id)).map((t) => [String(t.id), t.name])),
+  }
+}

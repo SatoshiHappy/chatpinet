@@ -18,7 +18,7 @@ import { z } from 'zod'
 import { contracts, lineShapes } from '../../shared/contracts'
 import { nameOf } from '../../worker/db/users'
 import { conditionIssues, type ConditionField } from '../../worker/services/condition'
-import { revisionSnapshot } from '../../shared/contracts/snapshot'
+import { revisionSnapshot, snapshotLabels } from '../../shared/contracts/snapshot'
 import { NOTE_MAX, TAG_NAME_MAX, TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
 
 export const V1_FILES = ['modules', 'blocks', 'fields', 'tags', 'records', 'saved_searches'] as const
@@ -99,7 +99,7 @@ const V1_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum
 
 const recordBody = contracts['POST /api/modules/:moduleId/records'].body
 
-type FieldInfo = { id: number; moduleId: number; type: string; config: FieldConfig; choices: string[] }
+type FieldInfo = { id: number; moduleId: number; name: string; label: string; type: string; config: FieldConfig; choices: string[] }
 
 export function convertV1(files: V1Files, now: string, owners: Owners = {}): Converted {
   const issues: Issue[] = []
@@ -195,7 +195,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (moduleId === null || blockId === undefined || !okDef || !okConfig || !okChoices || archived === undefined || !created || !updated) continue
     const config: FieldConfig = row.type === 'enum' ? { multiple: false } : {}
-    const info: FieldInfo = { id: row.id, moduleId, type: row.type, config, choices }
+    const info: FieldInfo = { id: row.id, moduleId, name: row.name, label: row.label, type: row.type, config, choices }
     fields.set(key(moduleId, row.name), info)
     if (row.type === 'enum') enumFields.push({ info, created, updated })
     tables.field.push({
@@ -274,6 +274,11 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
 
   // ---- レコード(移した時点の内容で、履歴を version 1・import の 1 行) ----
   let nextRevision = 1
+  // 履歴に写す名前(§2 の 10)
+  const labelDefs = {
+    options: [...optionIds.values()].flatMap((byLabel) => [...byLabel].map(([label, id]) => ({ id, label }))),
+    tags: [...tagIds].map(([name, id]) => ({ id, name })),
+  }
   for (const { where, row } of records) {
     const moduleId = moduleOf(row.module, `${where}.module`)
     const okBody = passes(recordBody, { title: row.title, body: row.body, vals: {}, tags: row.tags }, where)
@@ -314,7 +319,8 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     recordTagIds.sort((a, b) => a - b)
     tables.record.push({ id: row.id, module_id: moduleId, title: row.title, body: row.body, vals: JSON.stringify(vals), notes: JSON.stringify(notes), version: 1, deleted_at: deleted, created_at: created, updated_at: updated })
     for (const tagId of recordTagIds) tables.record_tag.push({ record_id: row.id, tag_id: tagId })
-    const snapshot = revisionSnapshot.parse({ title: row.title, body: row.body, vals, notes, tagIds: recordTagIds, refs: [] })
+    const content = revisionSnapshot.parse({ title: row.title, body: row.body, vals, notes, tagIds: recordTagIds, refs: [] })
+    const snapshot = { ...content, labels: snapshotLabels(content, { ...labelDefs, fields: [...fields.values()].filter((f) => f.moduleId === moduleId) }) }
     tables.record_revision.push({
       id: nextRevision++,
       record_id: row.id,

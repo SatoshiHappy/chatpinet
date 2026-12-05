@@ -72,7 +72,16 @@ describe('テーブル RW', () => {
     expect(rec.vals).toEqual({ [String(fieldIds.memo)]: 'あ' })
     const [rev] = await query('SELECT r.version, r.action, r.via, r.client, u.email, r.snapshot FROM record_revision r JOIN user u ON u.id = r.user_id WHERE r.record_id = ?', id)
     expect(rev).toMatchObject({ version: 1, action: 'create', via: 'screen', client: null, email: 'alice@example.com' })
-    expect(JSON.parse(String(rev?.snapshot))).toEqual({ title: 'サウナ', body: '本文', vals: { [String(fieldIds.memo)]: 'あ' }, notes: {}, tagIds: [], refs: [] })
+    expect(JSON.parse(String(rev?.snapshot))).toEqual({
+      title: 'サウナ',
+      body: '本文',
+      vals: { [String(fieldIds.memo)]: 'あ' },
+      notes: {},
+      tagIds: [],
+      refs: [],
+      // その時点の名前(使ったフィールドだけ = §2 の 10)
+      labels: { fields: { [String(fieldIds.memo)]: { name: 'memo', label: 'memo', type: 'text' } }, options: {}, tags: {} },
+    })
   })
   it('RW7 直す → 200・version + 1・履歴 update・vals は全部置き換える', async () => {
     const { moduleId, fieldIds } = await addModule('rw6', ['memo', 'note'])
@@ -88,6 +97,21 @@ describe('テーブル RW', () => {
       { version: 1, action: 'create' },
       { version: 2, action: 'update' },
     ])
+  })
+  it('RW8 書いた後の内容が今と同じ直す → 200・今の version のまま・履歴を足さず更新日時も変えない(vals のキーの順・タグの順は問わない)', async () => {
+    const { moduleId, fieldIds } = await addModule('rw8', ['memo', 'note'])
+    const [m, n] = [String(fieldIds.memo), String(fieldIds.note)]
+    const { id } = await (await create(moduleId, { title: 'a', body: 'B', vals: { [m]: 'x', [n]: 'y' }, tags: ['t1', 't2'] })).json<Written>()
+    const before = await (await request(`/api/records/${id}`)).json<{ updatedAt: string }>()
+    // キーの順・タグの順が違っても、書いた後の内容は同じ
+    const same = await update(id, { title: 'a', body: 'B', vals: { [n]: 'y', [m]: 'x' }, tags: ['t2', 't1'], baseVersion: 1 })
+    expect([same.status, await same.json()]).toEqual([200, { id, version: 1 }])
+    const after = await (await request(`/api/records/${id}`)).json<{ updatedAt: string; version: number }>()
+    expect(after).toMatchObject({ version: 1, updatedAt: before.updatedAt })
+    expect(await query('SELECT version FROM record_revision WHERE record_id = ?', id)).toEqual([{ version: 1 }])
+    // 1 つでも違えば RW7
+    const changed = await update(id, { title: 'a', body: 'B', vals: { [m]: 'x', [n]: 'y' }, tags: ['t1'], baseVersion: 1 })
+    expect(await changed.json()).toEqual({ id, version: 2 })
   })
 })
 

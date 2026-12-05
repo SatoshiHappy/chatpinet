@@ -204,6 +204,9 @@ describe('テーブル RW のスライス 1 の分', () => {
     const rev = must((await query('SELECT snapshot FROM record_revision WHERE record_id = ? AND version = 1', id))[0], '履歴 1')
     expect(JSON.parse(String(rev.snapshot))).toMatchObject({ notes: { [f]: '出所' }, refs: [{ fieldId: f, targetRecordId: t1 }] })
     expect((JSON.parse(String(rev.snapshot)) as { tagIds: number[] }).tagIds).toHaveLength(1)
+    // その時点の名前: 関連と補足で使ったフィールド・タグ(§2 の 10)
+    const { labels, tagIds } = JSON.parse(String(rev.snapshot)) as { labels: unknown; tagIds: number[] }
+    expect(labels).toEqual({ fields: { [f]: { name: 'to', label: 'to', type: 'relation' } }, options: {}, tags: { [String(tagIds[0])]: 'a' } })
     const put = await request(`/api/records/${id}`, json('PUT', { title: 't', body: '', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 }))
     expect(put.status).toBe(200)
     const after = await get(id)

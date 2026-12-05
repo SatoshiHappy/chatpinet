@@ -128,6 +128,17 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
     expect(await ok('get_record', { id })).toMatchObject({ title: 'はじめ', values: { area: '赤坂' }, version: 3 })
     expect((await refused('list_revisions', { id: 999_999 })).error).toBe('not_found')
   })
+
+  it('list_revisions は履歴の時点の名前で出す(フィールド・選択肢・タグの名前を直した後も = §2 の 10 の labels)', async () => {
+    await addModule('mcp_rev_l', ['area'])
+    await ok('add_field', { module: 'mcp_rev_l', name: 'kind', label: '種類', type: 'enum', options: ['温泉'] })
+    const { id } = await ok<Created>('create_record', { module: 'mcp_rev_l', title: 'はじめ', values: { area: '赤坂', kind: '温泉' } })
+    await ok('update_field', { module: 'mcp_rev_l', field: 'area', name: 'place' })
+    await ok('update_option', { module: 'mcp_rev_l', field: 'kind', option: '温泉', label: '天然温泉' })
+    expect(await ok('get_record', { id })).toMatchObject({ values: { place: '赤坂', kind: '天然温泉' } })
+    const list = await ok<{ revisions: unknown[] }>('list_revisions', { id })
+    expect(list.revisions).toMatchObject([{ version: 1, values: { area: '赤坂', kind: '温泉' } }])
+  })
 })
 
 describe('まとめて登録(要求 R10・テーブル BK)', () => {

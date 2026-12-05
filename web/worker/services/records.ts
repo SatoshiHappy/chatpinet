@@ -1,7 +1,7 @@
 // レコードを書く(作る・直す。データモデル §2 の 6・7・10・12・13 と テーブル RW・VL)。呼び手の tx の中で呼ぶ同期の関数。
 // 消す(テーブル DL = 線 1B)と戻す(テーブル RS = 線 1C)も、書いた後の仕事は finishWrite を通す(履歴と検索用の文字列を 1 か所に保つ)
 import { must } from '../../shared/must'
-import { revisionSnapshot } from '../../shared/contracts/snapshot'
+import { revisionSnapshot, snapshotLabels } from '../../shared/contracts/snapshot'
 import { isEmptyValue, tagName, TAGS_MAX, validNote, validRefList, validValue } from '../../shared/field-types'
 import { ok, type Tx, type TxResult } from '../db/run'
 import { fieldsOfModule, moduleById, optionsOfModule } from '../db/modules'
@@ -44,6 +44,7 @@ export type WriteError = 'not_found' | 'version_conflict' | 'unknown_field' | 'i
 export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, actor: Actor, now: string): TxResult<{ id: number; version: number }, WriteError> {
   // 書く前の状態(作るときは version 0)
   let base: { moduleId: number; version: number }
+  let current: { title: string; body: string; vals: string; notes: string } | undefined
   if (target.kind === 'create') {
     if (!t.first(moduleById(target.moduleId))) return t.refuse('not_found') // RW2
     base = { moduleId: target.moduleId, version: 0 }
@@ -52,6 +53,7 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
     if (!rec || rec.deleted_at !== null) return t.refuse('not_found') // RW2
     if (rec.version !== target.baseVersion) return t.refuse('version_conflict') // RW3
     base = { moduleId: rec.module_id, version: rec.version }
+    current = rec
   }
 
   // RW4: vals・notes・refs のキーが、そのモジュールのフィールド(廃止を含む = §2 の 9)か
@@ -95,6 +97,9 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
 
   // RW6・RW7: 書く(record → タグと関連 → 履歴 → 検索用の文字列を同じ tx で)
   const content = { title: input.title, body: input.body, vals: JSON.stringify(vals), notes: JSON.stringify(notes) }
+  const knownTagIds = tagNames.map((name) => t.first(tagByName(name))?.id)
+  // RW8: 書いた後の内容が今と同じなら書かない(版・履歴・更新日時を変えない)
+  if (target.kind === 'update' && current && sameContent(t, target.recordId, current, content, knownTagIds, refs)) return ok({ id: target.recordId, version: base.version })
   const version = base.version + 1
   let id: number
   if (target.kind === 'create') {
@@ -104,10 +109,28 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
     id = target.recordId
     t.run(updateRecord(id, content, version, now))
   }
-  const tagIds = tagNames.map((name) => t.first(tagByName(name))?.id ?? t.run(insertTag(name, now))[0].lastRowId)
+  const tagIds = tagNames.map((name, i) => knownTagIds[i] ?? t.run(insertTag(name, now))[0].lastRowId)
   replaceRelations(t, id, tagIds, refs)
   finishWrite(t, id, version, target.kind, actor, now)
   return ok({ id, version })
+}
+
+/** キーの順・タグの順・関連の順に依らず、題・本文・値・補足・タグ・関連が今と同じか(まだ無いタグの名前があれば違う) */
+function sameContent(
+  t: Tx,
+  recordId: number,
+  current: { title: string; body: string; vals: string; notes: string },
+  next: { title: string; body: string; vals: string; notes: string },
+  tagIds: readonly (number | undefined)[],
+  refs: readonly (readonly [number, number])[],
+): boolean {
+  const sorted = (json: string) => JSON.stringify(Object.entries(JSON.parse(json) as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+  const ids = (xs: readonly number[]) => JSON.stringify([...xs].sort((a, b) => a - b))
+  const pairs = (xs: readonly (readonly [number, number])[]) => JSON.stringify([...xs].sort(([f1, r1], [f2, r2]) => f1 - f2 || r1 - r2))
+  if (current.title !== next.title || current.body !== next.body || sorted(current.vals) !== sorted(next.vals) || sorted(current.notes) !== sorted(next.notes)) return false
+  if (tagIds.some((x) => x === undefined)) return false
+  if (ids(tagIds as number[]) !== ids(t.all(tagsOf(recordId)).map((x) => x.id))) return false
+  return pairs(refs) === pairs(t.all(refsOf(recordId)).map((r) => [r.field_id, r.target_record_id] as const))
 }
 
 /**
@@ -139,9 +162,10 @@ export function finishWrite(t: Tx, recordId: number, version: number, action: Re
   const rec = must(t.first(recordById(recordId)), '書き終えたレコード')
   const tags = t.all(tagsOf(recordId))
   const refs = t.all(refsOf(recordId)).map((r) => ({ fieldId: r.field_id, targetRecordId: r.target_record_id }))
-  const snapshot = JSON.stringify(
-    revisionSnapshot.parse({ title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as unknown, notes: JSON.parse(rec.notes) as unknown, tagIds: tags.map((x) => x.id), refs }),
-  )
+  const content = revisionSnapshot.parse({ title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as unknown, notes: JSON.parse(rec.notes) as unknown, tagIds: tags.map((x) => x.id), refs })
+  // §2 の 10: その時点の名前を写す(後で名前を変えても、履歴は書いた時の名前で読める)
+  const labels = snapshotLabels(content, { fields: t.all(fieldsOfModule(rec.module_id)), options: t.all(optionsOfModule(rec.module_id)), tags })
+  const snapshot = JSON.stringify({ ...content, labels })
   t.run(
     insertRevision({ recordId, version, action, snapshot, userId: actor.userId, via: actor.via, client: actor.client }, now),
     deleteSearch(recordId),

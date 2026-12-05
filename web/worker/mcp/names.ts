@@ -1,6 +1,7 @@
 // MCP の名前と API の id の行き来(データモデル §2.14・テーブル MN)。MCP は名前で受けて名前で返し、フィールドと選択肢の id を AI に見せない。
 // 候補(一覧・断りの detail)に出すのは有効なものだけ(廃止は候補から外す = テーブル VS)。定義を直すツールだけが廃止したものを名前で受ける(廃止をやめるため)
 import type { Res } from '../../shared/contracts'
+import type { SnapshotLabels } from '../../shared/contracts/snapshot'
 import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
 import { normalizeText } from '../../shared/normalize'
 import { pathOf } from '../../shared/contracts/paths'
@@ -194,34 +195,38 @@ export function idsOrRefuse(defs: Defs, m: Mod, values: NamedValues, notes: Name
  * id の値を名前の値に直す(読むツール)。withArchived = 廃止したフィールドも出す(履歴)。既定は出さない(VS4)。
  * 選んである選択肢は廃止でもラベルを出す(VS6)。relation は refs から足す
  */
-export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonly { fieldId: number; recordId: number }[], opts: { withArchived: boolean }) {
+/** 名前に直すときの、書いた時の名前(履歴の snapshot の labels。無ければ今の名前 = データモデル §2 の 10) */
+type Opts = { withArchived: boolean; labels?: SnapshotLabels }
+
+export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonly { fieldId: number; recordId: number }[], opts: Opts) {
   const shown = (f: Field | undefined): f is Field => f !== undefined && (opts.withArchived || !f.archived)
+  const name = (f: Field) => opts.labels?.fields[String(f.id)]?.name ?? f.name
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(vals)) {
     const f = defs.fieldById(k)
     if (!shown(f)) continue
-    out[f.name] = f.type === 'enum' ? optionLabels(f, v) : v
+    out[name(f)] = f.type === 'enum' ? optionLabels(f, v, opts.labels) : v
   }
   for (const r of refs) {
     const f = defs.fieldById(r.fieldId)
     if (!shown(f)) continue
-    if (f.config.multiple === true) out[f.name] = [...((out[f.name] as number[] | undefined) ?? []), r.recordId]
-    else out[f.name] = r.recordId
+    if (f.config.multiple === true) out[name(f)] = [...((out[name(f)] as number[] | undefined) ?? []), r.recordId]
+    else out[name(f)] = r.recordId
   }
   return out
 }
 
-const optionLabels = (f: Field, v: unknown) => {
-  const label = (id: unknown) => f.options.find((o) => o.id === id)?.label ?? id
+const optionLabels = (f: Field, v: unknown, labels: SnapshotLabels | undefined) => {
+  const label = (id: unknown) => labels?.options[String(id)] ?? f.options.find((o) => o.id === id)?.label ?? id
   return Array.isArray(v) ? v.map(label) : label(v)
 }
 
 /** 補足(キーはフィールドの id)を名前に直す(廃止したフィールドの補足は opts で決める = VS4) */
-export function notesToNames(defs: Defs, notes: Record<string, string>, opts: { withArchived: boolean }) {
+export function notesToNames(defs: Defs, notes: Record<string, string>, opts: Opts) {
   return Object.fromEntries(
     Object.entries(notes).flatMap(([k, v]) => {
       const f = defs.fieldById(k)
-      return f && (opts.withArchived || !f.archived) ? [[f.name, v]] : []
+      return f && (opts.withArchived || !f.archived) ? [[opts.labels?.fields[k]?.name ?? f.name, v]] : []
     }),
   )
 }
