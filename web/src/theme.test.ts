@@ -1,6 +1,7 @@
 // カラーのテーマ(要求 R7)のコントラスト: styles.css のトークンの値が WCAG 2.2 の AA を割らないか(字 = 4.5:1・入力欄の枠 = 非テキストの 3:1)。
 // 目で見て選んだ値は基準を割りやすい(元の配色の入力欄の枠は地に対して 2.98:1 だった。薄緑の上の補助の字は 4.52:1 で余裕が無い)ので、値を変えたときに止める
 import { describe, expect, it } from 'vitest'
+import { MODULE_COLORS } from '../shared/module-looks'
 import css from './styles.css?raw'
 
 // 画面はライト固定(見た目.md の「配色」)なので、トークンの値は 1 つ
@@ -35,17 +36,15 @@ const pairs: [string, string, number][] = [
   ['fg', 'page', 4.5],
   ['muted', 'page', 4.5],
   ['accent', 'page', 4.5],
-  ['muted', 'hero-top', 4.5],
   ['accent', 'chip', 4.5],
   ['danger', 'danger-soft', 4.5],
   ['line-strong', 'bg', 3],
   ['line-strong', 'surface', 3],
   ['line-strong', 'page', 3],
-  ['line-strong', 'hero-top', 3],
 ]
 
-// モジュールの色: 濃い字を淡い地(札)と白(札の無い画面下部のメニュー)の上に描く
-const moduleColors = [...css.matchAll(/data-module-color='([a-z]+)'\] \{ --mc-bg: (#[0-9a-f]{6}); --mc-fg: (#[0-9a-f]{6});/g)].map((m) => [m[1] ?? '', m[2] ?? '', m[3] ?? ''] as const)
+// モジュールの色(選んでいない = unset も): 濃い字を淡い地(札)と白(札の無い画面下部のメニュー)の上に描く
+const moduleColor = (name: string) => /--mc-bg: (#[0-9a-f]{6}); --mc-fg: (#[0-9a-f]{6});/.exec(css.split(`[data-module-color='${name}']`)[1] ?? '')
 
 describe('テーマのコントラスト', () => {
   it.each(pairs)('%s / %s が %s:1 以上', (fg, bg, min) => {
@@ -55,9 +54,10 @@ describe('テーマのコントラスト', () => {
     expect(b, `--${bg}`).toBeDefined()
     expect(contrast(f!, b!)).toBeGreaterThanOrEqual(min)
   })
-  it('モジュールの色が全部読めている', () => expect(moduleColors.length).toBeGreaterThanOrEqual(9))
-  it.each(moduleColors)('モジュールの色 %s の字が地と白に 4.5:1 以上', (_name, bg, fg) => {
-    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(fg, tokens.get('bg')!)).toBeGreaterThanOrEqual(4.5)
+  it.each([...MODULE_COLORS, 'unset'])('モジュールの色 %s の字が地と白に 4.5:1 以上', (name) => {
+    const m = moduleColor(name)
+    expect(m, `[data-module-color='${name}']`).not.toBeNull()
+    expect(contrast(m![2]!, m![1]!)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(m![2]!, tokens.get('bg')!)).toBeGreaterThanOrEqual(4.5)
   })
 })

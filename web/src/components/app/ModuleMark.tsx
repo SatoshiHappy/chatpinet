@@ -5,18 +5,18 @@ import { MODULE_ICON_COMPONENTS } from './module-icons'
 
 type Look = { label: string; icon: string | null; color: string | null }
 
-const BOX = {
-  tab: 'h-7.5 w-8.5 rounded-control text-note',
-  row: 'size-7 rounded-tile text-note',
-  head: 'size-full rounded-tile text-body',
+/** 大きさごとの入れ物とアイコン */
+const SIZES = {
+  tab: { box: 'h-7.5 w-8.5 rounded-control text-note', icon: 'size-5' },
+  row: { box: 'size-7 rounded-tile text-note', icon: 'size-[66%]' },
+  head: { box: 'size-full rounded-tile text-body', icon: 'size-[62%]' },
 }
-const ICON = { tab: 'size-5', row: 'size-[66%]', head: 'size-[62%]' }
 
-export function ModuleMark({ module, size, tile = size !== 'tab' }: { module: Look; size: keyof typeof BOX; tile?: boolean }) {
+export function ModuleMark({ module, size, tile = size !== 'tab' }: { module: Look; size: keyof typeof SIZES; tile?: boolean }) {
   const Icon = module.icon === null ? undefined : MODULE_ICON_COMPONENTS[module.icon as keyof typeof MODULE_ICON_COMPONENTS]
   return (
-    <span aria-hidden="true" data-module-color={module.color ?? 'unset'} className={`module-mark grid shrink-0 place-items-center ${BOX[size]} ${tile ? 'bg-(--mc-bg)' : ''}`}>
-      {Icon ? <Icon className={ICON[size]} strokeWidth={1.8} /> : <span className="module-initial grid aspect-square h-full place-items-center rounded-full font-bold" data-initial={[...module.label][0] ?? '?'} />}
+    <span aria-hidden="true" data-module-color={module.color ?? 'unset'} className={`module-mark grid shrink-0 place-items-center ${SIZES[size].box} ${tile ? 'bg-(--mc-bg)' : ''}`}>
+      {Icon ? <Icon className={SIZES[size].icon} strokeWidth={1.8} /> : <span className="module-initial grid aspect-square h-full place-items-center rounded-full font-bold" data-initial={[...module.label][0] ?? '?'} />}
     </span>
   )
 }

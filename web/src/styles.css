@@ -14,7 +14,6 @@
   --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
   --soft: #dcf4ea; /* 薄いミント: 要点の面・選択中・控えめなボタン・タグ・マーク */
   --chip: #eef7f3; /* さらに薄いミント: 丸いアイコンボタンの地・番号の丸 */
-  --hero-top: #dbf5eb; /* ホームの頭の地(上の帯と同じ色) */
   --hero-pink: #fce7ef; /* ホームの頭の右下ににじませる桃 */
   --hero-blue: #e8eefc; /* ホームの頭の左下ににじませる青 */
   --sparkle: #70c2a1; /* ホームの頭の星(飾り) */
@@ -31,6 +30,12 @@
   --danger-soft: #fde8e5; /* 危険のボタンの地 */
   --danger-shadow: #f3c9c2; /* 危険のボタンの下の影 */
   --card-shadow: 0 6px 18px rgb(20 80 55 / 0.07), 0 2px 0 var(--edge); /* 浮いた面の影 */
+  /* ぷっくり(崩しの 4): 下の影の深さ。押すと同じだけ沈む(部品の shadow-puffy と今の画面の規則が同じ値を使う) */
+  --puffy-depth: 4px;
+  --puffy: 0 var(--puffy-depth) 0 var(--soft-shadow);
+  --puffy-primary: 0 var(--puffy-depth) 0 var(--accent-deep);
+  --puffy-danger: 0 var(--puffy-depth) 0 var(--danger-shadow);
+  --dash: 1.5px dashed var(--line); /* 崩しの 3 = 点線: 一覧の行の区切り */
   --bar-shadow: 0 2px 12px rgb(20 80 55 / 0.06); /* 上の帯の影 */
   --tabs-shadow: 0 -4px 18px rgb(20 80 55 / 0.08); /* 画面下部のメニューの影 */
   --glass: rgb(255 255 255 / 0.8); /* ホームの頭の上のアイコンボタンの地 */
@@ -55,7 +60,6 @@
 /* Tailwind の名前(bg-primary・text-label・rounded-control など)は上のトークンだけを指す。既定の色・字の大きさ・角は消す(見た目.md の外の値を使わせない) */
 @theme inline {
   --color-*: initial;
-  --color-page: var(--page);
   --color-background: var(--bg);
   --color-chip: var(--chip);
   --color-foreground: var(--fg);
@@ -76,6 +80,7 @@
   --text-label: var(--size-label);
   --text-note: var(--size-note);
   /* 入力欄の字だけは 16(iPhone は 16 より小さい入力欄に触ると画面を拡大する)。下の input・select の規則が決める */
+  --font-weight-bold: 800; /* 太字は 800(読む太さは 500 と 800 だけ) */
   --radius-*: initial;
   --radius-surface: var(--surface-radius);
   --radius-control: var(--control-radius);
@@ -83,8 +88,8 @@
   --radius-full: calc(infinity * 1px);
   /* ぷっくり(見た目.md の「崩し」の 4): 面・ボタン・入力欄・チップの下の影。押すと沈んで影が消える(動きを減らす設定では影だけ消える) */
   --shadow-*: initial;
-  --shadow-puffy: 0 4px 0 var(--soft-shadow);
-  --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
+  --shadow-puffy: var(--puffy);
+  --shadow-puffy-primary: var(--puffy-primary);
   /* 浮いた面(ウィジェット・一覧・設定の一覧): ふんわりの影と下の縁 */
   --shadow-card: var(--card-shadow);
   --shadow-tabs: var(--tabs-shadow);
@@ -171,7 +176,7 @@ main {
   box-shadow: var(--card-shadow);
 }
 .list li + li {
-  border-block-start: 1.5px dashed var(--line);
+  border-block-start: var(--dash);
 }
 .list a {
   display: flex;
@@ -224,6 +229,7 @@ textarea {
   border-radius: 999px;
   background: var(--surface);
   color: var(--fg);
+  box-shadow: var(--puffy);
 }
 textarea {
   min-block-size: 8rem;
@@ -232,6 +238,7 @@ textarea {
 input[type='checkbox'],
 input[type='radio'] {
   padding: 0;
+  box-shadow: none;
 }
 /* ボタン: まるくて、押すとぷにっと沈む(動きを減らす設定では沈まず、影だけ消える) */
 button,
@@ -249,7 +256,7 @@ button,
   font-weight: 800;
   text-decoration: none;
   min-block-size: var(--target-size);
-  box-shadow: 0 3px 0 var(--accent-deep);
+  box-shadow: var(--btn-shadow, var(--puffy-primary));
   transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.6, 1), box-shadow 0.12s;
 }
 .row {
@@ -277,7 +284,7 @@ dl > div {
   padding: 0.6875rem 0;
 }
 dl > div + div {
-  border-block-start: 1.5px dashed var(--line);
+  border-block-start: var(--dash);
 }
 dt {
   justify-self: start;
@@ -290,7 +297,7 @@ dt {
 }
 dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: 800;
   white-space: pre-wrap;
 }
 .body {
@@ -317,6 +324,7 @@ select {
   border-radius: 999px;
   background: var(--surface);
   color: var(--fg);
+  box-shadow: var(--puffy);
 }
 fieldset.field {
   border: 0;
@@ -335,17 +343,17 @@ button.secondary {
   background: var(--surface);
   color: var(--accent);
   border: 2px solid var(--edge);
-  box-shadow: 0 3px 0 var(--soft-shadow);
+  --btn-shadow: var(--puffy);
 }
 button.danger {
   background: var(--danger-soft);
   color: var(--danger);
-  box-shadow: 0 3px 0 var(--danger-shadow);
+  --btn-shadow: var(--puffy-danger);
 }
-/* 押すと影の分だけ沈んで影が消える(種類ごとの影より後に置いて勝たせる) */
+/* 押すと影の分だけ沈んで影が消える。影の無いボタン(アイコン・チップの中)は --btn-shadow を none にして沈まない */
 button:active,
 .button:active {
-  transform: translateY(3px);
+  transform: translateY(var(--btn-press, var(--puffy-depth)));
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -377,7 +385,8 @@ button:active,
   border: 0;
   background: transparent;
   color: var(--fg);
-  box-shadow: none;
+  --btn-shadow: none;
+  --btn-press: 0px;
 }
 .choices {
   display: flex;
@@ -405,8 +414,7 @@ button:active,
   inline-size: 100%;
   min-block-size: 4rem;
 }
-.block,
-main > section:has(> dl) {
+.block {
   padding: 0.375rem 1rem;
   margin-block-end: 1rem;
   border-radius: var(--surface-radius);
@@ -437,11 +445,12 @@ section > h2 {
 .drawer button.icon {
   min-inline-size: var(--target-size);
   padding: 0;
-  background: radial-gradient(circle closest-side, var(--chip) 95%, transparent 100%);
+  background: radial-gradient(circle closest-side, var(--icon-bg, var(--chip)) 95%, transparent 100%);
   color: var(--fg);
   font-size: 1.125rem;
   font-weight: 500;
-  box-shadow: none;
+  --btn-shadow: none;
+  --btn-press: 0px;
 }
 .drawer {
   inset-block: 0;
@@ -509,13 +518,12 @@ section > h2 {
   .module-initial::before { content: attr(data-initial); }
 
   /* ホーム(見た目.md のホーム・崩し)。ヘッダーの題はロゴと Poppins の斜めの太字(題の字はここだけ) */
-  .topbar[data-tone='soft'] { background: var(--hero-top); border-radius: 0; box-shadow: none; }
-  .topbar[data-tone='soft'] button.icon { background: radial-gradient(circle closest-side, var(--glass) 95%, transparent 100%); }
+  .topbar[data-tone='soft'] { background: var(--soft); border-radius: 0; box-shadow: none; --icon-bg: var(--glass); }
   .brand { font-family: Poppins, system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: 0.01em; }
   /* 崩しの 1 = 波: 検索の面を端まで広げ、下の縁だけを波にする(1 画面に 1 つ)。地はミントに、右下へ桃・左下へ青をにじませる */
   .wave {
     position: relative;
-    background: radial-gradient(110% 90% at 100% 100%, var(--hero-pink) 0, transparent 62%), radial-gradient(90% 80% at 0% 100%, var(--hero-blue) 0, transparent 70%), var(--hero-top);
+    background: radial-gradient(110% 90% at 100% 100%, var(--hero-pink) 0, transparent 62%), radial-gradient(90% 80% at 0% 100%, var(--hero-blue) 0, transparent 70%), var(--soft);
     margin: -0.75rem calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px))) 1rem calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
     padding: 0.625rem max(1rem, env(safe-area-inset-right, 0px)) 2.25rem max(1rem, env(safe-area-inset-left, 0px));
     --wave: radial-gradient(circle at 50% 0, #000 70%, transparent 71%) bottom / 28px 14px repeat-x;
@@ -523,16 +531,15 @@ section > h2 {
     mask: linear-gradient(#000 0 0) top / 100% calc(100% - 14px) no-repeat, var(--wave);
   }
   .wave .row { margin-block-end: 0; }
-  .wave input { box-shadow: 0 3px 0 var(--soft-shadow); }
   /* 遊び: 頭の右上で 2 つの星がまたたく(飾り。動きを減らす設定では止める) */
-  .wave::before, .wave::after { position: absolute; color: var(--sparkle); pointer-events: none; animation: twinkle 2.4s ease-in-out infinite; }
+  .wave::before, .wave::after { position: absolute; color: var(--sparkle); pointer-events: none; animation: twinkle 2.4s ease-in-out 3; }
   .wave::before { content: '✦'; content: '✦' / ''; top: 10px; right: 26px; font-size: 20px; }
   .wave::after { content: '✧'; content: '✧' / ''; top: 34px; right: 56px; font-size: 13px; animation-delay: 0.8s; }
   @keyframes twinkle { 50% { opacity: 0.35; transform: scale(0.8) rotate(20deg); } }
   /* 崩しの 2 = 蛍光ペン: まとまりの見出しの下に、モジュールの色の線 */
   .highlight { background: linear-gradient(transparent 58%, var(--mc-bg) 58%); padding-inline: 2px; }
   /* 崩しの 3 = 点線: 一覧の行の区切り */
-  .dotted-top, .shelf > li:not(:nth-child(3n + 1)) { border-block-start: 1.5px dashed var(--line); }
+  .dotted-top, .shelf > li:not(:nth-child(3n + 1)) { border-block-start: var(--dash); }
   /* ウィジェットの棚: 3 件ずつ縦に束ね、束を横にスライドする(1 束ずつ止まる。横の送りでページを戻さない) */
   .shelf {
     display: grid;

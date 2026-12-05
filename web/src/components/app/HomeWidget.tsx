@@ -22,7 +22,7 @@ export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: S
       <div className="flex min-h-13 items-center gap-1">
         {grip}
         <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
-          <span className="row-span-2 size-[calc(18px*1.25+11px*1.45)]">
+          <span className="row-span-2 size-[calc(var(--size-head)*1.25+var(--size-note)*1.45)]">
             <ModuleMark module={look} size="head" />
           </span>
           <h2 className="highlight m-0 max-w-full justify-self-start truncate text-head leading-[1.25] font-bold">{saved.name}</h2>
@@ -38,12 +38,14 @@ export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: S
         <>
           <Shelf saved={saved} module={module} labels={labels} />
           <div className="dotted-top">
-            <Link to={savedListPath(saved)} className="inline-flex min-h-11 items-center no-underline">
-              <span className="inline-flex h-8 items-center gap-1 rounded-full bg-secondary px-3.5 text-label font-bold text-secondary-foreground">
-                すべて見る
-                <ArrowRight aria-hidden="true" className="size-3.5" />
-              </span>
-            </Link>
+            <span className="my-2 inline-flex">
+              <Button variant="tonal" asChild>
+                <Link to={savedListPath(saved)}>
+                  すべて見る
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              </Button>
+            </span>
           </div>
         </>
       )}

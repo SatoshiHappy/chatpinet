@@ -43,7 +43,7 @@ export function RecordPage() {
         </ul>
       )}
       {blockGroups(shown, mod?.blocks ?? []).map((g) => (
-        <section key={g.block?.id ?? 'none'} className={g.block ? 'block' : undefined} aria-labelledby={g.block ? `b${g.block.id}` : undefined}>
+        <section key={g.block?.id ?? 'none'} className="block" aria-labelledby={g.block ? `b${g.block.id}` : undefined}>
           {g.block && <h2 id={`b${g.block.id}`}>{g.block.name}</h2>}
           <dl>
             {g.fields.map((f) => (
