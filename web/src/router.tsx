@@ -3,6 +3,7 @@ import { AdminField } from './pages/admin/AdminField'
 import { AdminModule } from './pages/admin/AdminModule'
 import { AdminModules } from './pages/admin/AdminModules'
 import { NewField } from './pages/admin/NewField'
+import { AllRecords } from './pages/AllRecords'
 import { Home } from './pages/Home'
 import { ModulePage } from './pages/ModulePage'
 import { EditRecord, NewRecord } from './pages/RecordForm'
@@ -13,6 +14,8 @@ import { Settings } from './pages/Settings'
 export const router = createBrowserRouter([
   { path: '/', element: <Home /> },
   { path: '/m/:moduleId', element: <ModulePage /> },
+  // 横断の一覧(ホームの横断のウィジェットの「すべて見る」)
+  { path: '/all', element: <AllRecords /> },
   { path: '/m/:moduleId/new', element: <NewRecord /> },
   { path: '/r/:recordId', element: <RecordPage /> },
   { path: '/r/:recordId/edit', element: <EditRecord /> },

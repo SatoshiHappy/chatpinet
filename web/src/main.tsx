@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { must } from '../shared/must'
 import { router } from './router'
+// ヘッダーの「ChatPinet」の字(Poppins の斜めの太字だけ。外のオリジンから読まない = public/_headers の CSP)
+import '@fontsource/poppins/latin-800-italic.css'
 import './styles.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })

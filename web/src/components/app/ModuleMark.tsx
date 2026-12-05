@@ -6,10 +6,10 @@ type Look = { label: string; icon: string | null; color: string | null }
 
 export function ModuleMark({ module, size }: { module: Look; size: 'tab' | 'head' }) {
   const Icon = module.icon === null ? undefined : MODULE_ICON_COMPONENTS[module.icon as keyof typeof MODULE_ICON_COMPONENTS]
-  const box = size === 'tab' ? 'size-7' : 'size-full'
+  const box = size === 'tab' ? 'size-7 text-note' : 'size-full text-body'
   return (
     <span aria-hidden="true" data-module-color={module.color ?? 'unset'} className={`module-mark grid shrink-0 place-items-center ${box}`}>
-      {Icon ? <Icon className="size-full" strokeWidth={1.6} /> : <span className="module-initial grid size-full place-items-center rounded-full text-note font-bold" data-initial={[...module.label][0] ?? '?'} />}
+      {Icon ? <Icon className="size-full" strokeWidth={1.6} /> : <span className="module-initial grid size-full place-items-center rounded-full font-bold" data-initial={[...module.label][0] ?? '?'} />}
     </span>
   )
 }

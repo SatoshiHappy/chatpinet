@@ -398,6 +398,42 @@ section > h2 {
   .module-initial { background: var(--mc-bg); }
   .module-initial::before { content: attr(data-initial); }
 
+  /* ホーム(見た目.md のホーム・崩し)。ヘッダーの題はロゴと Poppins の斜めの太字(題の字はここだけ) */
+  .topbar[data-brand] { background: var(--soft); border-block-end-color: transparent; }
+  .brand { font-family: Poppins, system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: 0.01em; }
+  /* 崩しの 1 = 波: 検索の面を端まで広げ、下の縁だけを波にする(1 画面に 1 つ) */
+  .wave {
+    margin: -0.75rem calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px))) 1rem calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+    padding: 0.625rem max(1rem, env(safe-area-inset-right, 0px)) 2.25rem max(1rem, env(safe-area-inset-left, 0px));
+    --wave: radial-gradient(circle at 50% 0, #000 70%, transparent 71%) bottom / 28px 14px repeat-x;
+    -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 14px) no-repeat, var(--wave);
+    mask: linear-gradient(#000 0 0) top / 100% calc(100% - 14px) no-repeat, var(--wave);
+  }
+  .wave .row { margin-block-end: 0; }
+  /* 崩しの 2 = 蛍光ペン: まとまりの見出しの下に、モジュールの色の線 */
+  .highlight { background: linear-gradient(transparent 58%, var(--mc-bg) 58%); padding-inline: 2px; }
+  /* 崩しの 3 = 点線: 一覧の行の区切り */
+  .dotted-top { border-block-start: 1.5px dashed color-mix(in srgb, var(--line) 50%, var(--muted)); }
+  /* ウィジェットの棚: 3 件ずつ縦に束ね、束を横にスライドする(1 束ずつ止まる。横の送りでページを戻さない) */
+  .shelf {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(3, auto);
+    grid-auto-columns: 88%;
+    column-gap: 14px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 14px;
+    margin-inline: -14px;
+    padding: 0 14px 6px;
+    scrollbar-width: none;
+  }
+  .shelf > li { scroll-snap-align: start; }
+  .shelf > li:not(:nth-child(3n + 1)) { border-block-start: 1.5px dashed color-mix(in srgb, var(--line) 50%, var(--muted)); }
+  /* 並べ替えの間は、指がつまみを離れても掴んだ形の矢印を出す */
+  html[data-dragging], html[data-dragging] * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+
   /* 下へ読み進める間は上のバーと下のタブを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
   .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(100%); }

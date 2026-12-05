@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockGroups, bodyOf, displayValue, formValues, listColumns, valOf, withTag, type Field } from './vals'
+import { blockGroups, bodyOf, displayValue, formValues, listColumns, rowValues, valOf, withTag, type Field } from './vals'
 
 const field = (id: number, type: string, more: Partial<Field> = {}): Field => ({
   id,
@@ -113,5 +113,12 @@ describe('withTag', () => {
     expect(withTag(['a'], ' b ')).toEqual(['a', 'b'])
     expect(withTag(['a'], 'a')).toEqual(['a'])
     expect(withTag(['a'], '  ')).toEqual(['a'])
+  })
+})
+
+describe('rowValues(ホームのウィジェットの行の値)', () => {
+  it('一覧の列の先頭 5 つの値だけを並べ、値の無い列は飛ばす', () => {
+    const fs = [1, 2, 3, 4, 5, 6].map((id) => field(id, 'text', { listOrder: id }))
+    expect(rowValues(fs, { '1': 'a', '3': 'c', '5': 'e', '6': 'f' })).toEqual(['a', 'c', 'e'])
   })
 })

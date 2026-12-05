@@ -1,15 +1,20 @@
 import { Link, useParams } from 'react-router'
+import { RecordRows } from '../components/RecordRows'
+import { SavedFilterBar } from '../components/SavedFilter'
 import { Loading, Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
-import { useModule, useRecords } from '../lib/queries'
-import { displayValue, listColumns } from '../lib/vals'
+import { useModule, useQueryRecords, useRecords } from '../lib/queries'
+import { useSavedFilter } from '../lib/saved-filter'
+import { queryOf } from '../lib/saved-search'
 
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
   const { module: mod } = useModule(moduleId)
-  const records = useRecords(moduleId)
-  // 一覧の列(テーブル VS の VS3)。関連は一覧の行に値を持たないので出さない(vals に無い = データモデル §2 の 6)
-  const columns = listColumns(mod?.fields ?? [])
+  const filter = useSavedFilter(moduleId)
+  // 保存条件を当てていれば条件で探す(先頭の 50 件)。当てていなければモジュールの全部
+  const plain = useRecords(moduleId)
+  const filtered = useQueryRecords(filter.kind === 'on' ? queryOf(filter.saved) : undefined)
+  const records = filter.kind === 'none' ? plain : filtered
   return (
     <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱を出さない */}
@@ -19,29 +24,24 @@ export function ModulePage() {
           新しく作る
         </Link>
       </p>
-      {records.isPending ? (
+      <SavedFilterBar state={filter} clearTo={`/m/${moduleId}`} />
+      {filter.kind === 'broken' ? null : filter.kind === 'loading' || records.isPending ? (
         <Loading />
       ) : records.isError ? (
         <p className="error">読み込めませんでした。</p>
       ) : records.data.records.length === 0 ? (
-        <p className="empty">レコードがまだありません。</p>
+        <p className="empty">{filter.kind === 'on' ? '当たるレコードはありません。' : 'レコードがまだありません。'}</p>
       ) : (
-        <ul className="list" aria-label="レコード">
-          {records.data.records.map((r) => {
-            const meta = columns.filter((f) => r.vals[String(f.id)] !== undefined).map((f) => `${f.label} ${displayValue(f, r.vals[String(f.id)])}`)
-            return (
-              <li key={r.id}>
-                <Link to={`/r/${r.id}`}>
-                  <span>
-                    {r.title}
-                    {meta.length > 0 && <small className="hint">{meta.join('・')}</small>}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          <RecordRows records={records.data.records} fields={mod?.fields} />
+          {filtered.data && filter.kind === 'on' && <More shown={filtered.data.records.length} total={filtered.data.total} />}
+        </>
       )}
     </Screen>
   )
+}
+
+/** 条件で探すは先頭の 50 件まで(続きを読むのは絞り込みの画面と一緒に作る) */
+export function More({ shown, total }: { shown: number; total: number }) {
+  return total > shown ? <p className="hint">先頭の {shown} 件を出しています(全部で {total} 件)。</p> : null
 }

@@ -116,3 +116,11 @@ export const withTag = (tags: readonly string[], raw: string) => {
   const name = raw.trim()
   return name === '' || tags.includes(name) ? [...tags] : [...tags, name]
 }
+
+/** ホームのウィジェットの行の 2 行目に出す一覧の列の数(今は固定。ウィジェットごとに選べるようにするのは後 = 見た目.md のホーム) */
+export const WIDGET_COLUMNS = 5
+/** 一覧の列の先頭 WIDGET_COLUMNS 個の値(値の無い列は飛ばす。名前は添えない) */
+export const rowValues = (fields: readonly Field[], vals: Readonly<Record<string, unknown>>) =>
+  listColumns(fields)
+    .slice(0, WIDGET_COLUMNS)
+    .flatMap((f) => (vals[String(f.id)] === undefined ? [] : [displayValue(f, vals[String(f.id)])]))

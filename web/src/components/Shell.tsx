@@ -4,13 +4,15 @@ import { menuGroups } from '../lib/menu'
 import { useHideOnScroll } from '../lib/hide-on-scroll'
 import { useMe, useModules, useUsers } from '../lib/queries'
 import { BottomTabs } from './app/BottomTabs'
+import { Brand } from './app/Brand'
 
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
  * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト。
+ * brand = ホーム: 題の代わりにロゴと「ChatPinet」(押すとホーム)を出し、上のバーを検索の面と同じ薄緑にする。
  * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)は下のタブを出し、下へ読み進める間は上のバーと下のタブを隠す
  */
-export function Screen({ title, back, tabs, children }: { title: string; back?: string; tabs?: number | null; children: ReactNode }) {
+export function Screen({ title, back, tabs, brand = false, children }: { title: string; back?: string; tabs?: number | null; brand?: boolean; children: ReactNode }) {
   const withTabs = tabs !== undefined
   const hidden = useHideOnScroll(44) && withTabs
   const drawer = useRef<HTMLDialogElement>(null)
@@ -18,7 +20,7 @@ export function Screen({ title, back, tabs, children }: { title: string; back?: 
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <>
-      <header className="topbar" data-hidden={hidden}>
+      <header className="topbar" data-hidden={hidden} data-brand={brand || undefined}>
         <button type="button" className="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
             setMenuOpen(true)
             drawer.current?.showModal()
@@ -31,7 +33,7 @@ export function Screen({ title, back, tabs, children }: { title: string; back?: 
             ‹
           </Link>
         )}
-        <h1>{title}</h1>
+        <h1>{brand ? <Brand title={title} /> : title}</h1>
         <button type="button" className="icon" aria-label="管理と設定" popoverTarget="settings-menu">
           ⚙
         </button>

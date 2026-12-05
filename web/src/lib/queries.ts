@@ -1,5 +1,6 @@
 // 画面の読み(TanStack Query)。鍵は契約の鍵と値
 import { useQuery } from '@tanstack/react-query'
+import type { Body } from '../../shared/contracts'
 import { api } from './api'
 
 export const useMe = () => useQuery({ queryKey: ['GET /api/me'], queryFn: () => api('GET /api/me') })
@@ -19,3 +20,8 @@ export const useSearch = (q: string, moduleId: number | null) =>
     queryFn: () => api('GET /api/search', { query: moduleId === null ? { q } : { q, moduleId: String(moduleId) } }),
     enabled: q.trim() !== '',
   })
+export const useSavedSearches = () => useQuery({ queryKey: ['GET /api/saved-searches'], queryFn: () => api('GET /api/saved-searches') })
+type QueryBody = Body<'POST /api/records/query'>
+/** 条件で探す(鍵の頭は契約の鍵 = レコードを書いた後の読み直しの refreshAfterWrite がまとめて無効にする)。enabled = false の間は探さない */
+export const useQueryRecords = (body: QueryBody | undefined) =>
+  useQuery({ queryKey: ['POST /api/records/query', body], queryFn: () => api('POST /api/records/query', { body: body as QueryBody }), enabled: body !== undefined })
