@@ -1,4 +1,4 @@
-/* 色・字の大きさ・角はこのトークンだけを使う(値と使い方の正本 = docs の 仕様/見た目.md。配色と比率は 2026-12-02、ライト固定は 2026-12-03 の利用者の確定) */
+/* 色・字の大きさ・角はこのトークンだけを使う(値と使い方の正本 = docs の 仕様/見た目.md。ミントの配色・小さめの字・丸ゴシックは 2026-12-05、ライト固定は 2026-12-03 の利用者の確定) */
 /* Tailwind は theme と utilities だけを読む(preflight を入れない = 今の画面の見た目を変えない。全画面の載せ替えで入れる) */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
@@ -9,30 +9,44 @@
 
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
-  --bg: #ffffff; /* 白(地) */
+  --page: #f4faf8; /* 画面の地(ごく薄いミント) */
+  --bg: #ffffff; /* 白(面・入力欄) */
   --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
-  --soft: #e2f5e9; /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・マーク */
-  --fg: #1d2621; /* 主の字 */
-  --muted: #5e7066; /* 補助の字 */
-  --line: #dcece2; /* 区切りの線 */
-  --edge: #c4e6cf; /* ぷっくりの縁(薄い緑) */
-  --soft-shadow: #a9d8b8; /* ぷっくりの下の影(薄い緑) */
-  --line-strong: #8a958e; /* 入力欄の枠 */
-  --accent: #246747; /* 緑: 主ボタンの地・緑の字 */
+  --soft: #dcf4ea; /* 薄いミント: 要点の面・選択中・控えめなボタン・タグ・マーク */
+  --chip: #eef7f3; /* さらに薄いミント: 丸いアイコンボタンの地・番号の丸 */
+  --hero-top: #dbf5eb; /* ホームの頭の地(上の帯と同じ色) */
+  --hero-pink: #fce7ef; /* ホームの頭の右下ににじませる桃 */
+  --hero-blue: #e8eefc; /* ホームの頭の左下ににじませる青 */
+  --sparkle: #70c2a1; /* ホームの頭の星(飾り) */
+  --fg: #1c2622; /* 主の字 */
+  --muted: #556d63; /* 補助の字 */
+  --line: #dbebe5; /* 区切りの線 */
+  --edge: #c6e7d9; /* ぷっくりの縁(薄いミント) */
+  --soft-shadow: #aedbc9; /* ぷっくりの下の影(薄いミント) */
+  --line-strong: #7f948b; /* 入力欄の枠 */
+  --accent: #0d774d; /* ミントの濃い緑: 主ボタンの地・緑の字 */
   --accent-fg: #ffffff; /* 主ボタンの上の字 */
-  --accent-deep: #1a4d35; /* ぷっくり: 主ボタンの下の影 */
+  --accent-deep: #095335; /* ぷっくり: 主ボタンの下の影 */
   --danger: #a8321f; /* 危険の字 */
+  --danger-soft: #fde8e5; /* 危険のボタンの地 */
+  --danger-shadow: #f3c9c2; /* 危険のボタンの下の影 */
+  --card-shadow: 0 6px 18px rgb(20 80 55 / 0.07), 0 2px 0 var(--edge); /* 浮いた面の影 */
   --radius: 10px;
   --target-size: 44px;
   accent-color: var(--accent);
-  font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
-  line-height: 1.5;
+  /* 丸ゴシック(M PLUS Rounded 1c。src/main.tsx で 500 と 800 だけを読む。太字は 800 で描く) */
+  font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, 'Hiragino Sans', sans-serif;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
 }
 
 /* Tailwind の名前(bg-primary・text-label・rounded-control など)は上のトークンだけを指す。既定の色・字の大きさ・角は消す(見た目.md の外の値を使わせない) */
 @theme inline {
   --color-*: initial;
+  --color-page: var(--page);
   --color-background: var(--bg);
+  --color-chip: var(--chip);
   --color-foreground: var(--fg);
   --color-primary: var(--accent);
   --color-primary-foreground: var(--accent-fg);
@@ -45,19 +59,23 @@
   --color-input: var(--line-strong);
   --color-ring: var(--accent);
   --text-*: initial;
-  --text-title: 34px; /* 画面の題(HIG の Large Title。太字) */
-  --text-head: 22px; /* まとまりの見出し(Title 2。太字) */
-  --text-body: 17px; /* 本文・一覧の題・入力(Body) */
-  --text-label: 15px; /* 補足・ラベル・ボタン(Subhead) */
-  --text-note: 13px; /* 注記・タブ・タグ(Footnote) */
+  --text-title: 26px; /* 画面の題(太字) */
+  --text-head: 18px; /* まとまりの見出し(太字) */
+  --text-body: 15px; /* 本文・一覧の題 */
+  --text-label: 13px; /* 補足・ラベル・ボタン */
+  --text-note: 11px; /* 注記・タブ・タグ */
+  /* 入力欄の字だけは 16(iPhone は 16 より小さい入力欄に触ると画面を拡大する)。下の input・select の規則が決める */
   --radius-*: initial;
   --radius-surface: 24px;
   --radius-control: 16px;
+  --radius-tile: 30%; /* モジュールのマークの札(角の丸い四角) */
   --radius-full: calc(infinity * 1px);
   /* ぷっくり(見た目.md の「崩し」の 4): 面・ボタン・入力欄・チップの下の影。押すと沈んで影が消える(動きを減らす設定では影だけ消える) */
   --shadow-*: initial;
   --shadow-puffy: 0 4px 0 var(--soft-shadow);
   --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
+  /* 浮いた面(ウィジェット・一覧・設定の一覧): ふんわりの影と下の縁 */
+  --shadow-card: var(--card-shadow);
 }
 /* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定と今の画面の規則を消す。
    components の層は base の層(今の画面)より強いので、今の画面の規則はここで消す性質では部品に効かない。Tailwind の class(utilities の層)はこの上に効く */
@@ -74,6 +92,9 @@
     color: inherit;
     font: inherit;
     text-decoration: none;
+    /* 今の画面のボタンのぷっくりと沈みを部品に持ち込まない(部品は Tailwind の class で付ける) */
+    box-shadow: none;
+    transform: none;
   }
   /* ボタンの中のアイコンは押せる所を奪わず、縮まない */
   [data-slot='button'] svg {
@@ -86,9 +107,16 @@
 @layer base {
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--fg);
   overflow-wrap: break-word;
+}
+b,
+strong,
+h1,
+h2,
+h3 {
+  font-weight: 800;
 }
 a {
   color: var(--accent);
@@ -101,16 +129,18 @@ a {
   gap: 0.5rem;
   padding: max(0.5rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.75rem, env(safe-area-inset-left, 0px));
   background: var(--surface);
-  border-block-end: 1px solid var(--line);
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 2px 12px rgb(20 80 55 / 0.06);
 }
 .topbar h1 {
   flex: 1;
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 1rem;
+  text-align: center;
   text-wrap: balance;
 }
 .topbar a {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);
   display: inline-flex;
@@ -125,19 +155,29 @@ main {
   margin: 0;
   padding: 0;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 22px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
 }
 .list li + li {
-  border-block-start: 1px solid var(--line);
+  border-block-start: 1.5px dashed var(--line);
 }
 .list a {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   min-block-size: var(--target-size);
-  padding: 0.5rem 0.75rem;
+  padding: 0.625rem 1rem;
   color: inherit;
+  font-weight: 800;
   text-decoration: none;
+}
+.list a::after {
+  content: '›';
+  margin-inline-start: auto;
+  color: var(--accent);
+  font-size: 1.25rem;
+  line-height: 1;
 }
 .empty,
 .hint {
@@ -160,33 +200,52 @@ input,
 textarea,
 button {
   font: inherit;
-  font-size: max(1rem, 1em);
   box-sizing: border-box;
   min-block-size: var(--target-size);
 }
+/* 入力欄の字は 16 より小さくしない(iPhone が画面を拡大する) */
 input,
 textarea {
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  font-size: max(1rem, 1em);
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--fg);
 }
 textarea {
   min-block-size: 8rem;
+  border-radius: 18px;
 }
+/* ボタン: まるくて、押すとぷにっと沈む(動きを減らす設定では沈まず、影だけ消える) */
 button,
 .button {
   display: inline-flex;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-fg);
+  font-size: 0.875rem;
+  font-weight: 800;
   text-decoration: none;
   min-block-size: var(--target-size);
+  box-shadow: 0 3px 0 var(--accent-deep);
+  transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.6, 1), box-shadow 0.12s;
+}
+button:active,
+.button:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active,
+  .button:active {
+    transform: none;
+  }
 }
 .row {
   display: flex;
@@ -204,12 +263,29 @@ button,
 dl {
   margin: 0;
 }
+/* レコードの項目: 名前は小さな札、値は太字。項目の間は点線 */
+dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  padding: 0.6875rem 0;
+}
+dl > div + div {
+  border-block-start: 1.5px dashed var(--line);
+}
 dt {
-  color: var(--muted);
-  font-size: 0.875rem;
+  justify-self: start;
+  padding: 0.125rem 0.625rem;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 dd {
-  margin: 0 0 0.75rem;
+  margin: 0;
+  font-weight: 700;
   white-space: pre-wrap;
 }
 .body {
@@ -231,9 +307,9 @@ select {
   font: inherit;
   font-size: max(1rem, 1em);
   min-block-size: var(--target-size);
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--fg);
 }
@@ -251,13 +327,15 @@ fieldset.field > legend {
 }
 .button.secondary,
 button.secondary {
-  background: transparent;
+  background: var(--surface);
   color: var(--accent);
-  border: 1px solid var(--accent);
+  border: 2px solid var(--edge);
+  box-shadow: 0 3px 0 var(--soft-shadow);
 }
 button.danger {
-  background: var(--danger);
-  color: var(--surface);
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: 0 3px 0 var(--danger-shadow);
 }
 .chips {
   display: flex;
@@ -271,15 +349,18 @@ button.danger {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--line);
+  padding: 0.125rem 0.75rem;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--chip);
+  font-size: 0.8125rem;
 }
 .chips button {
   min-inline-size: var(--target-size);
   padding: 0;
   border: 0;
+  background: transparent;
+  color: var(--fg);
+  box-shadow: none;
 }
 .choices {
   display: flex;
@@ -293,6 +374,7 @@ button.danger {
 }
 .choice input {
   min-block-size: auto;
+  padding: 0;
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
@@ -307,12 +389,16 @@ button.danger {
   inline-size: 100%;
   min-block-size: 4rem;
 }
-.block {
-  padding: 0.75rem;
+.block,
+main > section:has(> dl) {
+  padding: 0.375rem 1rem;
   margin-block-end: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 22px;
   background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.block h2 {
+  margin-block-start: 0.625rem;
 }
 .block h2,
 section > h2 {
@@ -325,16 +411,21 @@ section > h2 {
 }
 .list small {
   display: block;
-  font-size: 0.8125rem;
+  margin-block-start: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 /* 上のバーのメニュー(線 2B。v1 のヘッダー = ハンバーガーのドロワーと歯車のメニュー) */
+/* 上のバーの丸いアイコンボタン(押す所は 44 のまま、見える丸は 40) */
 .topbar button.icon,
 .drawer button.icon {
   min-inline-size: var(--target-size);
   padding: 0;
-  background: transparent;
+  background: radial-gradient(circle closest-side, var(--chip) 95%, transparent 100%);
   color: var(--fg);
-  font-size: 1.375rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  box-shadow: none;
 }
 .drawer {
   inset-block: 0;
@@ -402,10 +493,13 @@ section > h2 {
   .module-initial::before { content: attr(data-initial); }
 
   /* ホーム(見た目.md のホーム・崩し)。ヘッダーの題はロゴと Poppins の斜めの太字(題の字はここだけ) */
-  .topbar[data-tone='soft'] { background: var(--soft); border-block-end-color: transparent; }
+  .topbar[data-tone='soft'] { background: var(--hero-top); border-radius: 0; box-shadow: none; }
+  .topbar[data-tone='soft'] button.icon { background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.8) 95%, transparent 100%); }
   .brand { font-family: Poppins, system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: 0.01em; }
-  /* 崩しの 1 = 波: 検索の面を端まで広げ、下の縁だけを波にする(1 画面に 1 つ) */
+  /* 崩しの 1 = 波: 検索の面を端まで広げ、下の縁だけを波にする(1 画面に 1 つ)。地はミントに、右下へ桃・左下へ青をにじませる */
   .wave {
+    position: relative;
+    background: radial-gradient(110% 90% at 100% 100%, var(--hero-pink) 0, transparent 62%), radial-gradient(90% 80% at 0% 100%, var(--hero-blue) 0, transparent 70%), var(--hero-top);
     margin: -0.75rem calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px))) 1rem calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
     padding: 0.625rem max(1rem, env(safe-area-inset-right, 0px)) 2.25rem max(1rem, env(safe-area-inset-left, 0px));
     --wave: radial-gradient(circle at 50% 0, #000 70%, transparent 71%) bottom / 28px 14px repeat-x;
@@ -413,10 +507,16 @@ section > h2 {
     mask: linear-gradient(#000 0 0) top / 100% calc(100% - 14px) no-repeat, var(--wave);
   }
   .wave .row { margin-block-end: 0; }
+  .wave input { border-color: var(--surface); box-shadow: 0 3px 0 var(--soft-shadow); }
+  /* 遊び: 頭の右上で 2 つの星がまたたく(飾り。動きを減らす設定では止める) */
+  .wave::before, .wave::after { position: absolute; color: var(--sparkle); pointer-events: none; animation: twinkle 2.4s ease-in-out infinite; }
+  .wave::before { content: '✦'; top: 10px; right: 26px; font-size: 20px; }
+  .wave::after { content: '✧'; top: 34px; right: 56px; font-size: 13px; animation-delay: 0.8s; }
+  @keyframes twinkle { 50% { opacity: 0.35; transform: scale(0.8) rotate(20deg); } }
   /* 崩しの 2 = 蛍光ペン: まとまりの見出しの下に、モジュールの色の線 */
   .highlight { background: linear-gradient(transparent 58%, var(--mc-bg) 58%); padding-inline: 2px; }
   /* 崩しの 3 = 点線: 一覧の行の区切り */
-  .dotted-top, .shelf > li:not(:nth-child(3n + 1)) { border-block-start: 1.5px dashed color-mix(in srgb, var(--line) 50%, var(--muted)); }
+  .dotted-top, .shelf > li:not(:nth-child(3n + 1)) { border-block-start: 1.5px dashed var(--line); }
   /* ウィジェットの棚: 3 件ずつ縦に束ね、束を横にスライドする(1 束ずつ止まる。横の送りでページを戻さない) */
   .shelf {
     display: grid;
@@ -438,6 +538,9 @@ section > h2 {
 
   /* 下へ読み進める間は上のバーと画面下部のメニューを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
+  /* 遊び: 今のモジュールのマークは、開いたときにぽよんと跳ねる */
+  .bottom-tabs [aria-current='page'] .module-mark { animation: boing 0.6s cubic-bezier(0.3, 1.6, 0.6, 1); }
+  @keyframes boing { 0% { transform: scale(0.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
   .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(100%); }
   .topbar { transition: transform 0.2s; }
   .topbar[data-hidden='true']:not(:focus-within) { transform: translateY(-100%); }
@@ -446,5 +549,6 @@ section > h2 {
   html:has(main[data-tabs]) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
   @media (prefers-reduced-motion: reduce) {
     .bottom-tabs, .topbar { transition: none; }
+    .wave::before, .wave::after, .bottom-tabs [aria-current='page'] .module-mark { animation: none; }
   }
 }

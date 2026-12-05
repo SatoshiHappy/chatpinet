@@ -16,7 +16,7 @@ import { Button } from '../ui/button'
 import { ModuleMark } from './ModuleMark'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
-const LIST = 'm-0 list-none rounded-control border-2 border-edge p-0 shadow-puffy'
+const LIST = 'm-0 list-none rounded-surface bg-background p-0 shadow-card'
 
 export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userId: number; hiddenIds: readonly number[]; tabIds: readonly number[]; modules: readonly Module[] }) {
   const save = useUserListSave(userId, 'tabModuleIds')
@@ -125,8 +125,8 @@ export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userI
 function PickerRow({ module, first, number, children }: { module: Module; first: boolean; number?: number; children: ReactNode }) {
   return (
     <li className={`flex min-h-13 items-center gap-2 pr-1.5 pl-3 ${first ? '' : 'dotted-top'}`}>
-      {number !== undefined && <span className="w-5 text-note text-muted-foreground">{number}</span>}
-      <ModuleMark module={module} size="tab" />
+      {number !== undefined && <span className="grid size-5 place-items-center rounded-full bg-chip text-note font-bold text-primary">{number}</span>}
+      <ModuleMark module={module} size="row" />
       <span className="min-w-0 flex-1 truncate text-body">{module.label}</span>
       {children}
     </li>

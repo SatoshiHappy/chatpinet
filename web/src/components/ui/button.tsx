@@ -11,14 +11,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         // 主・控えめはぷっくり: 押すと影の分だけ沈んで影が消える(動きを減らす設定では沈まず、影だけ消える)
-        // 主: 緑の地・白い字・高さ 56・濃い緑の下の影。1 画面に 1 つ(新しく作る・直す・保存)
-        primary: 'h-14 rounded-control bg-primary px-6 text-body text-primary-foreground shadow-puffy-primary active:translate-y-1 active:shadow-none motion-reduce:active:translate-y-0',
-        // 控えめ: 薄緑の地・緑の字・高さ 44・縁と下の影(複製・行の中の操作)
-        tonal: 'h-11 rounded-control border-2 border-edge bg-secondary px-4 text-label text-secondary-foreground shadow-puffy active:translate-y-1 active:shadow-none motion-reduce:active:translate-y-0',
+        // 主: 緑の地・白い太字・高さ 48 の丸い形・濃い緑の下の影。1 画面に 1 つ(新しく作る・直す・保存)
+        primary: 'h-12 rounded-full bg-primary px-6 text-label font-bold text-primary-foreground shadow-puffy-primary active:translate-y-1 active:shadow-none motion-reduce:active:translate-y-0',
+        // 控えめ: 薄いミントの地・緑の太字・高さ 44 の丸い形・下の影(複製・行の中の操作)
+        tonal: 'h-11 rounded-full bg-secondary px-4 text-label font-bold text-secondary-foreground shadow-puffy active:translate-y-1 active:shadow-none motion-reduce:active:translate-y-0',
         // 字: 地なし・緑の字(取り消し・補足)。地が無いのでぷっくりは付けない
-        text: 'h-11 px-1 text-label text-primary',
+        text: 'h-11 px-1 text-label font-bold text-primary',
         // アイコン: 地なし・主の字・44 の丸(戻る・…)。名前は aria-label で付ける。地が無いのでぷっくりは付けない
-        icon: 'size-11 rounded-full text-foreground',
+        icon: 'size-11 rounded-full text-muted-foreground',
       },
     },
   },

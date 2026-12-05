@@ -1,6 +1,6 @@
 // ホームのウィジェット(見た目.md のホーム): リスト名(モジュールのマーク + モジュールの色の蛍光ペン)・当たるレコードを 3 件ずつ縦に束ねて横に流す棚・「すべて見る」。
 // 追加と直すは AI からだけ(2026-12-05 利用者)。ごみ箱はホームから外す(保存条件は残す)。並べ替えの間は見出しだけ(つまみは呼び手が渡す)
-import { ChevronRight, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronRight, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
@@ -18,11 +18,11 @@ const ALL = { label: '全', icon: null, color: null }
 export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: SavedSearch; module: Module | null; labels: ReadonlyMap<number, string>; grip?: ReactNode; onRemove: () => void }) {
   const look = module ?? ALL
   return (
-    <section aria-label={saved.name} data-module-color={look.color ?? 'unset'} className="rounded-surface border-2 border-edge bg-background px-3.5 pt-1.5 pb-1 shadow-puffy">
+    <section aria-label={saved.name} data-module-color={look.color ?? 'unset'} className="rounded-surface bg-background px-3.5 pt-2 pb-1 shadow-card">
       <div className="flex min-h-13 items-center gap-1">
         {grip}
         <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
-          <span className="row-span-2 size-[calc(22px*1.25+13px*1.45)]">
+          <span className="row-span-2 size-[calc(18px*1.25+11px*1.45)]">
             <ModuleMark module={look} size="head" />
           </span>
           <h2 className="highlight m-0 max-w-full justify-self-start truncate text-head leading-[1.25] font-bold">{saved.name}</h2>
@@ -38,8 +38,11 @@ export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: S
         <>
           <Shelf saved={saved} module={module} labels={labels} />
           <div className="dotted-top">
-            <Link to={savedListPath(saved)} className="inline-flex min-h-11 items-center text-label font-semibold text-primary no-underline">
-              すべて見る
+            <Link to={savedListPath(saved)} className="inline-flex min-h-11 items-center no-underline">
+              <span className="inline-flex h-8 items-center gap-1 rounded-full bg-secondary px-3.5 text-label font-bold text-secondary-foreground">
+                すべて見る
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </span>
             </Link>
           </div>
         </>
@@ -65,10 +68,10 @@ function Shelf({ saved, module, labels }: { saved: SavedSearch; module: Module |
           <li key={r.id} className="min-w-0">
             <Link to={`/r/${r.id}`} className="flex min-h-15 items-center gap-2 py-2 text-foreground no-underline">
               <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="truncate text-body">{r.title}</span>
+                <span className="truncate text-body font-bold">{r.title}</span>
                 {second !== '' && <span className="line-clamp-2 text-label leading-[1.35] text-muted-foreground">{second}</span>}
               </span>
-              <ChevronRight aria-hidden="true" className="size-4.5 shrink-0 text-muted-foreground" />
+              <ChevronRight aria-hidden="true" className="size-5.5 shrink-0 rounded-full bg-chip p-0.5 text-primary" />
             </Link>
           </li>
         )

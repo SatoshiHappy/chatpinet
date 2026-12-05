@@ -7,8 +7,8 @@ export const cn = createCn({
   extend: {
     theme: {
       text: ['title', 'head', 'body', 'label', 'note'],
-      shadow: ['puffy', 'puffy-primary'],
-      radius: ['surface', 'control'],
+      shadow: ['puffy', 'puffy-primary', 'card'],
+      radius: ['surface', 'control', 'tile'],
     },
   },
 })

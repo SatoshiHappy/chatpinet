@@ -1,4 +1,4 @@
-// 設定の「誰の設定」(見た目.md の「部品」: 角 16・ぷっくりの枠と影)。閉じた形だけを描き直し、開いた選び方は端末のもの(iPhone の回す選び方)のまま
+// 設定の「誰の設定」(見た目.md の「部品」: 丸い形・ぷっくりの枠と影。字は入力欄と同じ 16 = styles.css の select)。閉じた形だけを描き直し、開いた選び方は端末のもの(iPhone の回す選び方)のまま
 // (modern-web-guidance の branded-select-styling: base-select にすると端末の選び方を外すので使わない)
 import { ChevronDown } from 'lucide-react'
 
@@ -17,7 +17,7 @@ export function UserSelect({ users, meId, value, onChange, disabled }: { users: 
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           disabled={disabled}
-          className="h-12 w-full appearance-none rounded-control border-2 border-edge bg-background pr-11 pl-4 text-body text-foreground shadow-puffy disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="h-11 w-full appearance-none rounded-full border-2 border-edge bg-background pr-11 pl-4 text-foreground shadow-puffy disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {users.map((u) => (
             <option key={u.id} value={u.id}>
@@ -25,7 +25,7 @@ export function UserSelect({ users, meId, value, onChange, disabled }: { users: 
             </option>
           ))}
         </select>
-        <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-3.5 right-3.5 size-5 text-primary" />
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-3 right-3.5 size-5 text-primary" />
       </span>
     </div>
   )

@@ -32,8 +32,15 @@ const pairs: [string, string, number][] = [
   ['fg', 'soft', 4.5],
   ['muted', 'soft', 4.5],
   ['accent', 'soft', 4.5],
+  ['fg', 'page', 4.5],
+  ['muted', 'page', 4.5],
+  ['accent', 'page', 4.5],
+  ['muted', 'hero-top', 4.5],
+  ['accent', 'chip', 4.5],
+  ['danger', 'danger-soft', 4.5],
   ['line-strong', 'bg', 3],
   ['line-strong', 'surface', 3],
+  ['line-strong', 'page', 3],
 ]
 
 describe('テーマのコントラスト', () => {
