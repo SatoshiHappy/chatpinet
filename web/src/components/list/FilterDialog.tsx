@@ -5,15 +5,22 @@ import { Bookmark, ChevronDown, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, errorText } from '../../lib/api'
-import { emptyFilter, filterPath, leafText, sortTargetsOf, targetsOf, type Filter, type Leaf, type Module } from '../../lib/filter'
+import { lightDismiss } from '../../lib/dialog'
+import { emptyFilter, filterPath, leafText, savedOfFilter, sortTargetsOf, targetsOf, type Filter, type Leaf, type Module } from '../../lib/filter'
+import { isShownModule } from '../../lib/menu'
 import { useModules, useMyUser, useTags } from '../../lib/queries'
-import { savedListPath } from '../../lib/saved-search'
+import { queryOf, savedListPath } from '../../lib/saved-search'
 import { ModuleMark } from '../app/ModuleMark'
 import { Button } from '../ui/button'
 import { ConditionStep } from './ConditionStep'
+import { InputField, SelectField, StepForm } from './StepForm'
 
 type Step = { kind: 'main' } | { kind: 'cond'; index: number | null } | { kind: 'mod' } | { kind: 'save' }
 const ALL = { label: '全', icon: null, color: null }
+const DIRECTIONS = [
+  { value: 'desc', label: '新しい・大きい順' },
+  { value: 'asc', label: '古い・小さい順' },
+]
 
 /** 絞り込みのボタン(当てた条件の数の札)とモーダル。initial = 今当てている絞り込み */
 export function FilterButton({ initial }: { initial: Filter }) {
@@ -35,7 +42,7 @@ export function FilterButton({ initial }: { initial: Filter }) {
         <SlidersHorizontal aria-hidden="true" className="size-5" strokeWidth={2.2} />
         {count > 0 && <span aria-hidden="true" className="filter-badge">{count}</span>}
       </button>
-      <dialog ref={ref} className="filter-dialog" aria-labelledby="filter-title" onClick={(e) => e.target === e.currentTarget && ref.current?.close()}>
+      <dialog ref={ref} className="filter-dialog" aria-labelledby="filter-title" onClick={lightDismiss()}>
         {/* 開くたびに今の絞り込みから始める */}
         {/* 余白は中の入れ物に持たせる(dialog の余白を押すと外を押したことになって閉じるため) */}
         <div className="filter-sheet">{open > 0 && <FilterBody key={open} initial={initial} close={() => ref.current?.close()} />}</div>
@@ -70,7 +77,8 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
       />
     )
   if (step.kind === 'mod') {
-    const shown = (modules.data?.modules ?? []).filter((m) => !m.archived && !my.hiddenIds.includes(m.id))
+    const hidden = new Set(my.hiddenIds)
+    const shown = (modules.data?.modules ?? []).filter((m) => isShownModule(m, hidden))
     return <ModuleStep modules={shown} current={f.moduleId} onBack={() => setStep({ kind: 'main' })} onDone={(id) => (setF(id === f.moduleId ? f : emptyFilter(id)), setStep({ kind: 'main' }))} />
   }
   if (step.kind === 'save') return <SaveStep filter={f} onBack={() => setStep({ kind: 'main' })} onSaved={(path) => (close(), void navigate(path))} />
@@ -78,16 +86,25 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
   // 今は並べられない対象(廃止したフィールドなど)で並べていたら、そうと分かるように選び欄に出す
   const sorts = f.sortField === null || known.some((s) => s.key === f.sortField) ? known : [...known, { key: f.sortField, label: '(今は選べない項目)' }]
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        apply(f)
-      }}
+    <StepForm
+      title="絞り込み"
+      onSubmit={() => apply(f)}
+      footer={
+        <div className="flex items-center gap-2">
+          <Button variant="text" type="button" onClick={() => apply(emptyFilter(f.moduleId))}>
+            全部外す
+          </Button>
+          <span className="flex-1" />
+          <Button variant="tonal" type="button" onClick={() => setStep({ kind: 'save' })}>
+            <Bookmark aria-hidden="true" className="size-4" />
+            保存
+          </Button>
+          <Button variant="primary" type="submit">
+            当てる
+          </Button>
+        </div>
+      }
     >
-      <h2 id="filter-title" className="m-0 text-head font-bold">
-        絞り込み
-      </h2>
       <div className="grid gap-1">
         <span className="text-label font-bold">モジュール</span>
         <button type="button" className="pick-button" onClick={() => setStep({ kind: 'mod' })}>
@@ -127,38 +144,10 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="grid gap-1 text-label font-bold">
-          並び
-          <select value={f.sortField ?? ''} onChange={(e) => setF({ ...f, sortField: e.target.value === '' ? null : e.target.value })}>
-            {sorts.map((s) => (
-              <option key={s.key ?? ''} value={s.key ?? ''}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-label font-bold">
-          向き
-          <select value={f.sortDirection} onChange={(e) => setF({ ...f, sortDirection: e.target.value as Filter['sortDirection'] })}>
-            <option value="desc">新しい・大きい順</option>
-            <option value="asc">古い・小さい順</option>
-          </select>
-        </label>
+        <SelectField label="並び" value={f.sortField ?? ''} options={sorts.map((s) => ({ value: s.key ?? '', label: s.label }))} onChange={(v) => setF({ ...f, sortField: v === '' ? null : v })} />
+        <SelectField label="向き" value={f.sortDirection} options={DIRECTIONS} onChange={(v) => setF({ ...f, sortDirection: v as Filter['sortDirection'] })} />
       </div>
-      <div className="flex items-center gap-2">
-        <Button variant="text" type="button" onClick={() => apply(emptyFilter(f.moduleId))}>
-          全部外す
-        </Button>
-        <span className="flex-1" />
-        <Button variant="tonal" type="button" onClick={() => setStep({ kind: 'save' })}>
-          <Bookmark aria-hidden="true" className="size-4" />
-          保存
-        </Button>
-        <Button variant="primary" type="submit">
-          当てる
-        </Button>
-      </div>
-    </form>
+    </StepForm>
   )
 }
 
@@ -169,14 +158,7 @@ function ModuleStep({ modules, current, onBack, onDone }: { modules: readonly Mo
     ...modules.map((m) => ({ id: m.id, label: m.label, look: m })),
   ]
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        onDone(picked)
-      }}
-    >
-      <h2 id="filter-title" className="m-0 text-head font-bold">どのモジュールで絞る</h2>
+    <StepForm title="どのモジュールで絞る" onSubmit={() => onDone(picked)} onBack={onBack} submit={{ label: '決める' }}>
       <fieldset className="field choices m-0 max-h-[50dvh] overflow-y-auto">
         <legend className="visually-hidden">モジュール</legend>
         {options.map((o) => (
@@ -190,15 +172,7 @@ function ModuleStep({ modules, current, onBack, onDone }: { modules: readonly Mo
         ))}
       </fieldset>
       <p className="m-0 text-note text-muted-foreground">変えると、条件と並びは始めに戻る。「すべてのモジュール」では共通の項目(題・メモ・タグ・作った日・直した日)で絞る。</p>
-      <div className="flex justify-between gap-2">
-        <Button variant="text" type="button" onClick={onBack}>
-          戻る
-        </Button>
-        <Button variant="primary" type="submit">
-          決める
-        </Button>
-      </div>
-    </form>
+    </StepForm>
   )
 }
 
@@ -211,15 +185,7 @@ function SaveStep({ filter, onBack, onSaved }: { filter: Filter; onBack: () => v
   const save = useMutation({
     mutationFn: () =>
       api('POST /api/saved-searches', {
-        body: {
-          name: name.trim(),
-          moduleId: filter.moduleId,
-          condition: { op: 'and', children: filter.leaves },
-          ...(filter.sortField === null ? {} : { sortField: filter.sortField }),
-          sortDirection: filter.sortDirection,
-          showOnHome,
-          homeCount,
-        },
+        body: { ...queryOf(savedOfFilter(filter)), moduleId: filter.moduleId, name: name.trim(), showOnHome, homeCount },
       }),
     onSuccess: async ({ id }) => {
       await client.invalidateQueries({ queryKey: ['GET /api/saved-searches'] })
@@ -227,18 +193,8 @@ function SaveStep({ filter, onBack, onSaved }: { filter: Filter; onBack: () => v
     },
   })
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (name.trim() !== '') save.mutate()
-      }}
-    >
-      <h2 id="filter-title" className="m-0 text-head font-bold">この条件を保存</h2>
-      <label className="grid gap-1 text-label font-bold">
-        名前
-        <input type="text" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} required />
-      </label>
+    <StepForm title="この条件を保存" onSubmit={() => name.trim() !== '' && save.mutate()} onBack={onBack} submit={{ label: '保存', disabled: name.trim() === '' || save.isPending }}>
+      <InputField label="名前" type="text" value={name} maxLength={100} onChange={setName} required />
       <label className="choice text-label font-bold">
         <input type="checkbox" checked={showOnHome} onChange={(e) => setShowOnHome(e.target.checked)} />
         ホームに出す
@@ -260,14 +216,6 @@ function SaveStep({ filter, onBack, onSaved }: { filter: Filter; onBack: () => v
           {errorText(save.error)}
         </p>
       )}
-      <div className="flex justify-between gap-2">
-        <Button variant="text" type="button" onClick={onBack}>
-          戻る
-        </Button>
-        <Button variant="primary" type="submit" disabled={name.trim() === '' || save.isPending}>
-          保存
-        </Button>
-      </div>
-    </form>
+    </StepForm>
   )
 }

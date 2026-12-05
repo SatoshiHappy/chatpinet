@@ -1,6 +1,7 @@
 import { ChevronLeft, Menu, Settings } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
+import { lightDismiss } from '../lib/dialog'
 import { menuGroups } from '../lib/menu'
 import { useHideOnScroll } from '../lib/hide-on-scroll'
 import { useModules, useMyUser } from '../lib/queries'
@@ -58,10 +59,7 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
       className="drawer"
       aria-label="モジュール"
       onClose={onClose}
-      onClick={(e) => {
-        // dialog の外(::backdrop)を押すと、要素そのものが押されたことになる
-        if (e.target === e.currentTarget) close()
-      }}
+      onClick={lightDismiss()}
     >
       <div className="drawer-sheet">
         <div className="drawer-head">

@@ -582,6 +582,8 @@ section > h2 {
 
   /* 一覧(見た目.md の「画面: 一覧とレコード」・components/list/RecordPages.tsx): 10 件ずつのページを横に並べ、1 ページずつ止める。
      縦は画面ごとスクロールし、一覧の頭で止まる(proximity なので途中でも止められる)。帯は画面の端まで広げ、ページの中で余白を戻す */
+  /* 画面の端から中身までの余白(帯を画面の端まで広げるとき、その分だけ外へ出して中で戻す) */
+  :root { --gutter-l: max(0.75rem, env(safe-area-inset-left, 0px)); --gutter-r: max(0.75rem, env(safe-area-inset-right, 0px)); }
   html:has(.pager) { scroll-snap-type: y proximity; }
   /* 画面の頭にも止まる所を置く(開いたときに一覧の頭へ吸い寄せない) */
   html:has(.pager) .topbar { scroll-snap-align: start; }
@@ -597,9 +599,10 @@ section > h2 {
     scroll-margin-top: env(safe-area-inset-top, 0px);
     scrollbar-width: none;
     touch-action: manipulation;
-    margin-inline: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px))) calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+    margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
   }
-  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)); scroll-snap-align: start; scroll-snap-stop: always; }
+  /* 見えていないページは描かない(モジュールの一覧は件数の上限が無い)。高さは 10 行分として場所を取る */
+  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: var(--gutter-l) var(--gutter-r); scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rowh, 72px) * 10); }
   @media (prefers-reduced-motion: no-preference) { .pager { scroll-behavior: smooth; } }
   /* 長押しでメニューを開く行: iPhone のリンクの吹き出しと字の選択を出さない */
   .record-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -607,8 +610,8 @@ section > h2 {
   .chip-row {
     overflow-x: auto;
     scrollbar-width: none;
-    margin-inline: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px))) calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
-    padding: 0 max(0.75rem, env(safe-area-inset-right, 0px)) 4px max(0.75rem, env(safe-area-inset-left, 0px));
+    margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
+    padding: 0 var(--gutter-r) 4px var(--gutter-l);
   }
   .chip-plain { --btn-shadow: none; --btn-press: 0px; min-block-size: auto; }
   .search-row { display: flex; align-items: flex-start; gap: 0.5rem; min-inline-size: 0; }
@@ -616,40 +619,17 @@ section > h2 {
   /* 絞り込みのボタン(検索の横。当てた条件の数の札)と真ん中のモーダル */
   .filter-button { position: relative; inline-size: var(--target-size); padding: 0; background: var(--chip); color: var(--accent); --btn-shadow: var(--puffy); }
   .filter-badge { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; display: grid; place-items: center; min-inline-size: 18px; block-size: 18px; padding-inline: 4px; box-sizing: border-box; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: var(--size-note); }
-  .filter-dialog {
-    inline-size: min(calc(100% - 2rem), 28rem);
-    max-block-size: calc(100dvh - 2rem);
-    box-sizing: border-box;
-    padding: 0;
-    border: 0;
-    border-radius: var(--surface-radius);
-    background: var(--surface);
-    color: var(--fg);
-    box-shadow: 0 12px 40px rgb(20 60 40 / 0.2);
-    overscroll-behavior: contain;
-  }
-  .filter-dialog::backdrop { background: rgb(0 0 0 / 0.35); overflow: hidden; overscroll-behavior: contain; }
+  /* 真ん中のモーダル(絞り込み)と下から出るシート(行のメニュー・保存した条件の一覧)。外を押す・Esc で閉じる(lib/dialog.ts)。
+     余白は中の入れ物に持たせる(dialog の余白を押すと外を押したことになる)。開いている間は下の画面をスクロールさせない */
+  .filter-dialog, .row-menu { box-sizing: border-box; padding: 0; border: 0; background: var(--surface); color: var(--fg); overscroll-behavior: contain; }
+  .filter-dialog::backdrop, .row-menu::backdrop { background: rgb(0 0 0 / 0.35); overflow: hidden; overscroll-behavior: contain; }
+  .filter-dialog { inline-size: min(calc(100% - 2rem), 28rem); max-block-size: calc(100dvh - 2rem); border-radius: var(--surface-radius); box-shadow: 0 12px 40px rgb(20 60 40 / 0.2); }
   .filter-sheet { padding: 1.25rem 1rem 1rem; }
   .filter-dialog label { min-inline-size: 0; }
   .filter-dialog select, .filter-dialog input:not([type='checkbox'], [type='radio']) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
   .pick-button { justify-content: flex-start; gap: 0.5rem; background: var(--surface); color: var(--fg); border: 1.5px solid var(--edge); --btn-shadow: var(--puffy); padding-inline: 0.75rem; }
   .cond-text { flex: 1; justify-content: flex-start; min-inline-size: 0; padding: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: start; --btn-shadow: none; --btn-press: 0px; }
-  /* 下から出るシート(行のメニュー・保存した条件の一覧)。外を押す・Esc で閉じる。開いている間は下の画面をスクロールさせない */
-  .row-menu {
-    inset: auto 0 0;
-    inline-size: 100%;
-    max-inline-size: 36rem;
-    max-block-size: 80dvh;
-    margin: 0 auto;
-    padding: 0;
-    border: 0;
-    border-radius: var(--surface-radius) var(--surface-radius) 0 0;
-    background: var(--surface);
-    color: var(--fg);
-    box-shadow: 0 -8px 30px rgb(20 60 40 / 0.18);
-    overscroll-behavior: contain;
-  }
-  .row-menu::backdrop { background: rgb(0 0 0 / 0.35); overflow: hidden; overscroll-behavior: contain; }
+  .row-menu { inset: auto 0 0; inline-size: 100%; max-inline-size: 36rem; max-block-size: 80dvh; margin: 0 auto; border-radius: var(--surface-radius) var(--surface-radius) 0 0; box-shadow: 0 -8px 30px rgb(20 60 40 / 0.18); }
 
   /* 下へ読み進める間は上のバーと画面下部のメニューを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }

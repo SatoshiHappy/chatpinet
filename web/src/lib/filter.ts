@@ -2,8 +2,8 @@
 // 当てた絞り込みは URL の ?f= に置く(戻る・開き直しで残る)。条件の形と、どの対象にどの演算子を使えるかの正本は データモデル §2.8・テーブル OT(検査はサーバー)。
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
-import { archivedLabel, displayValue, type Field, TRISTATE_LABELS } from './vals'
-import type { SavedSearch } from './saved-search'
+import { displayValue, type Field, TRISTATE_LABELS } from './vals'
+import { listPath, queryOf, type SavedSearch } from './saved-search'
 
 type QueryBody = Body<'POST /api/records/query'>
 type Node = QueryBody['condition']['children'][number]
@@ -11,7 +11,7 @@ type Node = QueryBody['condition']['children'][number]
 export type Leaf = Exclude<Node, { children: unknown }>
 export type Module = Res<'GET /api/modules'>['modules'][number]
 type Tag = Res<'GET /api/tags'>['tags'][number]
-export type SortDirection = NonNullable<QueryBody['sortDirection']>
+type SortDirection = NonNullable<QueryBody['sortDirection']>
 
 export type Filter = { moduleId: number | null; leaves: Leaf[]; sortField: string | null; sortDirection: SortDirection }
 
@@ -19,13 +19,13 @@ export type Filter = { moduleId: number | null; leaves: Leaf[]; sortField: strin
 export const emptyFilter = (moduleId: number | null): Filter => ({ moduleId, leaves: [], sortField: null, sortDirection: 'desc' })
 
 /** 条件の対象の種類(テーブル OT の行ごと)。tag と words は対象を持たない葉 */
-export type TargetKind = 'title' | 'body' | 'date' | 'text' | 'number' | 'tristate' | 'enum' | 'tag' | 'words'
+type TargetKind = 'body' | 'date' | 'text' | 'number' | 'tristate' | 'enum' | 'tag' | 'words'
 export type Target = { key: string; label: string; kind: TargetKind; field?: Field }
 
-/** 選べる対象(モジュールを選んでいれば有効なフィールドも。横断は共通の項目だけ)。関連は条件にできない(OT8) */
-/** 題(どのモジュールにもある対象。対象の一覧の先頭) */
-export const TITLE_TARGET: Target = { key: 'title', label: '題', kind: 'title' }
+/** 題(どのモジュールにもある対象。対象の一覧の先頭。比べ方はテキストのフィールドと同じ) */
+export const TITLE_TARGET: Target = { key: 'title', label: '題', kind: 'text' }
 
+/** 選べる対象(モジュールを選んでいれば有効なフィールドも。横断は共通の項目だけ)。関連は条件にできない(OT8) */
 export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
   const fields: Target[] = (module?.fields ?? [])
     .filter((f) => !f.archived && f.type !== 'relation')
@@ -50,23 +50,14 @@ function kindOf(f: Field): TargetKind {
 
 /** 対象の種類ごとの比べ方(テーブル OT の ○ の所だけ) */
 type OpDef = { op: Leaf['op']; label: string }
+const CONTAINS: readonly [OpDef, OpDef] = [
+  { op: 'contains', label: 'を含む' },
+  { op: 'not_contains', label: 'を含まない' },
+]
 export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = {
-  title: [
-    { op: 'contains', label: 'を含む' },
-    { op: 'not_contains', label: 'を含まない' },
-    { op: 'eq', label: 'と同じ' },
-    { op: 'ne', label: 'と違う' },
-  ],
-  text: [
-    { op: 'contains', label: 'を含む' },
-    { op: 'not_contains', label: 'を含まない' },
-    { op: 'eq', label: 'と同じ' },
-    { op: 'ne', label: 'と違う' },
-  ],
-  body: [
-    { op: 'contains', label: 'を含む' },
-    { op: 'not_contains', label: 'を含まない' },
-  ],
+  // 題とテキストのフィールド
+  text: [...CONTAINS, { op: 'eq', label: 'と同じ' }, { op: 'ne', label: 'と違う' }],
+  body: CONTAINS,
   date: [
     { op: 'gte', label: '以後' },
     { op: 'lte', label: '以前' },
@@ -119,25 +110,17 @@ export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly 
   }
 }
 
-/** 選択肢のラベル(廃止を添える) */
-export const optionLabel = (o: Field['options'][number]) => archivedLabel(o)
-
 /** 並べられる対象(共通項目と、text・integer・rating のフィールド = データモデル §2.8) */
 export function sortTargetsOf(module: Module | undefined): { key: string | null; label: string }[] {
   const fields = (module?.fields ?? []).filter((f) => !f.archived && (f.type === 'text' || f.type === 'integer' || f.type === 'rating'))
   return [{ key: null, label: '直した日' }, { key: 'created_at', label: '作った日' }, { key: 'title', label: '題' }, ...fields.map((f) => ({ key: String(f.id), label: f.label }))]
 }
 
+/** 絞り込みを保存条件の形にする(条件 = 葉を and で束ねる) */
+export const savedOfFilter = (f: Filter) => ({ moduleId: f.moduleId, condition: { op: 'and' as const, children: f.leaves }, sortField: f.sortField, sortDirection: f.sortDirection })
+
 /** 条件で探す体 */
-export function queryOfFilter(f: Filter, limit: number): QueryBody {
-  return {
-    ...(f.moduleId === null ? {} : { moduleId: f.moduleId }),
-    condition: { op: 'and', children: f.leaves },
-    ...(f.sortField === null ? {} : { sortField: f.sortField }),
-    sortDirection: f.sortDirection,
-    limit,
-  }
-}
+export const queryOfFilter = (f: Filter, limit: number): QueryBody => queryOf(savedOfFilter(f), limit)
 
 /** 保存条件から絞り込みを作る(根が and で、子が全部葉のときだけ条件を読む。そうでなければ条件の無い形) */
 export function filterOfSaved(saved: SavedSearch): Filter {
@@ -147,7 +130,7 @@ export function filterOfSaved(saved: SavedSearch): Filter {
 
 /** 絞り込みを当てた一覧の URL(何も絞らず並びも既定なら ?f= を付けない) */
 export function filterPath(f: Filter): string {
-  const base = f.moduleId === null ? '/all' : `/m/${f.moduleId}`
+  const base = listPath(f.moduleId)
   if (f.leaves.length === 0 && f.sortField === null && f.sortDirection === 'desc') return base
   return `${base}?${new URLSearchParams({ f: JSON.stringify({ l: f.leaves, s: f.sortField, d: f.sortDirection }) })}`
 }

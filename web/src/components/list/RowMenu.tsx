@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, errorText } from '../../lib/api'
+import { lightDismiss } from '../../lib/dialog'
 import { refreshAfterWrite } from '../../lib/refresh'
 import { Button } from '../ui/button'
 import type { Row } from './RecordRow'
@@ -22,14 +23,13 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
   const close = () => ref.current?.close()
   const remove = useMutation({
     mutationFn: async (r: Row) => {
-      const key = ['GET /api/records/:recordId', r.id]
       try {
-        const now = await client.fetchQuery({ queryKey: key, queryFn: () => api('GET /api/records/:recordId', { params: { recordId: r.id } }), staleTime: 0 })
+        const now = await api('GET /api/records/:recordId', { params: { recordId: r.id } })
         await api('DELETE /api/records/:recordId', { params: { recordId: r.id }, body: { baseVersion: now.version } })
       } catch (e) {
         if (!(e instanceof ApiError && e.body?.error === 'not_found')) throw e
       }
-      client.removeQueries({ queryKey: key })
+      client.removeQueries({ queryKey: ['GET /api/records/:recordId', r.id] })
       await refreshAfterWrite(client, r.moduleId, r.id).list
     },
     onSuccess: close,
@@ -43,10 +43,7 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
         remove.reset()
         onClose()
       }}
-      onClick={(e) => {
-        // dialog の外(::backdrop)を押すと、要素そのものが押されたことになる
-        if (e.target === e.currentTarget) close()
-      }}
+      onClick={lightDismiss()}
     >
       {row !== null && (
         <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

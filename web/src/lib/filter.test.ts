@@ -1,28 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { field } from './field.fixture'
 import { emptyFilter, filterOfSaved, filterPath, leafText, queryOfFilter, readFilter, sortTargetsOf, targetsOf, type Module } from './filter'
 import type { SavedSearch } from './saved-search'
 import type { Field } from './vals'
 
-const field = (id: number, type: string, more: Partial<Field> = {}): Field => ({
-  id,
-  name: `f${id}`,
-  label: `F${id}`,
-  description: '',
-  type,
-  config: {},
-  blockId: null,
-  sortOrder: id,
-  listOrder: null,
-  archived: false,
-  options: [],
-  ...more,
-})
 const mod = (fields: Field[]) => ({ id: 3, fields }) as unknown as Module
 
 describe('targetsOf と sortTargetsOf', () => {
   it('対象 = 題・有効なフィールド(関連と廃止を除く)・タグ・メモ・日付・語。横断は共通の項目だけ', () => {
     const m = mod([field(1, 'text'), field(2, 'relation'), field(3, 'integer', { archived: true }), field(4, 'tristate')])
-    expect(targetsOf(m).map((t) => `${t.key}:${t.kind}`)).toEqual(['title:title', '1:text', '4:tristate', 'tag:tag', 'body:body', 'updated_at:date', 'created_at:date', 'words:words'])
+    expect(targetsOf(m).map((t) => `${t.key}:${t.kind}`)).toEqual(['title:text', '1:text', '4:tristate', 'tag:tag', 'body:body', 'updated_at:date', 'created_at:date', 'words:words'])
     expect(targetsOf(undefined).map((t) => t.key)).toEqual(['title', 'tag', 'body', 'updated_at', 'created_at', 'words'])
   })
   it('並べられるのは共通の項目と text・integer・rating(既定 = 直した日)', () => {

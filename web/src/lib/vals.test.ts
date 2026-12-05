@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { blockGroups, bodyOf, displayValue, formValues, columnValues, listColumns, valOf, widgetColumns, withTag, type Field } from './vals'
-
-const field = (id: number, type: string, more: Partial<Field> = {}): Field => ({
-  id,
-  name: `f${id}`,
-  label: `F${id}`,
-  description: '',
-  type,
-  config: {},
-  blockId: null,
-  sortOrder: 0,
-  listOrder: null,
-  archived: false,
-  options: [],
-  ...more,
-})
+import { field } from './field.fixture'
+import { blockGroups, bodyOf, displayValue, formValues, columnValues, listColumns, valOf, widgetColumns, withTag } from './vals'
 
 describe('valOf', () => {
   it('空と空白だけは null(キーを消す)、文字はそのまま(前後の空白を残す)', () => {

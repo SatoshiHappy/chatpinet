@@ -4,6 +4,7 @@
 import { ChevronRight, X } from 'lucide-react'
 import { useRef } from 'react'
 import { Link } from 'react-router'
+import { lightDismiss } from '../../lib/dialog'
 import { useSavedSearches } from '../../lib/queries'
 import type { SavedFilterState } from '../../lib/saved-filter'
 import { savedListPath } from '../../lib/saved-search'
@@ -61,9 +62,7 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
         ref={all}
         className="row-menu"
         aria-label="保存した条件"
-        onClick={(e) => {
-          if (e.target === e.currentTarget || (e.target as Element).closest('a')) all.current?.close()
-        }}
+        onClick={lightDismiss({ links: true })}
       >
         <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <h2 className="m-0 text-head font-bold">保存した条件</h2>

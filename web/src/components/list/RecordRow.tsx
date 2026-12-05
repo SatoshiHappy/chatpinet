@@ -4,12 +4,12 @@
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
+import type { Module } from '../../lib/filter'
 import { rowCells, type Cell } from '../../lib/list-rows'
 import type { Field } from '../../lib/vals'
 import { ModuleMark } from '../app/ModuleMark'
 
 export type Row = Res<'POST /api/records/query'>['records'][number]
-export type Module = Res<'GET /api/modules'>['modules'][number]
 
 /** 値の札の形(型ごと) */
 const PILL = 'inline-block rounded-full px-1.75 py-0.5 text-note leading-none font-bold'

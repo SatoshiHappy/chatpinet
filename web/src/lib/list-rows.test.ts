@@ -1,21 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { field } from './field.fixture'
 import { rowCells, rowHeight, toPages } from './list-rows'
-import type { Field } from './vals'
-
-const field = (id: number, type: string, more: Partial<Field> = {}): Field => ({
-  id,
-  name: `f${id}`,
-  label: `F${id}`,
-  description: '',
-  type,
-  config: {},
-  blockId: null,
-  sortOrder: 0,
-  listOrder: id,
-  archived: false,
-  options: [],
-  ...more,
-})
 
 describe('rowCells', () => {
   it('短い値(選択肢・はい/いいえ・評価・数)は 3 つまで、テキストは 2 つまで。順は列の順のまま型で振り分ける', () => {
