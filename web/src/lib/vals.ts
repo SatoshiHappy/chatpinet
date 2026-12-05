@@ -1,5 +1,5 @@
 // レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
-import { RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
+import { DECIMAL_DIGITS, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
 import type { Res } from '../../shared/contracts'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
@@ -12,8 +12,16 @@ export type FieldInput = string | number[]
 /** 入力が id の配列になる型(relation は 1 つを指すものも配列 = refs の形) */
 export const isListInput = (f: Pick<Field, 'type' | 'config'>) => f.type === 'relation' || (f.type === 'enum' && f.config.multiple === true)
 
-/** 小数として読む字(数に直せない字はそのまま送り、サーバーが断る = VL23) */
-export const DECIMAL_TEXT = /^-?\d+(\.\d+)?$/
+/** 数を指数を使わない字にする(入力欄・表示・条件の下書き)。整数はそのまま、小数は有効数字 15 桁まで(VL22。1e-7 → 0.0000001) */
+export const numberText = (v: number) => (Number.isInteger(v) ? String(v) : v.toLocaleString('en-US', { useGrouping: false, maximumSignificantDigits: DECIMAL_DIGITS }))
+
+/** 小数の入力の字を数にする。数の形でないか、有効数字が 15 桁を超える(数にすると丸まる)なら undefined(字のまま送り、サーバーが断る = VL23) */
+export function decimalOf(text: string): number | undefined {
+  const t = text.trim()
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return undefined
+  const digits = t.replace(/^-/, '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '')
+  return digits.length <= DECIMAL_DIGITS ? Number(t) : undefined
+}
 
 export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> = { yes: 'あり', no: 'なし', unknown: '不明' }
 
@@ -21,7 +29,7 @@ export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> =
 function inputOf(f: Field, stored: unknown): FieldInput {
   if (isListInput(f)) return Array.isArray(stored) ? (stored as number[]) : []
   if (stored === undefined || stored === null) return ''
-  return String(stored)
+  return typeof stored === 'number' ? numberText(stored) : String(stored)
 }
 
 /** 入力欄の値を API の値にする(空は null = キーを消す)。整数・小数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4・VL23) */
@@ -32,7 +40,7 @@ export function valOf(f: Pick<Field, 'type'>, input: FieldInput): unknown {
     case 'integer':
       return /^-?\d+$/.test(input.trim()) ? Number(input.trim()) : input
     case 'decimal':
-      return DECIMAL_TEXT.test(input.trim()) ? Number(input.trim()) : input
+      return decimalOf(input) ?? input
     case 'rating':
     case 'enum':
       return Number(input)
@@ -93,6 +101,8 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
       return TRISTATE_LABELS[v as keyof typeof TRISTATE_LABELS] ?? String(v)
     case 'date':
       return typeof v === 'string' ? v.replaceAll('-', '/') : String(v)
+    case 'decimal':
+      return typeof v === 'number' ? numberText(v) : String(v)
     case 'enum':
       return (Array.isArray(v) ? v : [v])
         .map((id) => {

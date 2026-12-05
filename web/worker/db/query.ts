@@ -93,9 +93,11 @@ export const termLikeIds = read(
 
 // ---- 検査の読み(テーブル CD) ----
 
-/** 消していないレコードに付いているタグ(条件の選び欄。統合の元と削除したタグは行が残るが出さない = テーブル TG) */
+/** 全部のタグ(名前を引く・条件の選び欄)。used = 消していないレコードに付いている(統合の元と削除したタグは行が残り used = false = テーブル TG) */
 export const allTags = read(
-  'SELECT id, name FROM tag t WHERE EXISTS (SELECT 1 FROM record_tag rt JOIN record r ON r.id = rt.record_id WHERE rt.tag_id = t.id AND r.deleted_at IS NULL) ORDER BY name, id', z.strictObject({ id: z.number(), name: z.string() }))
+  'SELECT id, name, EXISTS (SELECT 1 FROM record_tag rt JOIN record r ON r.id = rt.record_id WHERE rt.tag_id = t.id AND r.deleted_at IS NULL) AS used FROM tag t ORDER BY name, id',
+  z.strictObject({ id: z.number(), name: z.string(), used: z.number().transform((x) => x === 1) }),
+)
 /** 渡したタグの id のうち、あるもの */
 export const existingTagIds = read('SELECT id FROM tag WHERE id IN (SELECT value FROM json_each(?))', idRow, (ids: number[]) => [JSON.stringify(ids)])
 

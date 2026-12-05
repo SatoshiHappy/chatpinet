@@ -2,7 +2,7 @@
 // 当てた絞り込みは URL の ?f= に置く(戻る・開き直しで残る)。条件の形と、どの対象にどの演算子を使えるかの正本は データモデル §2.8・テーブル OT(検査はサーバー)。
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
-import { DECIMAL_TEXT, displayValue, type Field, TRISTATE_LABELS } from './vals'
+import { decimalOf, displayValue, type Field, numberText, TRISTATE_LABELS } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 
 type QueryBody = Body<'POST /api/records/query'>
@@ -10,7 +10,7 @@ type Node = QueryBody['condition']['children'][number]
 /** 葉(グループでない節) */
 export type Leaf = Exclude<Node, { children: unknown }>
 export type Module = Res<'GET /api/modules'>['modules'][number]
-type Tag = Res<'GET /api/tags'>['tags'][number]
+export type Tag = Res<'GET /api/tags'>['tags'][number]
 type SortDirection = NonNullable<QueryBody['sortDirection']>
 
 export type Filter = { moduleId: number | null; leaves: Leaf[]; sortField: string | null; sortDirection: SortDirection }
@@ -107,7 +107,7 @@ export const freshDraft = (t: Target): Draft => ({ key: t.key, op: OPS[t.kind][0
 
 export function draftOf(leaf: Leaf | undefined, targets: readonly Target[]): Draft {
   if (leaf === undefined) return freshDraft(targets[0] ?? TITLE_TARGET)
-  const text = 'value' in leaf ? String(leaf.value) : 'tagId' in leaf ? String(leaf.tagId) : ''
+  const text = 'value' in leaf ? (typeof leaf.value === 'number' ? numberText(leaf.value) : leaf.value) : 'tagId' in leaf ? String(leaf.tagId) : ''
   return { key: targetKeyOf(leaf), op: leaf.op, text, states: leaf.op === 'state' ? [...leaf.states] : [] }
 }
 
@@ -126,8 +126,10 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
     case 'number':
     case 'enum':
       return /^-?\d+$/.test(text) ? ({ op: d.op, field: Number(target.key), value: Number(text) } as Leaf) : undefined
-    case 'decimal':
-      return DECIMAL_TEXT.test(text) ? ({ op: d.op, field: Number(target.key), value: Number(text) } as Leaf) : undefined
+    case 'decimal': {
+      const value = decimalOf(text)
+      return value === undefined ? undefined : ({ op: d.op, field: Number(target.key), value } as Leaf)
+    }
     case 'date':
     case 'day': {
       const field = target.kind === 'day' ? Number(target.key) : target.key
@@ -139,6 +141,9 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
     }
   }
 }
+
+/** 条件の選び欄に出すタグ: 消していないレコードに付いたもの と、直す条件の今のタグ(表 FV の FV7。統合の元と削除したタグは出さない = テーブル TG) */
+export const pickableTags = (tags: readonly Tag[], selected: string) => tags.filter((t) => t.used || String(t.id) === selected)
 
 /** 値を「」で囲まず、比べ方の後に置く対象 */
 const SPACED: ReadonlySet<TargetKind> = new Set(['enum', 'number', 'decimal', 'date', 'day'])

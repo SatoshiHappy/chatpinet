@@ -2,7 +2,7 @@
 // 値の欄は種類で替える(文字・日付・数・評価・選択肢・三値の状態・タグ)。値がそろうまで「足す」は押せない
 import { useState } from 'react'
 import { RATING_MAX } from '../../../shared/field-types'
-import { canEditLeaf, draftOf, freshDraft, leafOf, OPS, STATE_LABELS, TITLE_TARGET, type Draft, type Leaf, type Target } from '../../lib/filter'
+import { canEditLeaf, draftOf, freshDraft, leafOf, OPS, pickableTags, STATE_LABELS, TITLE_TARGET, type Draft, type Leaf, type Tag, type Target } from '../../lib/filter'
 import { useTags } from '../../lib/queries'
 import { archivedLabel } from '../../lib/vals'
 import { InputField, SelectField, StepForm } from './StepForm'
@@ -47,7 +47,7 @@ function ConditionForm({ targets, editing, onDone, onBack }: Props) {
   )
 }
 
-function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draft; setD: (d: Draft) => void; tags: { id: number; name: string }[]; tagsLoading: boolean }) {
+function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draft; setD: (d: Draft) => void; tags: Tag[]; tagsLoading: boolean }) {
   const set = (text: string) => setD({ ...d, text })
   const select = (options: { value: string; label: string }[]) => <SelectField label="値" value={d.text} options={options} onChange={set} placeholder="選んでください" />
   switch (target.kind) {
@@ -66,7 +66,7 @@ function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draf
     case 'enum':
       return select((target.field?.options ?? []).map((o) => ({ value: String(o.id), label: archivedLabel(o) })))
     case 'tag':
-      return tagsLoading ? <p className="hint m-0">読み込み中…</p> : select(tags.map((t) => ({ value: String(t.id), label: t.name })))
+      return tagsLoading ? <p className="hint m-0">読み込み中…</p> : select(pickableTags(tags, d.text).map((t) => ({ value: String(t.id), label: t.name })))
     case 'number':
       if (target.field?.type === 'rating') return select(Array.from({ length: RATING_MAX }, (_, i) => ({ value: String(i + 1), label: '★'.repeat(i + 1) })))
       return <InputField label="値" type="text" inputMode="numeric" value={d.text} onChange={set} />

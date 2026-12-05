@@ -3,18 +3,20 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
+import { tagName } from '../../shared/field-types'
 import { REPLACE, refuse, tool, type Call } from './call'
 import { okBody } from './names'
 
 const tagArg = z.string().describe('タグの今の名前')
 
 export function registerTagTools(server: McpServer, call: Call) {
-  /** レコードに付いているタグの名前 → id。無ければ付いているタグの名前の一覧を付けて断る(MN9) */
-  async function tagIds(...names: string[]): Promise<number[]> {
+  /** タグの名前(前後の空白を除く = VL20)→ id(使っていないタグも引く)。無ければ使っているタグの名前の一覧を付けて断る(MN9) */
+  async function tagIds(...raw: string[]): Promise<number[]> {
     const tags = okBody<Res<'GET /api/tags'>>(null, await call(pathOf('GET /api/tags', {}))).tags
     const byName = new Map(tags.map((t) => [t.name, t.id]))
+    const names = raw.map((n) => tagName(n) ?? n)
     const unknown = [...new Set(names)].filter((n) => !byName.has(n))
-    if (unknown.length > 0) refuse('unknown_tag', { unknown, tags: tags.map((t) => t.name) }, 'tags の名前から選び直す')
+    if (unknown.length > 0) refuse('unknown_tag', { unknown, tags: tags.filter((t) => t.used).map((t) => t.name) }, 'tags の名前から選び直す')
     return names.map((n) => byName.get(n) as number)
   }
   const done = (r: Awaited<ReturnType<Call>>, tag: string) => (okBody<Res<'PATCH /api/tags/:tagId'>>(null, r), { tag })

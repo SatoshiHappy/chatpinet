@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { field } from './field.fixture'
 import { blockGroups, bodyOf, displayValue, formValues, columnValues, listColumns, valOf, widgetColumns, withTag } from './vals'
 
+describe('小数(VL22・VL23 の画面の分)', () => {
+  it('入力欄と表示は指数を使わない字。15 桁を超える字と数でない字は字のまま送り、サーバーが断る', () => {
+    const f = field(1, 'decimal')
+    expect(formValues([f], { vals: { 1: 1e-7 }, notes: {}, refs: [] }).inputs).toEqual({ 1: '0.0000001' })
+    expect(displayValue(f, 123456789.012345)).toBe('123456789.012345')
+    expect(valOf(f, ' -0.5 ')).toBe(-0.5)
+    expect(valOf(f, '0.0000001')).toBe(1e-7)
+    expect(valOf(f, '1.0000000000000001')).toBe('1.0000000000000001')
+    expect(valOf(f, '1e3')).toBe('1e3')
+  })
+})
+
 describe('valOf', () => {
   it('空と空白だけは null(キーを消す)、文字はそのまま(前後の空白を残す)', () => {
     expect(valOf(field(1, 'text'), '')).toBeNull()

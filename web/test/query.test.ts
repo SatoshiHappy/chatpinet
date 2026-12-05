@@ -232,12 +232,17 @@ describe('テーブル OT', () => {
   })
 })
 
-it('GET /api/tags は全部のタグを名前の順で返す(条件の選び欄)', async () => {
+it('GET /api/tags は全部のタグを名前の順で返し、消していないレコードに付いているかを used で返す(条件の選び欄・MCP が名前を引く)', async () => {
   const { moduleId } = await addModule('tags_list')
   await create(moduleId, { title: 'a', tags: ['tl_b', 'tl_a'] })
-  const { tags } = await (await request('/api/tags')).json<{ tags: { id: number; name: string }[] }>()
+  await deleteRecord(await create(moduleId, { title: 'z', tags: ['tl_c'] }))
+  const { tags } = await (await request('/api/tags')).json<{ tags: { id: number; name: string; used: boolean }[] }>()
   const mine = tags.filter((t) => t.name.startsWith('tl_'))
-  expect(mine.map((t) => t.name)).toEqual(['tl_a', 'tl_b'])
+  expect(mine.map((t) => [t.name, t.used])).toEqual([
+    ['tl_a', true],
+    ['tl_b', true],
+    ['tl_c', false],
+  ])
 })
 
 it('日本時間の日の 0 時(0〜99 年を 1900 年代に読まない・0 年の前の日は負の年)', () => {

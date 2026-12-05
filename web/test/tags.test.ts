@@ -13,7 +13,8 @@ const create = async (moduleId: number, title: string, tags: string[]) => {
 const detail = async (id: number) => (await request(`/api/records/${id}`)).json<{ tags: Tag[]; version: number; updatedAt: string }>()
 const tagsOf = async (id: number) => (await detail(id)).tags.map((t) => t.name)
 const tagId = async (recordId: number, name: string) => (await detail(recordId)).tags.find((t) => t.name === name)?.id as number
-const allTags = async () => (await (await request('/api/tags')).json<{ tags: Tag[] }>()).tags
+/** 条件の選び欄に出るタグ(used = 消していないレコードに付いている) */
+const allTags = async () => (await (await request('/api/tags')).json<{ tags: (Tag & { used: boolean })[] }>()).tags.filter((t) => t.used)
 const revisions = async (id: number) =>
   (await (await request(`/api/records/${id}/revisions`)).json<{ revisions: { version: number; action: string; snapshot: { tagIds: number[]; labels?: { tags: Record<string, string> } } }[] }>()).revisions
 const searchIds = async (q: string) => (await (await request(`/api/search?q=${encodeURIComponent(q)}`)).json<{ records: { id: number }[] }>()).records.map((r) => r.id)

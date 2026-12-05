@@ -162,7 +162,8 @@ export function registerRecordTools(server: McpServer, call: Call) {
         requestId: z.string().describe('依頼ごとに重ならない値(1〜100 文字。例: 日時と連番)'),
         records: z
           .array(z.strictObject({ id: recordId, baseVersion, title: z.string().optional(), body: z.string().optional(), values: valuesArg.optional(), notes: notesArg.optional(), tags: tagsArg.optional().describe('タグの名前の全部(置き換える)') }))
-          .describe(`1〜${BULK_MAX} 件`),
+          .refine((rs) => new Set(rs.map((r) => r.id)).size === rs.length, '同じ id は 1 件だけ(同じレコードの直しは 1 件にまとめる)')
+          .describe(`1〜${BULK_MAX} 件。同じ id は 1 件だけ`),
       },
       annotations: { ...REPLACE, idempotentHint: true },
     },

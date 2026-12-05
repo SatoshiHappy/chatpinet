@@ -190,20 +190,19 @@ describe('update_records(テーブル BU を名前で)', () => {
     expect((await ok<Record_>('get_record', { id: o })).values).toEqual({ area: '神田' })
   })
 
-  it('読めない件・名前の断り・API の断りを何件目かで全部返し、何も直さない', async () => {
+  it('読めない件・名前の断り・API の断り(版の違い)を何件目かで全部返し、何も直さない', async () => {
     const { moduleId } = await addModule('mcp_bu_bad', ['area'])
     await addField(moduleId, { name: 'score', type: 'rating' })
     const a = (await ok<Created>('create_record', { module: 'mcp_bu_bad', title: 'a' })).id
+    const b = (await ok<Created>('create_record', { module: 'mcp_bu_bad', title: 'b' })).id
     const names = await refused('update_records', {
       requestId: 'mcp-bu-2',
-      records: [{ id: a, baseVersion: 1, title: 'よい' }, { id: 999_999, baseVersion: 1, title: 'x' }, { id: a, baseVersion: 1, values: { price: 1 } }],
+      records: [{ id: a, baseVersion: 1, title: 'よい' }, { id: 999_999, baseVersion: 1, title: 'x' }, { id: b, baseVersion: 1, values: { price: 1 } }],
     })
     expect(names).toMatchObject({
       error: 'invalid_records',
       detail: { records: [{ index: 1, error: 'not_found' }, { index: 2, error: 'unknown_field', detail: { unknown: ['price'] } }] },
     })
-    const api = await refused('update_records', { requestId: 'mcp-bu-2', records: [{ id: a, baseVersion: 1, title: 'よい' }, { id: a, baseVersion: 1, values: { score: 0 } }] })
-    expect(api).toMatchObject({ error: 'invalid_body' })
     const stale = await refused('update_records', { requestId: 'mcp-bu-2', records: [{ id: a, baseVersion: 5, values: { score: 0 } }] })
     expect(stale).toMatchObject({ error: 'invalid_records', detail: { records: [{ index: 0, error: 'version_conflict' }] } })
     expect((await ok<Record_>('get_record', { id: a })).version).toBe(1)
@@ -223,6 +222,18 @@ describe('タグを直すツール(テーブル TG を名前で)', () => {
     expect((missing.detail as { tags: string[] }).tags).toContain('mcp_tg_b')
     expect((missing.detail as { tags: string[] }).tags).not.toContain('mcp_tg_c')
     expect(await refused('rename_tag', { tag: 'mcp_tg_b', name: 'mcp_tg_c' })).toMatchObject({ error: 'duplicate_name' })
+    // 前後の空白を除いて引き、使っていないタグ(削除した名前)にもまとめられる
+    expect(await ok('rename_tag', { tag: ' mcp_tg_b ', name: 'mcp_tg_d' })).toMatchObject({ tag: 'mcp_tg_d' })
+    expect(await ok('merge_tags', { tag: 'mcp_tg_d', into: 'mcp_tg_c' })).toMatchObject({ tag: 'mcp_tg_c' })
+    expect((await ok<Record_>('get_record', { id: r })).tags).toEqual(['mcp_tg_c'])
+  })
+
+  it('update_records は同じ id を 2 件にすると、何をすればよいかを添えて断る', async () => {
+    await addModule('mcp_bu_dup')
+    const a = (await ok<Created>('create_record', { module: 'mcp_bu_dup', title: 'a' })).id
+    const r = await callTool('update_records', { requestId: 'mcp-bu-dup', records: [{ id: a, baseVersion: 1, title: 'x' }, { id: a, baseVersion: 1, body: 'y' }] })
+    expect(r.isError).toBe(true)
+    expect(JSON.stringify(r)).toContain('1 件にまとめる')
   })
 })
 

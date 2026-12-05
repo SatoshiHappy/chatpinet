@@ -11,6 +11,7 @@ import {
   leafOf,
   leafText,
   OPS,
+  pickableTags,
   queryOfFilter,
   readFilter,
   sortTargetsOf,
@@ -50,7 +51,7 @@ describe('leafText', () => {
     expect(leafText({ op: 'gte', field: 2, value: 4 }, targets, [])).toBe('評価 以上 ★4')
     expect(leafText({ op: 'state', field: 3, states: ['yes', 'blank'] }, targets, [])).toBe('外気浴 が あり・未記入')
     expect(leafText({ op: 'contains', field: 'title', value: 'サウナ' }, targets, [])).toBe('題 が「サウナ」を含む')
-    expect(leafText({ op: 'tag', tagId: 5 }, targets, [{ id: 5, name: '遠征' }])).toBe('タグ「遠征」が付いている')
+    expect(leafText({ op: 'tag', tagId: 5 }, targets, [{ id: 5, name: '遠征', used: true }])).toBe('タグ「遠征」が付いている')
     expect(leafText({ op: 'text', value: '水風呂' }, targets, [])).toBe('どこかに「水風呂」を含む')
   })
   it('今のモジュールに無い対象は「読めない項目」', () => {
@@ -140,6 +141,12 @@ describe('表 FV 条件の値(leafOf)', () => {
     expect(leaf('6', { text: '1.' })).toBeUndefined()
     expect(leaf('6', { text: ' -0.25 ' })).toEqual({ op: 'gte', field: 6, value: -0.25 })
     expect(leaf('6', { op: 'eq', text: '3' })).toEqual({ op: 'eq', field: 6, value: 3 })
+    // 有効数字 15 桁を超える字は丸まるので足せない
+    expect(leaf('6', { text: '1.0000000000000001' })).toBeUndefined()
+    // 指数で書かれた数も、直すときは指数を使わない字で読み込む
+    const d = draftOf({ op: 'gte', field: 6, value: 1e-7 }, targets)
+    expect(d.text).toBe('0.0000001')
+    expect(leafOf(d, t('6'))).toEqual({ op: 'gte', field: 6, value: 1e-7 })
   })
   it('FV11 日付のフィールド: YYYY-MM-DD で 以後・以前・と同じ・と違う', () => {
     expect(OPS[t('7').kind].map((o) => o.op)).toEqual(['gte', 'lte', 'eq', 'ne'])
@@ -149,6 +156,14 @@ describe('表 FV 条件の値(leafOf)', () => {
   it('FV7 タグ: 選んだら 付いている・付いていない', () => {
     expect(leaf('tag', { text: '' })).toBeUndefined()
     expect(leaf('tag', { op: 'not_tag', text: '7' })).toEqual({ op: 'not_tag', tagId: 7 })
+    // 選び欄は消していないレコードに付いたタグと、直す条件の今のタグ(統合の元・削除したタグは出さない)
+    const tags = [
+      { id: 1, name: 'a', used: true },
+      { id: 2, name: 'b', used: false },
+      { id: 3, name: 'c', used: false },
+    ]
+    expect(pickableTags(tags, '').map((t) => t.id)).toEqual([1])
+    expect(pickableTags(tags, '3').map((t) => t.id)).toEqual([1, 3])
   })
   it('FV8 どこかに語を含む: 前後の空白を除いて空でない', () => {
     expect(leaf('words', { text: ' ' })).toBeUndefined()

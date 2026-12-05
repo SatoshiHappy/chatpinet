@@ -72,6 +72,7 @@ describe('表 RF レコードの項目の出し方(fieldCell)', () => {
   })
   it('RF11 小数は数のまま、日付は YYYY/MM/DD(半分)', () => {
     expect(cell(field(6, 'decimal'), 0.5)).toMatchObject({ wide: false, kind: 'text', text: '0.5' })
+    expect(cell(field(6, 'decimal'), 1e-7)).toMatchObject({ text: '0.0000001' })
     expect(cell(field(6, 'date'), '2026-01-02')).toMatchObject({ wide: false, kind: 'text', text: '2026/01/02' })
   })
   it('RF5 評価は星(半分)', () => {

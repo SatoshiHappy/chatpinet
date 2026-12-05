@@ -314,8 +314,8 @@ export const contracts = {
   },
   // テーブル QS(線 2A)。moduleId を省くと横断
   'POST /api/records/query': { body: lineShapes.query.body, response: json(lineShapes.query.response) },
-  // 条件のタグの選び欄(線 2A)。消していないレコードに付いているタグを名前の順で
-  'GET /api/tags': { response: json(z.strictObject({ tags: z.array(tagRef) })) },
+  // 全部のタグを名前の順で(線 2A の条件の選び欄と、MCP が名前を引く)。used = 消していないレコードに付いている(選び欄に出す = テーブル TG)
+  'GET /api/tags': { response: json(z.strictObject({ tags: z.array(tagRef.extend({ used: z.boolean() })) })) },
   // テーブル TG。タグを直す(改名・統合・削除。MCP の rename_tag・merge_tags・delete_tag が呼ぶ)
   'PATCH /api/tags/:tagId': { body: lineShapes.renameTag, response: json(lineShapes.defined) },
   'POST /api/tags/:tagId/merge': { body: lineShapes.mergeTags, response: json(lineShapes.defined) },
