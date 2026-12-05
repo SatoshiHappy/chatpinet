@@ -12,8 +12,12 @@ import type { Row } from './RecordRow'
 export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const client = useQueryClient()
+  // 行が来たら開き、行が無くなったら(消した・一覧が替わった)閉じる
   useEffect(() => {
-    if (row !== null && ref.current?.open === false) ref.current.showModal()
+    const dialog = ref.current
+    if (dialog === null) return
+    if (row !== null && !dialog.open) dialog.showModal()
+    else if (row === null && dialog.open) dialog.close()
   }, [row])
   const close = () => ref.current?.close()
   const remove = useMutation({

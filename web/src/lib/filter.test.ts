@@ -59,6 +59,10 @@ describe('URL と保存条件', () => {
     expect(readFilter('{', 3)).toBeUndefined()
     expect(readFilter('{"l":1,"s":null,"d":"desc"}', 3)).toBeUndefined()
     expect(readFilter(null, 3)).toBeUndefined()
+    // 葉の形でないもの(キーの足りない三値・OR のグループ)
+    expect(readFilter('{"l":[{"op":"state","field":5}],"s":null,"d":"desc"}', 3)).toBeUndefined()
+    expect(readFilter('{"l":[{"op":"or","children":[]}],"s":null,"d":"desc"}', 3)).toBeUndefined()
+    expect(readFilter('{"l":[{"op":"state","field":5,"states":["yes"]},{"op":"tag","tagId":2}],"s":null,"d":"desc"}', 3)?.leaves).toHaveLength(2)
   })
   it('保存条件は根が and で子が葉だけのときだけ条件を読む(OR・入れ子は始めから)', () => {
     const saved = (condition: SavedSearch['condition']) => ({ id: 1, name: 'x', moduleId: 3, condition, sortField: 'title', sortDirection: 'asc', showOnHome: false, homeCount: 5, sortOrder: 0 }) as SavedSearch

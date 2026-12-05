@@ -61,8 +61,21 @@ test('長押し(右クリック)のメニュー: 編集・複製へ移る・確�
   await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 消す`, vals: {} })
 
   await page.goto(`/m/${moduleId}`)
-  await page.getByRole('link', { name: new RegExp(`${word} 残す`) }).click({ button: 'right' })
+  // 指の長押し: 0.5 秒押さえて離すと開き、離して続くクリックでは行を開かず、メニューも閉じない
+  const keepRow = page.getByRole('link', { name: new RegExp(`${word} 残す`) })
+  await keepRow.dispatchEvent('pointerdown', { button: 0, pointerType: 'touch', clientX: 100, clientY: 300 })
   const menu = page.getByRole('dialog', { name: `${word} 残す` })
+  await expect(menu).toBeVisible()
+  await keepRow.evaluate((el) => {
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }))
+    ;(el as HTMLElement).click()
+  })
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
+  await expect(menu).toBeVisible()
+  await menu.getByRole('button', { name: '閉じる' }).click()
+  await expect(menu).toHaveCount(0)
+
+  await keepRow.click({ button: 'right' })
   await menu.getByRole('link', { name: '複製' }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}/new\\?copy=${keep}$`))
   await page.goBack()

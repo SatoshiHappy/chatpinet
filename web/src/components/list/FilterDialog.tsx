@@ -37,7 +37,8 @@ export function FilterButton({ initial }: { initial: Filter }) {
       </button>
       <dialog ref={ref} className="filter-dialog" aria-labelledby="filter-title" onClick={(e) => e.target === e.currentTarget && ref.current?.close()}>
         {/* 開くたびに今の絞り込みから始める */}
-        {open > 0 && <FilterBody key={open} initial={initial} close={() => ref.current?.close()} />}
+        {/* 余白は中の入れ物に持たせる(dialog の余白を押すと外を押したことになって閉じるため) */}
+        <div className="filter-sheet">{open > 0 && <FilterBody key={open} initial={initial} close={() => ref.current?.close()} />}</div>
       </dialog>
     </>
   )
@@ -73,7 +74,9 @@ function FilterBody({ initial, close }: { initial: Filter; close: () => void }) 
     return <ModuleStep modules={shown} current={f.moduleId} onBack={() => setStep({ kind: 'main' })} onDone={(id) => (setF(id === f.moduleId ? f : emptyFilter(id)), setStep({ kind: 'main' }))} />
   }
   if (step.kind === 'save') return <SaveStep filter={f} onBack={() => setStep({ kind: 'main' })} onSaved={(path) => (close(), void navigate(path))} />
-  const sorts = sortTargetsOf(mod)
+  const known = sortTargetsOf(mod)
+  // 今は並べられない対象(廃止したフィールドなど)で並べていたら、そうと分かるように選び欄に出す
+  const sorts = f.sortField === null || known.some((s) => s.key === f.sortField) ? known : [...known, { key: f.sortField, label: '(今は選べない項目)' }]
   return (
     <form
       className="grid gap-3"

@@ -20,6 +20,8 @@ function draftOf(leaf: Leaf | undefined, targets: readonly Target[]): Draft {
 /** 下書きを葉にする(値が足りなければ undefined) */
 function leafOf(d: Draft, target: Target): Leaf | undefined {
   const text = d.text.trim()
+  // 一致(eq・ne)は正規化しない完全一致なので、文字は前後の空白も残して送る(空白だけは送らない)
+  const exact = d.op === 'eq' || d.op === 'ne' ? d.text : text
   switch (target.kind) {
     case 'tristate':
       return d.states.length === 0 ? undefined : { op: 'state', field: Number(target.key), states: d.states }
@@ -34,12 +36,34 @@ function leafOf(d: Draft, target: Target): Leaf | undefined {
       return /^\d{4}-\d{2}-\d{2}$/.test(text) ? ({ op: d.op, field: target.key, value: text } as Leaf) : undefined
     default: {
       const field = target.field === undefined ? target.key : target.field.id
-      return text === '' ? undefined : ({ op: d.op, field, value: text } as Leaf)
+      return text === '' ? undefined : ({ op: d.op, field, value: exact } as Leaf)
     }
   }
 }
 
-export function ConditionStep({ targets, editing, onDone, onBack }: { targets: readonly Target[]; editing: Leaf | undefined; onDone: (leaf: Leaf) => void; onBack: () => void }) {
+type Props = { targets: readonly Target[]; editing: Leaf | undefined; onDone: (leaf: Leaf) => void; onBack: () => void }
+
+export function ConditionStep(props: Props) {
+  const { targets, editing, onBack } = props
+  // 直す条件の項目が今は選べない(廃止したフィールドなど)ときは、題に替えて直さない(外すことだけできる)
+  if (editing !== undefined && !targets.some((t) => t.key === targetKeyOf(editing)))
+    return (
+      <div className="grid gap-3">
+        <h2 id="filter-title" className="m-0 text-head font-bold">
+          条件を直す
+        </h2>
+        <p className="m-0">この条件の項目は今は選べないため、直せません。要らなければ条件の一覧の × で外してください。</p>
+        <div className="flex">
+          <Button variant="text" type="button" onClick={onBack}>
+            戻る
+          </Button>
+        </div>
+      </div>
+    )
+  return <ConditionForm {...props} />
+}
+
+function ConditionForm({ targets, editing, onDone, onBack }: Props) {
   const [d, setD] = useState(() => draftOf(editing, targets))
   const target = targets.find((t) => t.key === d.key) ?? TITLE_TARGET
   const tags = useTags(target.kind === 'tag')

@@ -1,6 +1,6 @@
 import { useParams } from 'react-router'
 import { FilterButton } from '../components/list/FilterDialog'
-import { RecordPages } from '../components/list/RecordPages'
+import { AddButton, RecordPages } from '../components/list/RecordPages'
 import { SavedChips } from '../components/list/SavedChips'
 import { Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
@@ -29,6 +29,12 @@ export function ModulePage() {
         </SearchBox>
       )}
       <SavedChips moduleId={moduleId} state={filter} clearTo={`/m/${moduleId}`} />
+      {/* 条件を読めなくても、追加はできる */}
+      {filter.kind === 'broken' && (
+        <div className="mt-3 mb-2 flex">
+          <AddButton to={`/m/${moduleId}/new`} />
+        </div>
+      )}
       {filter.kind !== 'broken' && (
         <RecordPages
           records={filter.kind === 'none' ? plain : filtered}

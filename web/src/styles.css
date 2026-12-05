@@ -620,7 +620,7 @@ section > h2 {
     inline-size: min(calc(100% - 2rem), 28rem);
     max-block-size: calc(100dvh - 2rem);
     box-sizing: border-box;
-    padding: 1.25rem 1rem 1rem;
+    padding: 0;
     border: 0;
     border-radius: var(--surface-radius);
     background: var(--surface);
@@ -629,6 +629,7 @@ section > h2 {
     overscroll-behavior: contain;
   }
   .filter-dialog::backdrop { background: rgb(0 0 0 / 0.35); overflow: hidden; overscroll-behavior: contain; }
+  .filter-sheet { padding: 1.25rem 1rem 1rem; }
   .filter-dialog label { min-inline-size: 0; }
   .filter-dialog select, .filter-dialog input:not([type='checkbox'], [type='radio']) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
   .pick-button { justify-content: flex-start; gap: 0.5rem; background: var(--surface); color: var(--fg); border: 1.5px solid var(--edge); --btn-shadow: var(--puffy); padding-inline: 0.75rem; }

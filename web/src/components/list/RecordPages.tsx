@@ -5,7 +5,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
 import { listColumns } from '../../lib/vals'
@@ -27,34 +27,52 @@ type Props = {
   empty: string
 }
 
-export function RecordPages({ records, modules, cross, addTo, empty }: Props) {
-  const [menu, setMenu] = useState<Row | null>(null)
-  const rows = records.data?.records ?? []
-  const press = useLongPress((id) => setMenu(rows.find((r) => r.id === id) ?? null))
-  const add = addTo !== undefined && (
+/** 追加のボタン(ページの帯の左。一覧を読めないときも出す) */
+export function AddButton({ to }: { to: string }) {
+  return (
     <Button variant="tonal" asChild>
-      <Link to={addTo}>
+      <Link to={to}>
         <Plus aria-hidden="true" className="size-3.5" strokeWidth={2.6} />
         追加
       </Link>
     </Button>
   )
-  if (records.isPending) return <Loading />
-  if (records.isError) return <p className="error">読み込めませんでした。</p>
-  if (rows.length === 0)
-    return (
-      <>
-        {add && <div className="mt-3 mb-2 flex">{add}</div>}
-        <p className="empty">{empty}</p>
-      </>
-    )
-  const { total } = records.data
+}
+
+export function RecordPages({ records, modules, cross, addTo, empty }: Props) {
+  const [menuId, setMenuId] = useState<number | null>(null)
+  const rows = records.data?.records ?? []
+  // 開いているメニューの行が一覧から消えたら(消した・絞り込みを替えた)、メニューも閉じる
+  const menu = rows.find((r) => r.id === menuId) ?? null
+  const press = useLongPress(setMenuId)
+  // 一覧(URL)が替わったら 1 ページ目から(モジュール・保存条件・絞り込みを替えても同じ画面のまま描き直すため)
+  const { pathname, search } = useLocation()
+  const add = addTo !== undefined && <AddButton to={addTo} />
+  const bar = add && <div className="mt-3 mb-2 flex">{add}</div>
+  const total = records.data?.total
   return (
     <>
-      <Pages rows={rows} modules={modules} cross={cross} add={add} press={press} />
+      {records.isPending ? (
+        <>
+          {bar}
+          <Loading />
+        </>
+      ) : records.isError ? (
+        <>
+          {bar}
+          <p className="error">読み込めませんでした。</p>
+        </>
+      ) : rows.length === 0 ? (
+        <>
+          {bar}
+          <p className="empty">{empty}</p>
+        </>
+      ) : (
+        <Pages key={pathname + search} rows={rows} modules={modules} cross={cross} add={add} press={press} />
+      )}
       {/* 条件で探すは先頭の 200 件まで */}
       {total !== undefined && total > rows.length && <p className="hint text-label">先頭の {rows.length} 件を出しています(全部で {total} 件)。</p>}
-      <RowMenu row={menu} onClose={() => setMenu(null)} />
+      <RowMenu row={menu} onClose={() => setMenuId(null)} />
     </>
   )
 }
@@ -62,23 +80,32 @@ export function RecordPages({ records, modules, cross, addTo, empty }: Props) {
 function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: readonly Module[]; cross: boolean; add: ReactNode; press: ReturnType<typeof useLongPress> }) {
   const track = useRef<HTMLDivElement>(null)
   const pages = toPages(rows)
-  const [page, setPage] = useState(0)
+  const [current, setPage] = useState(0)
+  // 行が減ってページが無くなったら、最後のページを今のページとする
+  const page = Math.min(current, pages.length - 1)
   const [status, setStatus] = useState('')
   const pending = useRef<number | null>(null)
   const byId = new Map(modules.map((m) => [m.id, { module: m, columns: listColumns(m.fields) }]))
 
-  // 行の高さ(画面の大きさが変わるたびに測り直す)
+  // 行の高さ(画面の大きさが変わるたび・画面下部のメニューが後から出たときに測り直す)
   useLayoutEffect(() => {
+    const el = track.current
+    if (el === null) return
     const fit = () => {
-      const el = track.current
-      if (el === null) return
       const bottom = document.querySelector('.bottom-tabs')?.getBoundingClientRect().top ?? innerHeight
       const safeTop = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0
       el.style.setProperty('--rowh', `${rowHeight(bottom - safeTop - GAP)}px`)
     }
     fit()
     addEventListener('resize', fit)
-    return () => removeEventListener('resize', fit)
+    // 画面下部のメニューは自分の行を読み終えてから描かれる(main の隣に足される)
+    const frame = el.closest('main')?.parentElement
+    const watch = new MutationObserver(fit)
+    if (frame) watch.observe(frame, { childList: true })
+    return () => {
+      removeEventListener('resize', fit)
+      watch.disconnect()
+    }
   }, [])
 
   // 今のページを帯の位置から読む(動いている間は印だけ、落ち着いたら読み上げと一覧の頭への戻し)
