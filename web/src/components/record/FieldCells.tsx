@@ -31,7 +31,7 @@ function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: (recordId: number
       )
     case 'stars':
       return (
-        <span className="stars" aria-label={`${c.value} / ${RATING_MAX}`}>
+        <span className="stars" role="img" aria-label={`${c.value} / ${RATING_MAX}`}>
           {'★'.repeat(c.value)}
           <span className="off">{'★'.repeat(Math.max(0, RATING_MAX - c.value))}</span>
         </span>

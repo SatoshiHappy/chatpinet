@@ -8,7 +8,7 @@ export type SwipeTab = { key: string; tab: ReactNode; panel: ReactNode }
 /** 帯の位置から今の板(横の幅で割った位置) */
 const indexAt = (el: HTMLElement) => Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
 
-export function SwipeTabs({ label, items, look }: { label: string; items: readonly SwipeTab[]; look: 'blocks' | 'modules' }) {
+export function SwipeTabs({ label, items, look, list }: { label: string; items: readonly SwipeTab[]; look: 'blocks' | 'modules'; list: boolean }) {
   const id = useId()
   const track = useRef<HTMLDivElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
@@ -19,7 +19,14 @@ export function SwipeTabs({ label, items, look }: { label: string; items: readon
   useEffect(() => {
     const el = track.current
     if (el === null) return
-    const settle = () => setAt(indexAt(el))
+    // 焦点が隠れる板の中にあれば、新しいタブへ移す(inert で焦点を失わない)。選んだタブをタブの列の見える所へ
+    const settle = () => {
+      const i = indexAt(el)
+      setAt(i)
+      const tab = tabs.current[i]
+      tab?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+      if (el.contains(document.activeElement) && !el.children[i]?.contains(document.activeElement)) tab?.focus({ preventScroll: true })
+    }
     let idle: ReturnType<typeof setTimeout> | undefined
     const onIdle = () => {
       clearTimeout(idle)
@@ -48,8 +55,6 @@ export function SwipeTabs({ label, items, look }: { label: string; items: readon
     select(next, true)
   }
   const tabId = (i: number) => `${id}-tab-${i}`
-  // ブロックのタブは 1 つなら列を出さない(表 RT の RT7)。関連のタブはモジュールの名前と件数を見せるので 1 つでも出す(表 RL の RL2)
-  const list = items.length > 1 || look === 'modules'
   return (
     <>
       {list && (

@@ -33,7 +33,7 @@ function PeekBody({ recordId, modules, close }: { recordId: number; modules: rea
   const mod = modules.find((m) => m.id === r?.moduleId)
   const cells = r === undefined || mod === undefined ? [] : listColumns(mod.fields).flatMap((f) => fieldCell(f, r, modules) ?? [])
   return (
-    <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="grid gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]" data-module-color={mod?.color ?? 'unset'}>
       <span aria-hidden="true" className="mx-auto mb-1 h-1.25 w-10 rounded-full bg-border" />
       {record.isPending ? (
         <>

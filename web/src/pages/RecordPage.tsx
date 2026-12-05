@@ -12,7 +12,7 @@ import { Button } from '../components/ui/button'
 import { api, ApiError, errorText } from '../lib/api'
 import { renderMarkdown } from '../lib/markdown'
 import { useModules, useRecord } from '../lib/queries'
-import { recordTabs, relatedTabs, tagPath, updatedText } from '../lib/record-view'
+import { recordTabs, relatedTabs, showsTabList, tagPath, updatedText } from '../lib/record-view'
 import { refreshAfterWrite } from '../lib/refresh'
 import type { Module } from '../lib/filter'
 import type { Res } from '../../shared/contracts'
@@ -73,6 +73,7 @@ function RecordView({ record: r, module: mod, modules }: { record: RecordDetail;
           <SwipeTabs
             label="ブロック"
             look="blocks"
+            list={showsTabList(tabs)}
             items={tabs.map((t) => ({
               key: t.key,
               tab: t.label,
@@ -82,7 +83,7 @@ function RecordView({ record: r, module: mod, modules }: { record: RecordDetail;
         )}
         <Actions record={r} />
       </section>
-      <RelatedBox tabs={relatedTabs(r, modules)} onPeek={setPeek} />
+      <RelatedBox tabs={mod === undefined ? [] : relatedTabs(mod, r, modules)} onPeek={setPeek} />
       <Peek recordId={peek} modules={modules} onClose={() => setPeek(null)} />
     </>
   )

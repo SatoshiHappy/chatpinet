@@ -53,6 +53,7 @@ describe('表 RF レコードの項目の出し方(fieldCell)', () => {
   it('RF1 http:// か https:// で始まり空白の無い字はリンク(1 行)。javascript: や空白を含むものはリンクにしない', () => {
     expect(cell(memo, 'https://example.com/shikiji')).toEqual({ field: memo, wide: true, kind: 'link', href: 'https://example.com/shikiji' })
     expect(cell(memo, 'http://a.example')).toMatchObject({ kind: 'link' })
+    expect(cell(memo, 'HTTPS://A.example')).toMatchObject({ kind: 'link' })
     expect(cell(memo, 'javascript:alert(1)')).toMatchObject({ kind: 'text', wide: false })
     expect(cell(memo, 'https://a.example を見る')).toMatchObject({ kind: 'text' })
   })
@@ -127,31 +128,36 @@ describe('表 RL 関連の箱(relatedTabs)', () => {
   const to = (recordId: number, moduleId: number, deleted = false) => ({ fieldId: 4, recordId, moduleId, title: `R${recordId}`, deleted, vals: {} })
   const by = (recordId: number, moduleId: number, vals: Record<string, unknown> = {}) => ({ fieldId: 30, recordId, moduleId, title: `R${recordId}`, vals })
   it('RL1 つながりが無い(消した指す先だけ)なら箱を出さない', () => {
-    expect(relatedTabs(rec(), [trips])).toEqual([])
-    expect(relatedTabs(rec({ refs: [to(1, 7, true)] }), [trips])).toEqual([])
+    expect(relatedTabs(sauna, rec(), [trips])).toEqual([])
+    expect(relatedTabs(sauna, rec({ refs: [to(1, 7, true)] }), [trips])).toEqual([])
   })
   it('RL2 モジュールごとのタブ(件数 = 行の数)。並びはメニューの順(sort_order・id)', () => {
-    const tabs = relatedTabs(rec({ refs: [to(1, 7)], referencedBy: [by(2, 8), by(3, 7)] }), [trips, books])
+    const tabs = relatedTabs(sauna, rec({ refs: [to(1, 7)], referencedBy: [by(2, 8), by(3, 7)] }), [trips, books])
     expect(tabs.map((t) => [t.label, t.rows.length])).toEqual([
       ['本', 1],
       ['旅行', 2],
     ])
   })
   it('RL3 同じレコードを指し、指されもするなら 1 行', () => {
-    expect(relatedTabs(rec({ refs: [to(1, 7)], referencedBy: [by(1, 7)] }), [trips])[0]?.rows).toHaveLength(1)
+    expect(relatedTabs(sauna, rec({ refs: [to(1, 7)], referencedBy: [by(1, 7)] }), [trips])[0]?.rows).toHaveLength(1)
   })
   it('RL4 消した指す先は関連の箱に出さない', () => {
-    expect(relatedTabs(rec({ refs: [to(1, 7, true), to(2, 7)] }), [trips])[0]?.rows.map((r) => r.recordId)).toEqual([2])
+    expect(relatedTabs(sauna, rec({ refs: [to(1, 7, true), to(2, 7)] }), [trips])[0]?.rows.map((r) => r.recordId)).toEqual([2])
   })
   it('RL5 つながったモジュールが廃止ならタブの名前に「廃止」と添える', () => {
-    expect(relatedTabs(rec({ referencedBy: [by(1, 7)] }), [{ ...trips, archived: true }])[0]?.label).toBe('旅行(廃止)')
+    expect(relatedTabs(sauna, rec({ referencedBy: [by(1, 7)] }), [{ ...trips, archived: true }])[0]?.label).toBe('旅行(廃止)')
   })
   it('RL6 行は題と短い説明(一覧の列の値を表 LV の出す順に先頭から 2 つ「・」でつなぐ。無ければ空)', () => {
-    const tabs = relatedTabs(rec({ referencedBy: [by(1, 7, { 22: '2026-11-22〜23', 21: 1 }), by(2, 7)] }), [trips])
+    const tabs = relatedTabs(sauna, rec({ referencedBy: [by(1, 7, { 22: '2026-11-22〜23', 21: 1 }), by(2, 7)] }), [trips])
     expect(tabs[0]?.rows).toEqual([
       { recordId: 1, title: 'R1', summary: '家族・2026-11-22〜23' },
       { recordId: 2, title: 'R2', summary: '' },
     ])
     expect(summaryOf(undefined, { 22: 'x' })).toBe('')
+  })
+  it('RL7 廃止したフィールドで指す先は関連の箱に出さない(ブロックにも出ない = VS4)', () => {
+    const archived = module(3, [{ ...link, archived: true }])
+    expect(relatedTabs(archived, rec({ refs: [to(1, 7)] }), [trips])).toEqual([])
+    expect(relatedTabs(archived, rec({ refs: [to(1, 7)], referencedBy: [by(2, 7)] }), [trips])[0]?.rows.map((r) => r.recordId)).toEqual([2])
   })
 })

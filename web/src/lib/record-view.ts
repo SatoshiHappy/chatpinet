@@ -19,7 +19,7 @@ export type FieldCell =
 
 /** 長い字(改行がある・この字数より長い)は 1 行に出す(表 RF の RF2) */
 const SHORT_TEXT = 20
-const URL = /^https?:\/\/\S+$/
+const URL_TEXT = /^https?:\/\/\S+$/i
 
 /** 関連の札の題(消した指す先は「削除済み」・指す先のモジュールが廃止なら「廃止」と添える = VS8・VS2) */
 export const refLabel = (r: RefChip) => (r.deleted ? deletedTitle(r.title) : archivedLabel({ label: r.title, archived: r.module?.archived === true }))
@@ -35,7 +35,7 @@ export function fieldCell(field: Field, record: Pick<Detail, 'vals' | 'refs'>, m
   switch (field.type) {
     case 'text': {
       const s = String(v)
-      if (URL.test(s)) return { field, wide: true, kind: 'link', href: s }
+      if (URL_TEXT.test(s)) return { field, wide: true, kind: 'link', href: s }
       return { field, wide: s.includes('\n') || [...s].length > SHORT_TEXT, kind: 'text', text: s }
     }
     case 'rating':
@@ -97,9 +97,10 @@ export function summaryOf(module: Module | undefined, vals: Readonly<Record<stri
     .join('・')
 }
 
-/** 関連の箱のタブ(表 RL)。指す先(消したものを除く)と指す側を、レコードごとに 1 行にまとめてモジュールで分ける。並びはメニューの順 */
-export function relatedTabs(record: Pick<Detail, 'refs' | 'referencedBy'>, modules: readonly Module[]): RelatedTab[] {
-  const links = [...record.refs.filter((r) => !r.deleted), ...record.referencedBy]
+/** 関連の箱のタブ(表 RL)。指す先(消したもの・廃止したフィールドで指すものを除く)と指す側を、レコードごとに 1 行にまとめてモジュールで分ける。並びはメニューの順 */
+export function relatedTabs(module: Pick<Module, 'fields'>, record: Pick<Detail, 'refs' | 'referencedBy'>, modules: readonly Module[]): RelatedTab[] {
+  const shown = new Set(module.fields.filter((f) => !f.archived).map((f) => f.id))
+  const links = [...record.refs.filter((r) => !r.deleted && shown.has(r.fieldId)), ...record.referencedBy]
   const byModule = new Map<number, Map<number, RelatedRow>>()
   for (const l of links) {
     const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow>()

@@ -5,15 +5,18 @@ import Markdown, { type Components, type Options } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 
-/** リンクにしてよい URL(MD3)。ほか(javascript:・data: など)はリンクにしない(MD4) */
-const SAFE = /^(https?:|mailto:)/i
+/** リンクにしてよい URL(MD3)と、同じ本文の中の行き先(GFM の脚注の #…)。ほか(javascript:・data: など)はリンクにしない(MD4) */
+const SAFE = /^(https?:|mailto:|#)/i
 
 /** react-markdown が href・src を渡す前の変換。許さない URL は空にする(下の a・img が字のまま出す) */
 export const safeUrl = (url: string) => (SAFE.test(url.trim()) ? url.trim() : '')
 
 const components: Components = {
-  // 許した URL だけリンク(別のタブで開く)。空なら字のまま
-  a: ({ href, children }: ComponentProps<'a'>) => (href ? createElement('a', { href, target: '_blank', rel: 'noopener noreferrer' }, children) : createElement('span', null, children)),
+  // 許した URL だけリンク(外へは別のタブで開く。本文の中の行き先 #… はその場で)。空なら字のまま
+  a: ({ href, children, id }: ComponentProps<'a'>) => {
+    if (!href) return createElement('span', null, children)
+    return href.startsWith('#') ? createElement('a', { href, id }, children) : createElement('a', { href, target: '_blank', rel: 'noopener noreferrer' }, children)
+  },
   // 画像は読み込まない: 代わりの字(alt か URL)のリンクにする(MD6)
   img: ({ src, alt }: ComponentProps<'img'>) => {
     const text = alt !== undefined && alt !== '' ? `画像: ${alt}` : '画像'

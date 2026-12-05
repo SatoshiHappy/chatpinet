@@ -13,7 +13,10 @@ describe('表 MD メモの Markdown', () => {
   it('MD2 1 つの改行は改行のまま(段落にまとめない)', () => {
     expect(html('1 行目\n2 行目')).toBe('<p>1 行目<br/>\n2 行目</p>')
   })
-  it('MD3 リンク・URL の字(http・https・mailto)はリンクで、別のタブで開く', () => {
+  it('MD3 リンク・URL の字(http・https・mailto)はリンクで、別のタブで開く。脚注は本文の中の行き先(その場で動く)', () => {
+    const note = html('本文[^1]\n\n[^1]: 注')
+    expect(note).toMatch(/<a href="#user-content-fn-1" id="user-content-fnref-1">1<\/a>/)
+    expect(note).toMatch(/<a href="#user-content-fnref-1">↩<\/a>/)
     const out = html('[公式](https://example.com) http://a.example [m](mailto:a@example.com)')
     expect(out).toContain('<a href="https://example.com" target="_blank" rel="noopener noreferrer">公式</a>')
     expect(out).toContain('<a href="http://a.example" target="_blank" rel="noopener noreferrer">http://a.example</a>')
