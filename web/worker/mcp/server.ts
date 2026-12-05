@@ -8,6 +8,7 @@ import { caller, type Call } from './call'
 import { registerDefinitionTools } from './definitions'
 import { registerRecordTools } from './records'
 import { registerSearchTools } from './search'
+import { registerTagTools } from './tags'
 
 /** AI への全体の説明(要求 R9: 既にあるフィールドを使い、勝手に足さない) */
 const INSTRUCTIONS = [
@@ -23,6 +24,7 @@ function buildServer(call: Call) {
   registerDefinitionTools(server, call)
   registerRecordTools(server, call)
   registerSearchTools(server, call)
+  registerTagTools(server, call)
   return server
 }
 

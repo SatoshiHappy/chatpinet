@@ -72,6 +72,12 @@ describe('契約', () => {
     const made = await (await request(`/api/modules/${moduleId}/records/bulk`, json('POST', { requestId: 'contract_all', records: [{ title: 'まとめて', vals: {} }] }))).json<{ records: { id: number }[] }>()
     const one = { id: made.records[0]?.id, baseVersion: 1, title: 'まとめて直す', body: '', vals: {}, notes: {}, tags: [], refs: {} }
     await request('/api/records/bulk-update', json('POST', { requestId: 'contract_all_update', records: [one] }))
+    // タグを直す(テーブル TG)
+    const tagged = await (await request(`/api/modules/${moduleId}/records`, json('POST', { title: 'タグ', vals: {}, tags: ['contract_t1', 'contract_t2'] }))).json<{ id: number }>()
+    const [t1, t2] = (await (await request(`/api/records/${tagged.id}`)).json<{ tags: { id: number }[] }>()).tags
+    await request(`/api/tags/${t1?.id}`, json('PATCH', { name: 'contract_t1x' }))
+    await request(`/api/tags/${t1?.id}/merge`, json('POST', { intoTagId: t2?.id }))
+    await request(`/api/tags/${t2?.id}`, { method: 'DELETE' })
     await request('/api/deleted-records')
     // 非表示(テーブル HD)
     const me = await (await request('/api/me')).json<{ id: number }>()

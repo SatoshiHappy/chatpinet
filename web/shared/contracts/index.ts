@@ -1,7 +1,7 @@
 // API と画面の契約の対応表(基盤 §10)。鍵は「メソッド + パス」(パスの中の値は :名前 で、どれも正の整数の id)。
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
-import { COMMON_ITEM_NAMES, MULTI_MAX } from '../field-types'
+import { COMMON_ITEM_NAMES, MULTI_MAX, tagName } from '../field-types'
 import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
 import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
@@ -264,6 +264,10 @@ export const lineShapes = {
     query: z.strictObject({ moduleId: idParam.optional(), q: searchTerms.optional(), limit: z.string().regex(/^(?:[1-9]|[1-4]\d|50)$/).optional(), offset: z.string().regex(/^\d{1,15}$/).optional() }),
     response: z.strictObject({ total: z.number().int(), records: z.array(z.strictObject({ id, moduleId: id, title: z.string(), deletedAt: iso })) }),
   },
+  /** テーブル TG。PATCH /api/tags/:tagId → 200 defined(名前は前後の空白を除く = VL20) */
+  renameTag: z.strictObject({ name: z.string().refine((s) => tagName(s) !== null, 'タグの名前に使えない').transform((s) => tagName(s) as string) }),
+  /** テーブル TG。POST /api/tags/:tagId/merge → 200 defined(id = 行き先) */
+  mergeTags: z.strictObject({ intoTagId: id }),
   /** 定義を作る・直すの成功の応答 */
   defined: z.strictObject({ id }),
 }
@@ -310,8 +314,12 @@ export const contracts = {
   },
   // テーブル QS(線 2A)。moduleId を省くと横断
   'POST /api/records/query': { body: lineShapes.query.body, response: json(lineShapes.query.response) },
-  // 条件のタグの選び欄(線 2A)。全部のタグを名前の順で
+  // 条件のタグの選び欄(線 2A)。消していないレコードに付いているタグを名前の順で
   'GET /api/tags': { response: json(z.strictObject({ tags: z.array(tagRef) })) },
+  // テーブル TG。タグを直す(改名・統合・削除。MCP の rename_tag・merge_tags・delete_tag が呼ぶ)
+  'PATCH /api/tags/:tagId': { body: lineShapes.renameTag, response: json(lineShapes.defined) },
+  'POST /api/tags/:tagId/merge': { body: lineShapes.mergeTags, response: json(lineShapes.defined) },
+  'DELETE /api/tags/:tagId': { response: json(lineShapes.defined) },
   // テーブル SS(線 2A)。自分の保存条件だけ
   'GET /api/saved-searches': { response: json(lineShapes.savedSearches) },
   'POST /api/saved-searches': { body: lineShapes.newSavedSearch, response: json(lineShapes.defined, 201) },

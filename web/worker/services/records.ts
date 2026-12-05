@@ -166,8 +166,13 @@ export function finishWrite(t: Tx, recordId: number, version: number, action: Re
   // §2 の 10: その時点の名前を写す(後で名前を変えても、履歴は書いた時の名前で読める)
   const labels = snapshotLabels(content, { fields: t.all(fieldsOfModule(rec.module_id)), options: t.all(optionsOfModule(rec.module_id)), tags })
   const snapshot = JSON.stringify({ ...content, labels })
+  t.run(insertRevision({ recordId, version, action, snapshot, userId: actor.userId, via: actor.via, client: actor.client }, now))
+  writeSearch(t, recordId, rec, tags)
+}
+
+/** 検索用の文字列を置き換える(§2 の 13。書いた後と、タグの改名 = テーブル TG の TG4) */
+export function writeSearch(t: Tx, recordId: number, rec: { title: string; body: string }, tags: readonly { name: string }[]) {
   t.run(
-    insertRevision({ recordId, version, action, snapshot, userId: actor.userId, via: actor.via, client: actor.client }, now),
     deleteSearch(recordId),
     insertSearch(
       recordId,
@@ -178,4 +183,17 @@ export function finishWrite(t: Tx, recordId: number, version: number, action: Re
       ),
     ),
   )
+}
+
+/**
+ * 今の内容のまま、タグだけを置き換えて書き直す(テーブル TG の統合・削除)。writeRecord を通す(版・履歴・検索用の文字列を 1 か所に保つ)。
+ * 今の内容は書けた値なので断らない(断れば 500)
+ */
+export function retagRecord(t: Tx, recordId: number, tagNames: (now: readonly { id: number; name: string }[]) => string[], actor: Actor, now: string) {
+  const rec = must(t.first(recordById(recordId)), 'タグの付いたレコード')
+  const refs: Record<string, number[]> = {}
+  for (const r of t.all(refsOf(recordId))) (refs[String(r.field_id)] ??= []).push(r.target_record_id)
+  const input = { title: rec.title, body: rec.body, vals: JSON.parse(rec.vals) as Record<string, unknown>, notes: JSON.parse(rec.notes) as Record<string, unknown>, tags: tagNames(t.all(tagsOf(recordId))), refs }
+  const w = writeRecord(t, { kind: 'update', recordId, baseVersion: rec.version }, input, actor, now)
+  if (!w.ok) throw new Error(`retagRecord: 今の内容が書けない(${w.error})`)
 }

@@ -29,6 +29,9 @@ const TOOLS = {
   create_saved_search: 'add',
   update_saved_search: 'replace',
   delete_saved_search: 'replace',
+  rename_tag: 'replace',
+  merge_tags: 'replace',
+  delete_tag: 'replace',
 } as const
 
 type Created = { id: number; version: number }
@@ -46,7 +49,7 @@ describe('MCP の入口', () => {
   it('POST のほかは 405', async () => {
     expect((await request('/mcp', { method: 'GET', version: null })).status).toBe(405)
   })
-  it('ツールは基盤 §10.1 の 21 個で、annotations は読む・足す・置き換える(create_records・update_records は冪等)', async () => {
+  it('ツールは基盤 §10.1 の 24 個で、annotations は読む・足す・置き換える(create_records・update_records は冪等)', async () => {
     const { result } = await (await rpc('tools/list', {})).json<{ result: { tools: { name: string; annotations?: Record<string, boolean> }[] } }>()
     expect(result.tools.map((t) => t.name).sort()).toEqual(Object.keys(TOOLS).sort())
     for (const t of result.tools) {
@@ -204,6 +207,22 @@ describe('update_records(テーブル BU を名前で)', () => {
     const stale = await refused('update_records', { requestId: 'mcp-bu-2', records: [{ id: a, baseVersion: 5, values: { score: 0 } }] })
     expect(stale).toMatchObject({ error: 'invalid_records', detail: { records: [{ index: 0, error: 'version_conflict' }] } })
     expect((await ok<Record_>('get_record', { id: a })).version).toBe(1)
+  })
+})
+
+describe('タグを直すツール(テーブル TG を名前で)', () => {
+  it('rename_tag・merge_tags・delete_tag は名前で受け、無いタグは使っているタグの名前の一覧を付けて断る(MN9)', async () => {
+    await addModule('mcp_tg')
+    const r = (await ok<Created>('create_record', { module: 'mcp_tg', title: 'a', tags: ['mcp_tg_a', 'mcp_tg_b', 'mcp_tg_c'] })).id
+    expect(await ok('rename_tag', { tag: 'mcp_tg_a', name: 'mcp_tg_x' })).toMatchObject({ tag: 'mcp_tg_x' })
+    expect(await ok('merge_tags', { tag: 'mcp_tg_x', into: 'mcp_tg_b' })).toMatchObject({ tag: 'mcp_tg_b' })
+    expect(await ok('delete_tag', { tag: 'mcp_tg_c' })).toMatchObject({ tag: 'mcp_tg_c' })
+    expect((await ok<Record_>('get_record', { id: r })).tags).toEqual(['mcp_tg_b'])
+    const missing = await refused('rename_tag', { tag: 'mcp_tg_none', name: 'y' })
+    expect(missing).toMatchObject({ error: 'unknown_tag' })
+    expect((missing.detail as { tags: string[] }).tags).toContain('mcp_tg_b')
+    expect((missing.detail as { tags: string[] }).tags).not.toContain('mcp_tg_c')
+    expect(await refused('rename_tag', { tag: 'mcp_tg_b', name: 'mcp_tg_c' })).toMatchObject({ error: 'duplicate_name' })
   })
 })
 
