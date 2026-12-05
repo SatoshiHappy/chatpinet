@@ -1,4 +1,4 @@
-// モジュールの印の線のアイコン(データモデル §2 の 16)。キーは shared/module-looks.ts の一式。型が一式と合わなければ tsc が落とす
+// モジュールのマークの線のアイコン(データモデル §2 の 16)。キーは shared/module-looks.ts の一式。型が一式と合わなければ tsc が落とす
 import {
   BookOpen,
   Briefcase,

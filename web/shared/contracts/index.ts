@@ -45,7 +45,7 @@ const searchTerms = z
   .max(200)
   .refine((q) => splitTerms(q).length <= TERMS_MAX, `${TERMS_MAX} 語まで`)
 const body = z.string().max(100_000)
-/** モジュールの印を書く値(一式のキー・null = 選んでいない に戻す。データモデル §2 の 16) */
+/** モジュールのマークを書く値(一式のキー・null = 選んでいない に戻す。データモデル §2 の 16) */
 const icon = z.enum(MODULE_ICONS).nullable()
 const color = z.enum(MODULE_COLORS).nullable()
 
@@ -85,7 +85,7 @@ const moduleRow = z.strictObject({
   label: z.string(),
   description: z.string(),
   category: z.string(),
-  /** モジュールの印(null = 選んでいない。データモデル §2 の 16)。読むときは文字のまま(一式からキーを消しても読める) */
+  /** モジュールのマーク(null = 選んでいない。データモデル §2 の 16)。読むときは文字のまま(一式からキーを消しても読める) */
   icon: z.string().nullable(),
   color: z.string().nullable(),
   sortOrder: z.number().int(),

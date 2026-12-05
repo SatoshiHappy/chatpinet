@@ -185,7 +185,7 @@ test('VS5 有効な選択肢はフォームの候補に出る', async ({ page, r
 test('VS6 廃止した選択肢は、選んであるときだけ「廃止」と添えて出る', async ({ page, request }) => {
   const moduleId = await addModule(request, `廃止の選択肢 ${Date.now()}`)
   const color = await addField(request, moduleId, { name: 'color', label: '色', type: 'enum', config: { multiple: false }, options: ['赤', '青', '緑'] })
-  const tags = await addField(request, moduleId, { name: 'tags2', label: '印', type: 'enum', config: { multiple: true }, options: ['甲', '乙', '丙'] })
+  const tags = await addField(request, moduleId, { name: 'tags2', label: '目じるし', type: 'enum', config: { multiple: true }, options: ['甲', '乙', '丙'] })
   const opts = (await moduleDef(request, moduleId)).fields.flatMap((f) => f.options)
   const opt = (label: string) => opts.find((o) => o.label === label)?.id ?? 0
   const id = await addRecord(request, moduleId, { title: 'a', vals: { [color]: opt('青'), [tags]: [opt('甲')] } })
@@ -198,7 +198,7 @@ test('VS6 廃止した選択肢は、選んであるときだけ「廃止」と�
   // 選んである廃止の選択肢(青・甲)だけ出る。選んでいない廃止(緑・乙)は出ない
   await expect(page.getByLabel('色', exact).locator('option')).toHaveText(['未記入', '赤', '青(廃止)'])
   await expect(page.getByLabel('色', exact)).toHaveValue(String(opt('青')))
-  await expect(page.getByRole('group', { name: '印' }).getByRole('checkbox')).toHaveCount(2)
+  await expect(page.getByRole('group', { name: '目じるし' }).getByRole('checkbox')).toHaveCount(2)
   await expect(page.getByRole('checkbox', { name: '甲(廃止)' })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: '丙' })).not.toBeChecked()
   // 外しても、保存までは候補に残る(選び直せる)

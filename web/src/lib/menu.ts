@@ -2,7 +2,7 @@
 // (v1 のハンバーガーのドロワーと同じ。カテゴリの並びは、各カテゴリの最初のモジュールの並び = sortOrder の順)
 type MenuModule = { id: number; label: string; category: string; sortOrder: number; archived: boolean }
 
-/** 廃止していない・そのユーザーが非表示にしていないモジュール(テーブル VS の VS2・VS9。メニュー・下のタブ・ホームのウィジェット) */
+/** 廃止していない・そのユーザーが非表示にしていないモジュール(テーブル VS の VS2・VS9。メニュー・フッター・ホームのウィジェット) */
 export const isShownModule = (m: { id: number; archived: boolean }, hidden: ReadonlySet<number>) => !m.archived && !hidden.has(m.id)
 
 export type MenuGroup<M> = { category: string; modules: M[] }

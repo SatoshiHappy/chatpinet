@@ -1,4 +1,4 @@
-// ホームのウィジェット(見た目.md のホーム): リスト名(モジュールの印 + モジュールの色の蛍光ペン)・当たるレコードを 3 件ずつ縦に束ねて横に流す棚・「すべて見る」。
+// ホームのウィジェット(見た目.md のホーム): リスト名(モジュールのマーク + モジュールの色の蛍光ペン)・当たるレコードを 3 件ずつ縦に束ねて横に流す棚・「すべて見る」。
 // 追加と直すは AI からだけ(2026-12-05 利用者)。ごみ箱はホームから外す(保存条件は残す)。並べ替えの間は見出しだけ(つまみは呼び手が渡す)
 import { ChevronRight, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -12,7 +12,7 @@ import { ModuleMark } from './ModuleMark'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
 
-/** 横断のウィジェットの印(灰色の丸に「全」) */
+/** 横断のウィジェットのマーク(灰色の丸に「全」) */
 const ALL = { label: '全', icon: null, color: null }
 
 export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: SavedSearch; module: Module | null; labels: ReadonlyMap<number, string>; grip?: ReactNode; onRemove: () => void }) {

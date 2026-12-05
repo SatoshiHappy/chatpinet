@@ -1,4 +1,4 @@
-// テーブル TB(下のタブ。データモデル §2.18・§2 の 17)と、モジュールの印(§2 の 16。テーブル DF の DF1・DF5)
+// テーブル TB(フッター。データモデル §2.18・§2 の 17)と、モジュールのマーク(§2 の 16。テーブル DF の DF1・DF5)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../shared/module-looks'
 import { addModule, BOB, json, meOf, moduleDef, request, serveTestCerts, userModuleIds } from './helpers'
@@ -71,15 +71,15 @@ describe('テーブル TB', () => {
   })
 })
 
-describe('モジュールの印(データモデル §2 の 16)', () => {
+describe('モジュールのマーク(データモデル §2 の 16)', () => {
   it('DF5 作るときに付けられ・直すで替えられ・null で選んでいない に戻せる・省けば変えない', async () => {
-    const res = await request('/api/modules', json('POST', { name: 'look_a', label: '印', icon: 'flame', color: 'orange' }))
+    const res = await request('/api/modules', json('POST', { name: 'look_a', label: 'マーク', icon: 'flame', color: 'orange' }))
     expect(res.status).toBe(201)
     const { id } = await res.json<{ id: number }>()
     expect(await lookOf(id)).toMatchObject({ icon: 'flame', color: 'orange' })
     expect((await request(`/api/modules/${id}`, json('PATCH', { color: 'teal' }))).status).toBe(200)
     expect(await lookOf(id)).toMatchObject({ icon: 'flame', color: 'teal' })
-    expect((await request(`/api/modules/${id}`, json('PATCH', { icon: null, label: '印2' }))).status).toBe(200)
+    expect((await request(`/api/modules/${id}`, json('PATCH', { icon: null, label: 'マーク2' }))).status).toBe(200)
     expect(await lookOf(id)).toMatchObject({ icon: null, color: 'teal' })
     // 付けずに作れば null
     const { moduleId } = await addModule('look_none')

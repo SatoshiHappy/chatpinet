@@ -1,4 +1,4 @@
-// 下へ読み進める間は上のバーと下のタブを隠し、上へ戻すとすぐ出す(見た目.md のホーム・modern-web-guidance の content-first-noise-reduction)。
+// 下へ読み進める間は上のバーとフッターを隠し、上へ戻すとすぐ出す(見た目.md のホーム・modern-web-guidance の content-first-noise-reduction)。
 // CSS の scroll-state の問い合わせは iPhone の Safari に無いので、小さなスクリプトで向きを見る。隠すのは transform だけ(中身を動かさない)
 import { useEffect, useState } from 'react'
 

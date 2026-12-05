@@ -159,7 +159,7 @@ export function tx<T>(storage: DurableObjectStorage, fn: (db: TxDb) => T extends
   }
 }
 
-/** 入れ子を見つけた: 外の tx に印を残してから投げる(投げた誤りが async の関数の Promise に閉じ込められても、外の tx は callback の後に印を見て戻る) */
+/** 入れ子を見つけた: 外の tx に目じるしを残してから投げる(投げた誤りが async の関数の Promise に閉じ込められても、外の tx は callback の後に目じるしを見て戻る) */
 function nested(message: string): never {
   nestedInThisTx = true
   throw new Error(message)

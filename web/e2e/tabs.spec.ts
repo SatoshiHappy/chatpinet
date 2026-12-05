@@ -1,4 +1,4 @@
-// ホームの共通の段: 下のタブ(データモデル §2 の 17・テーブル TB)とスクロールで隠れる上下の帯(見た目.md のホーム)
+// ホームの共通の段: フッター(データモデル §2 の 17・テーブル TB)とスクロールで隠れる上下の帯(見た目.md のホーム)
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 
@@ -21,14 +21,14 @@ async function setTabs(request: APIRequestContext, moduleIds: number[]) {
 
 test.afterEach(async ({ request }) => setTabs(request, []))
 
-test('下のタブ: 選んだ順に出し、押すと一覧を開いて今のモジュールを示す・レコードと管理の画面には出さない', async ({ page, request }) => {
+test('フッター: 選んだ順に出し、押すと一覧を開いて今のモジュールを示す・レコードと管理の画面には出さない', async ({ page, request }) => {
   const suffix = unique()
   const first = await addModule(request, `タブ一 ${suffix}`, { icon: 'coffee', color: 'teal' })
   const second = await addModule(request, `タブ二 ${suffix}`)
   await setTabs(request, [second, first])
 
   await page.goto('/')
-  const tabs = page.getByRole('navigation', { name: '下のタブ' })
+  const tabs = page.getByRole('navigation', { name: 'フッター' })
   await expect(tabs.getByRole('link')).toHaveText([`タブ二 ${suffix}`, `タブ一 ${suffix}`])
   await expect(tabs.locator('[aria-current]')).toHaveCount(0)
 
@@ -42,18 +42,18 @@ test('下のタブ: 選んだ順に出し、押すと一覧を開いて今のモ
   for (const path of [`/r/${recordId}`, `/admin/m/${first}`, '/settings']) {
     await page.goto(path)
     await expect(page.getByRole('main')).toBeVisible()
-    await expect(page.getByRole('navigation', { name: '下のタブ' })).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'フッター' })).toHaveCount(0)
   }
 })
 
-test('下のタブ: 選んでいなければメニューの順の先頭 5 つまで', async ({ page }) => {
+test('フッター: 選んでいなければメニューの順の先頭 5 つまで', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'メニュー' }).click()
   const menu = page.getByRole('dialog', { name: 'モジュール' })
   await expect(menu.getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
   const inMenu = (await menu.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 5)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('navigation', { name: '下のタブ' }).getByRole('link')).toHaveText(inMenu)
+  await expect(page.getByRole('navigation', { name: 'フッター' }).getByRole('link')).toHaveText(inMenu)
 })
 
 test('下に送ると上下の帯が隠れ、上に戻すと出る', async ({ page, request }) => {
@@ -63,7 +63,7 @@ test('下に送ると上下の帯が隠れ、上に戻すと出る', async ({ pa
   await setTabs(request, [moduleId])
 
   await page.goto(`/m/${moduleId}`)
-  const tabs = page.getByRole('navigation', { name: '下のタブ' })
+  const tabs = page.getByRole('navigation', { name: 'フッター' })
   await expect(page.getByRole('link', { name: `行 29 ${suffix}` })).toBeVisible()
   await expect(tabs).toHaveAttribute('data-hidden', 'false')
   await page.evaluate(() => window.scrollTo(0, 600))

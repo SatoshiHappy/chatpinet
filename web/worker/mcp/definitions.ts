@@ -13,7 +13,7 @@ const moduleArg = z.string().describe('モジュールの name')
 const fieldArg = z.string().describe('フィールドの name')
 const nameArg = z.string().describe('英小文字・数字・_(先頭は英小文字)。後から変えられる')
 const blockArg = z.string().describe('置くブロックの名前(画面の見出し)。無ければ末尾に作る')
-// モジュールの印(データモデル §2 の 16)。AI がモジュールを足すとき、中身に合うものをその場で選んで付ける。null = 選んでいない(灰色の丸に頭文字)に戻す
+// モジュールのマーク(データモデル §2 の 16)。AI がモジュールを足すとき、中身に合うものをその場で選んで付ける。null = 選んでいない(灰色の丸に頭文字)に戻す
 const iconArg = z.enum(MODULE_ICONS).nullable().describe('画面に出す線のアイコン(lucide の名前)')
 const colorArg = z.enum(MODULE_COLORS).nullable().describe('画面に出すモジュールの色')
 

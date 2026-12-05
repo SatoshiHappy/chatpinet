@@ -1,4 +1,4 @@
-// 下のタブ(データモデル §2 の 17)
+// フッター(データモデル §2 の 17)
 import { describe, expect, it } from 'vitest'
 import { tabModules } from './tabs'
 

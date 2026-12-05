@@ -209,13 +209,13 @@ describe('定義のツール', () => {
     ])
   })
 
-  it('モジュールの印(icon・color)を add_module で付け、update_module で替え・null で外す(データモデル §2 の 16)', async () => {
-    expect(await ok('add_module', { name: 'mcp_look', label: '印', icon: 'book-open', color: 'purple' })).toMatchObject({ module: { name: 'mcp_look', icon: 'book-open', color: 'purple' } })
-    // 選んでいない印は出さない(list_modules の量を増やさない)
+  it('モジュールのマーク(icon・color)を add_module で付け、update_module で替え・null で外す(データモデル §2 の 16)', async () => {
+    expect(await ok('add_module', { name: 'mcp_look', label: 'マーク', icon: 'book-open', color: 'purple' })).toMatchObject({ module: { name: 'mcp_look', icon: 'book-open', color: 'purple' } })
+    // 選んでいないマークは出さない(list_modules の量を増やさない)
     const updated = await ok<{ module: Record<string, unknown> }>('update_module', { module: 'mcp_look', color: 'blue', icon: null })
     expect(updated.module).toMatchObject({ color: 'blue' })
     expect(updated.module).not.toHaveProperty('icon')
-    const none = await ok<{ module: Record<string, unknown> }>('add_module', { name: 'mcp_look_none', label: '印なし', icon: null, color: null })
+    const none = await ok<{ module: Record<string, unknown> }>('add_module', { name: 'mcp_look_none', label: 'マークなし', icon: null, color: null })
     expect(none.module).not.toHaveProperty('icon')
     expect(none.module).not.toHaveProperty('color')
     const { modules } = await ok<{ modules: { name: string; icon?: string; color?: string }[] }>('list_modules', {})

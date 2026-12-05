@@ -9,7 +9,7 @@ import { BottomTabs } from './app/BottomTabs'
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
  * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト。
  * tone = 'soft': 上のバーを中身の一番上の薄緑の面(ホームの検索の面)とつなげる。
- * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)は下のタブを出し、下へ読み進める間は上のバーと下のタブを隠す
+ * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)はフッターを出し、下へ読み進める間は上のバーとフッターを隠す
  */
 export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: number | null; tone?: 'soft'; children: ReactNode }) {
   const withTabs = tabs !== undefined

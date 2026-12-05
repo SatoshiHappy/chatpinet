@@ -27,7 +27,7 @@ type QueryBody = Body<'POST /api/records/query'>
 export const useQueryRecords = (body: QueryBody | undefined) =>
   useQuery({ queryKey: ['POST /api/records/query', body], queryFn: () => api('POST /api/records/query', { body: body as QueryBody }), enabled: body !== undefined })
 /**
- * 自分の行(非表示・下のタブ)。me と users を読み終えるまでは pending。
+ * 自分の行(非表示・フッター)。me と users を読み終えるまでは pending。
  * reading = 読み直しの間(古い一覧を読み終えた形で見せない所 = メニューが使う)
  */
 export function useMyUser() {

@@ -113,7 +113,7 @@ export class ChatpinetStore extends DurableObject<Bindings> {
         for (const m of pending) tx(this.ctx.storage, (db) => applyMigration(db, m, nowIso()))
       }
     }
-    // 検索用の文字列(派生の物)の版をそろえる。取り込みの後は印が無いので作り直す
+    // 検索用の文字列(派生の物)の版をそろえる。取り込みの後は目じるしが無いので作り直す
     tx(this.ctx.storage, (db) => {
       if (metaValue(db, SEARCH_VERSION_KEY) === SEARCH_VERSION) return
       rebuildSearch(db)
@@ -140,12 +140,12 @@ export class ChatpinetStore extends DurableObject<Bindings> {
     await this.#finishImport()
   }
 
-  /** 取り込みの後の書き出しと、取り込みファイルをどける(残ると、同じ名前がまっさらに戻ったときに古い記録が黙って戻る)。途中で失敗しても印が残り、次の起動がやり直す */
+  /** 取り込みの後の書き出しと、取り込みファイルをどける(残ると、同じ名前がまっさらに戻ったときに古い記録が黙って戻る)。途中で失敗しても目じるしが残り、次の起動がやり直す */
   async #finishImport() {
     await this.#writeExport()
     const importedAt = must(
       tx(this.ctx.storage, (db) => metaValue(db, AFTER_IMPORT)),
-      '取り込みの tx が印を付けた',
+      '取り込みの tx が目じるしを付けた',
     )
     const fileKey = `imports/${this.#name}.json`
     const obj = await this.env.OPS.get(fileKey)

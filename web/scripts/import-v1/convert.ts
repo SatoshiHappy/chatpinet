@@ -7,7 +7,7 @@
 // - 選択肢の行: v1 の enum の { choices } と、レコードに残っていて今の選択肢に無い値(廃止した選択肢 = §4。archived_at は取り込みの時刻)。
 //   id はフィールドの id の順・並びの順に 1 から振り、created_at・updated_at はフィールドのもの。config は { multiple: false }(v1 は複数を選べない)
 // - 時刻は toISOString の形(新しい方はミリ秒まで持つので、v1 のマイクロ秒は切る)
-// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空・モジュールの印(icon・color)は null(v1 に無い)
+// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空・モジュールのマーク(icon・color)は null(v1 に無い)
 // - 履歴: レコードごとに version 1・import の 1 行(時刻は取り込みの時刻)。id はレコードの id の順に 1 から。レコードの version は 1 にする
 // - 保存条件: 条件木と sort_field の名前を id に直し(enum の値は選択肢の id・タグは id)、API と同じ形(lineShapes.newSavedSearch)とテーブル CD
 //   (worker/services/condition.ts の conditionIssues)を通す。日付の葉と home_count 51 以上は止める(§4)。持ち主は v1 のユーザー名 → メール

@@ -109,7 +109,7 @@ export async function addField(moduleId: number, field: Record<string, unknown>)
   return (await r.json<{ id: number }>()).id
 }
 
-/** モジュールの定義を読む(選択肢の id・モジュールの印を引くのに使う) */
+/** モジュールの定義を読む(選択肢の id・モジュールのマークを引くのに使う) */
 export async function moduleDef(moduleId: number) {
   const res = await request('/api/modules')
   const { modules } = await res.json<{ modules: { id: number; icon: string | null; color: string | null; fields: { id: number; options: { id: number; label: string }[] }[] }[] }>()

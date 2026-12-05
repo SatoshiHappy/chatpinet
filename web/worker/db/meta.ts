@@ -1,4 +1,4 @@
-// 器の印の表(worker/db/store.ts の _chatpinet_meta)のうち、API が読む値
+// 器の目じるしの表(worker/db/store.ts の _chatpinet_meta)のうち、API が読む値
 import { z } from 'zod'
 import { read } from './run'
 

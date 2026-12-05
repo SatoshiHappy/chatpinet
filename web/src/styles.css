@@ -11,7 +11,7 @@
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
   --bg: #ffffff; /* 白(地) */
   --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
-  --soft: #e8f5ec; /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・印 */
+  --soft: #e8f5ec; /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・マーク */
   --fg: #202522; /* 主の字 */
   --muted: #66716a; /* 補助の字 */
   --line: #e5ebe7; /* 区切りの線 */
@@ -433,12 +433,12 @@ section > h2 {
   /* 並べ替えの間は、指がつまみを離れても掴んだ形の矢印を出す */
   html[data-dragging], html[data-dragging] * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 
-  /* 下へ読み進める間は上のバーと下のタブを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
+  /* 下へ読み進める間は上のバーとフッターを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
   .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(100%); }
   .topbar { transition: transform 0.2s; }
   .topbar[data-hidden='true']:not(:focus-within) { transform: translateY(-100%); }
-  /* 下のタブの分だけ中身の下を空け、焦点の要素がタブの下に隠れないようにする */
+  /* フッターの分だけ中身の下を空け、焦点の要素がタブの下に隠れないようにする */
   main[data-tabs] { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
   html:has(main[data-tabs]) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
   @media (prefers-reduced-motion: reduce) {
