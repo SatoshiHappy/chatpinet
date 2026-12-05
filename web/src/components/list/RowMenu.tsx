@@ -2,9 +2,10 @@
 // Esc・外を押す・閉じるで閉じる。同じ操作はレコードの画面の下にもある(キーボードはそちらから)。
 // 削除は確かめてから、一覧で読んだ時のバージョンで消す(読んだ後にほかの人が直していれば断る = データモデル §2 の 12・テーブル DL の DL3。もう消されていたら消せた時と同じ = DL2)。
 // 断られたら、レコードの画面の削除と同じく、今の内容を読み直してから断りを出す(LM8): シートの題を今の題にし、もう一度押すと読み直したバージョンで消す。
-// 読み直した中身はシートが持つ(絞った一覧では直された行が一覧から外れうるので、一覧の行に頼らない)。閉じるときに一覧と、そのレコードの読みを読み直す
+// 読み直した中身はシートが持つ(絞った一覧では直された行が一覧から外れうるので、一覧の行に頼らない)。断ったときに一覧とそのレコードの読みも読み直す。
+// 消している途中にシートを閉じたら、遅れて返った結果ではシートを開き直さない
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError, errorText } from '../../lib/api'
 import { closeDialog } from '../../lib/dialog'
@@ -20,12 +21,15 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
   // 断られた後に読み直した行(題とバージョン)。あれば一覧の行より先に出す
   const [fresh, setFresh] = useState<Row | null>(null)
   const shown = fresh ?? row
+  // シートを閉じるたびに 1 上げる(消すを始めた時と違えば、遅れて返った結果を捨てる)
+  const opened = useRef(0)
   const reload = async (moduleId: number, except?: number) => {
     const { list, query } = refreshAfterWrite(client, moduleId, except)
     await Promise.all([list, query])
   }
   const remove = useMutation({
     mutationFn: async (r: Row) => {
+      const at = opened.current
       try {
         await api('DELETE /api/records/:recordId', { params: { recordId: r.id }, body: { baseVersion: r.version } })
       } catch (e) {
@@ -36,7 +40,8 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
             throw g
           })
           if (now !== null) {
-            setFresh({ ...r, title: now.title, version: now.version })
+            if (opened.current === at) setFresh({ ...r, title: now.title, version: now.version })
+            void reload(r.moduleId)
             throw e
           }
         } else if (!isError(e, 'not_found')) throw e
@@ -56,9 +61,8 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
       open={shown !== null}
       aria-label={shown?.title ?? 'レコード'}
       onClose={() => {
+        opened.current += 1
         remove.reset()
-        // 断られたまま閉じたら、ほかの人の直しを一覧とレコードの読みに出す
-        if (fresh !== null) void reload(fresh.moduleId)
         setFresh(null)
         onClose()
       }}

@@ -10,8 +10,9 @@ import { filterOfState, queryOfState, useSavedFilter } from '../lib/saved-filter
 /** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): 検索 → 保存条件のチップ → ページの帯と 10 件ずつのページ */
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
-  const { module: mod } = useModule(moduleId)
-  const filter = useSavedFilter(moduleId, mod === undefined ? 'loading' : mod.archived ? 'archived' : 'open')
+  const { module: mod, isPending: modulesPending } = useModule(moduleId)
+  // 定義を読めない・そのモジュールが無いときは有効と同じに扱う(一覧の読みが断りを出す。表 FL)
+  const filter = useSavedFilter(moduleId, modulesPending ? 'loading' : mod?.archived === true ? 'archived' : 'open')
   // 保存条件か絞り込みを当てていれば条件で探す(先頭の 200 件)。当てていなければモジュールの全部
   const plain = useRecords(moduleId, filter.kind === 'none')
   const filtered = useQueryRecords(filter.kind === 'none' ? undefined : queryOfState(filter, moduleId))

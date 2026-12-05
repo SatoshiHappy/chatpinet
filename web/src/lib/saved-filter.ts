@@ -10,7 +10,7 @@ const QUERY_LIMIT = 200
 
 export type SavedFilterState = { kind: 'none' } | { kind: 'loading' } | { kind: 'broken' } | { kind: 'on'; saved: SavedSearch } | { kind: 'adhoc'; filter: Filter }
 
-/** 一覧のモジュールの状態(表 FL の列。横断の一覧は open) */
+/** 一覧のモジュールの状態(表 FL の列。横断の一覧と、定義を読めない・そのモジュールが無いときは open) */
 export type ListModule = 'loading' | 'archived' | 'open'
 
 /** ?ss= の保存条件を読む。読み終えるまでは探さない(読む前に全件を出さない)。無い・別のモジュールのもの・読めない ?f= = broken */
