@@ -11,10 +11,12 @@
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
   --bg: #ffffff; /* 白(地) */
   --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
-  --soft: #e8f5ec; /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・マーク */
-  --fg: #202522; /* 主の字 */
-  --muted: #66716a; /* 補助の字 */
-  --line: #e5ebe7; /* 区切りの線 */
+  --soft: #e2f5e9; /* 薄緑: 要点の面・選択中・控えめなボタン・タグ・マーク */
+  --fg: #1d2621; /* 主の字 */
+  --muted: #5e7066; /* 補助の字 */
+  --line: #dcece2; /* 区切りの線 */
+  --edge: #c4e6cf; /* ぷっくりの縁(薄い緑) */
+  --soft-shadow: #a9d8b8; /* ぷっくりの下の影(薄い緑) */
   --line-strong: #8a958e; /* 入力欄の枠 */
   --accent: #246747; /* 緑: 主ボタンの地・緑の字 */
   --accent-fg: #ffffff; /* 主ボタンの上の字 */
@@ -39,6 +41,7 @@
   --color-muted-foreground: var(--muted);
   --color-destructive: var(--danger);
   --color-border: var(--line);
+  --color-edge: var(--edge);
   --color-input: var(--line-strong);
   --color-ring: var(--accent);
   --text-*: initial;
@@ -53,7 +56,7 @@
   --radius-full: calc(infinity * 1px);
   /* ぷっくり(見た目.md の「崩し」の 4): 面・ボタン・入力欄・チップの下の影。押すと沈んで影が消える(動きを減らす設定では影だけ消える) */
   --shadow-*: initial;
-  --shadow-puffy: 0 4px 0 var(--line);
+  --shadow-puffy: 0 4px 0 var(--soft-shadow);
   --shadow-puffy-primary: 0 4px 0 var(--accent-deep);
 }
 /* 部品(data-slot を持つ要素)だけの下地。preflight を入れていないので、ブラウザの既定と今の画面の規則を消す。
@@ -384,16 +387,16 @@ section > h2 {
 
 /* モジュールの色(データモデル §2 の 16。淡い地と濃い字の組。字は地と白に対して 4.5:1 以上 = 見た目.md)。キーは shared/module-looks.ts の一式 */
 @layer components {
-  [data-module-color='orange'] { --mc-bg: #fde8d7; --mc-fg: #8a3b0c; }
-  [data-module-color='blue'] { --mc-bg: #e1ecfa; --mc-fg: #1e4c86; }
-  [data-module-color='red'] { --mc-bg: #fce4e6; --mc-fg: #8e2433; }
-  [data-module-color='teal'] { --mc-bg: #ddf3f1; --mc-fg: #0f5e58; }
-  [data-module-color='purple'] { --mc-bg: #eee6f8; --mc-fg: #5a3488; }
-  [data-module-color='yellow'] { --mc-bg: #fbf1cf; --mc-fg: #6b4f00; }
-  [data-module-color='pink'] { --mc-bg: #fbe3f1; --mc-fg: #8a2361; }
-  [data-module-color='brown'] { --mc-bg: #efe5dc; --mc-fg: #6b4226; }
+  [data-module-color='orange'] { --mc-bg: #fee7de; --mc-fg: #b0450d; }
+  [data-module-color='blue'] { --mc-bg: #e1ebf8; --mc-fg: #316bb0; }
+  [data-module-color='red'] { --mc-bg: #fde4e7; --mc-fg: #b0304a; }
+  [data-module-color='teal'] { --mc-bg: #dcf3f1; --mc-fg: #0e6b74; }
+  [data-module-color='purple'] { --mc-bg: #ebe6fb; --mc-fg: #6250d6; }
+  [data-module-color='yellow'] { --mc-bg: #fdf1cc; --mc-fg: #7d6000; }
+  [data-module-color='pink'] { --mc-bg: #f6e5ec; --mc-fg: #a04a72; }
+  [data-module-color='brown'] { --mc-bg: #f3e8dc; --mc-fg: #88562b; }
   /* 選んでいない = 灰色の丸に頭文字 */
-  [data-module-color='unset'] { --mc-bg: #eceeed; --mc-fg: #5f6862; }
+  [data-module-color='unset'] { --mc-bg: #e9efed; --mc-fg: #5e7066; }
   .module-mark { color: var(--mc-fg); }
   .module-initial { background: var(--mc-bg); }
   .module-initial::before { content: attr(data-initial); }

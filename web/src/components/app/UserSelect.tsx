@@ -17,7 +17,7 @@ export function UserSelect({ users, meId, value, onChange, disabled }: { users: 
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           disabled={disabled}
-          className="h-12 w-full appearance-none rounded-control border-2 border-border bg-background pr-11 pl-4 text-body text-foreground shadow-puffy disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="h-12 w-full appearance-none rounded-control border-2 border-edge bg-background pr-11 pl-4 text-body text-foreground shadow-puffy disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {users.map((u) => (
             <option key={u.id} value={u.id}>

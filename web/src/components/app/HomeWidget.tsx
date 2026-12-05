@@ -18,7 +18,7 @@ const ALL = { label: '全', icon: null, color: null }
 export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: SavedSearch; module: Module | null; labels: ReadonlyMap<number, string>; grip?: ReactNode; onRemove: () => void }) {
   const look = module ?? ALL
   return (
-    <section aria-label={saved.name} data-module-color={look.color ?? 'unset'} className="rounded-surface border-2 border-border bg-background px-3.5 pt-1.5 pb-1 shadow-puffy">
+    <section aria-label={saved.name} data-module-color={look.color ?? 'unset'} className="rounded-surface border-2 border-edge bg-background px-3.5 pt-1.5 pb-1 shadow-puffy">
       <div className="flex min-h-13 items-center gap-1">
         {grip}
         <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">

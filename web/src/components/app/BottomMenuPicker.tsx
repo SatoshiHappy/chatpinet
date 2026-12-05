@@ -16,7 +16,7 @@ import { Button } from '../ui/button'
 import { ModuleMark } from './ModuleMark'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
-const LIST = 'm-0 list-none rounded-control border-2 border-border p-0 shadow-puffy'
+const LIST = 'm-0 list-none rounded-control border-2 border-edge p-0 shadow-puffy'
 
 export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userId: number; hiddenIds: readonly number[]; tabIds: readonly number[]; modules: readonly Module[] }) {
   const save = useUserListSave(userId, 'tabModuleIds')
