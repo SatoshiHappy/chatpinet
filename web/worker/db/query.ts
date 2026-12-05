@@ -22,10 +22,10 @@ const idsRow = z.strictObject({
 export const populationIds = read(
   `SELECT json_group_array(id ORDER BY k IS NULL, CASE WHEN ?5 = 'asc' THEN k END ASC, CASE WHEN ?5 = 'desc' THEN k END DESC, id DESC) AS ids FROM (
   SELECT r.id, CASE ?3 WHEN 'title' THEN r.title WHEN 'created_at' THEN r.created_at WHEN 'updated_at' THEN r.updated_at ELSE json_extract(r.vals, ?4) END AS k
-  FROM record r JOIN module m ON m.id = r.module_id
+  FROM record r
   WHERE r.deleted_at IS NULL
-    AND ((?1 IS NOT NULL AND r.module_id = ?1)
-      OR (?1 IS NULL AND m.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM user_hidden_module h WHERE h.user_id = ?2 AND h.module_id = r.module_id)))
+    AND r.module_id IN (SELECT m.id FROM module m WHERE (?1 IS NOT NULL AND m.id = ?1)
+      OR (?1 IS NULL AND m.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM user_hidden_module h WHERE h.user_id = ?2 AND h.module_id = m.id)))
 )`,
   idsRow,
   (q: { moduleId: number | null; hiddenFor: number | null; sortKey: string; sortPath: string | null; direction: 'asc' | 'desc' }) => [
@@ -39,7 +39,8 @@ export const populationIds = read(
 
 // ---- 葉ごとの文。どれも消していないレコードから当たる id を返す(moduleId = null なら全部のモジュール。母集団との積は呼び手が取る) ----
 
-const SCOPE = 'r.deleted_at IS NULL AND (?1 IS NULL OR r.module_id = ?1)'
+// モジュールは module の表から選んで IN で渡す(「?1 IS NULL OR r.module_id = ?1」と書くと索引を使えず、全部のモジュールの行を読む = 基盤 §12)
+const SCOPE = 'r.deleted_at IS NULL AND r.module_id IN (SELECT id FROM module WHERE ?1 IS NULL OR id = ?1)'
 
 /** フィールドの一致(text・integer・rating・enum)。json_each はスカラーなら 1 行・配列なら要素ごと(enum の multiple は「選んだ中にある」= OT7) */
 export const fieldEqIds = read(

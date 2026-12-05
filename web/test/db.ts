@@ -40,3 +40,17 @@ export async function explainError(sql: string): Promise<string | null> {
     }
   })
 }
+
+/** 文の実行の計画(EXPLAIN QUERY PLAN の detail を「 | 」でつなぐ)。束ねる値は ?1 = first、ほかは null */
+export async function queryPlan(sql: string, first: number | null): Promise<string> {
+  return runInDurableObject(await awake(), (_i, state) => {
+    const numbered = [...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1]))
+    const count = numbered.length > 0 ? Math.max(...numbered) : (sql.match(/\?/g) ?? []).length
+    const binds = Array.from({ length: count }, (_, i) => (i === 0 ? first : null))
+    return state.storage.sql
+      .exec<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...binds)
+      .toArray()
+      .map((r) => r.detail)
+      .join(' | ')
+  })
+}

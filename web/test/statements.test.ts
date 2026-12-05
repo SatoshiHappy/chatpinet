@@ -2,7 +2,7 @@
 // 文の検査: 層(worker/db/)に置いた全部の定数の文を、移行を当てた DO にコンパイルさせ、表・列の名前と値の数の誤りを落とす
 import { describe, expect, it } from 'vitest'
 import { allStatements } from '../worker/db/run'
-import { explainError } from './db'
+import { explainError, queryPlan } from './db'
 
 // 層のファイルを全部読み込む(文はモジュールを読み込んだ時に登録される)
 const modules = import.meta.glob('../worker/db/**/*.ts', { eager: true })
@@ -24,6 +24,17 @@ describe('文の検査', () => {
       if (error) failures.push({ sql, error })
     }
     expect(failures).toEqual([])
+  })
+
+  it('レコードを読む条件で探すの文は、モジュールを渡せばそのモジュールの行だけを索引で読む(ほかのモジュールの行数で遅くならない = 基盤 §12)', async () => {
+    const scoped = allStatements().filter((s) => /FROM record r\b/.test(s) && /\?1/.test(s))
+    expect(scoped.length).toBeGreaterThan(5)
+    const scans: { sql: string; plan: string }[] = []
+    for (const sql of scoped) {
+      const plan = await queryPlan(sql, 1)
+      if (/SCAN r\b/.test(plan)) scans.push({ sql: sql.slice(0, 80), plan })
+    }
+    expect(scans).toEqual([])
   })
 
   it('API の文に PRAGMA defer_foreign_keys を書かない(外部キーの違反が残ったまま確定すると DO が黙って戻す = 基盤 §3)', () => {
