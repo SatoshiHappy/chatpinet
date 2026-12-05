@@ -103,7 +103,7 @@ export const existingTagIds = read('SELECT id FROM tag WHERE id IN (SELECT value
 
 /** 一覧の 1 ページの行(並びは呼び手が ids の順に直す) */
 export const listRowsByIds = read(
-  'SELECT id, module_id, title, vals, version, updated_at FROM record WHERE id IN (SELECT value FROM json_each(?))',
-  z.strictObject({ id: z.number(), module_id: z.number(), title: z.string(), vals: z.string(), version: z.number(), updated_at: z.string() }),
+  'SELECT id, module_id, title, vals, updated_at FROM record WHERE id IN (SELECT value FROM json_each(?))',
+  z.strictObject({ id: z.number(), module_id: z.number(), title: z.string(), vals: z.string(), updated_at: z.string() }),
   (ids: number[]) => [JSON.stringify(ids)],
 )
