@@ -9,7 +9,8 @@ import type { QueryClient } from '@tanstack/react-query'
  */
 export function refreshAfterWrite(client: QueryClient, moduleId: number, except?: number) {
   void client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' })
-  void client.invalidateQueries({ queryKey: ['POST /api/records/query'], refetchType: 'all' })
+  // 条件で探すは出ている画面の分だけ読み直す(出ていない分は古い印だけ付け、次に開いたときに読む)
+  void client.invalidateQueries({ queryKey: ['POST /api/records/query'] })
   return {
     records: client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== except }),
     list: client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', moduleId], refetchType: 'all' }),

@@ -2,17 +2,16 @@ import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { menuGroups } from '../lib/menu'
 import { useHideOnScroll } from '../lib/hide-on-scroll'
-import { useMe, useModules, useUsers } from '../lib/queries'
+import { useModules, useMyUser } from '../lib/queries'
 import { BottomTabs } from './app/BottomTabs'
-import { Brand } from './app/Brand'
 
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
  * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト。
- * brand = ホーム: 題の代わりにロゴと「ChatPinet」(押すとホーム)を出し、上のバーを検索の面と同じ薄緑にする。
+ * tone = 'soft': 上のバーを中身の一番上の薄緑の面(ホームの検索の面)とつなげる。
  * tabs を渡した画面(ホーム = null・モジュールの一覧 = そのモジュールの id)は下のタブを出し、下へ読み進める間は上のバーと下のタブを隠す
  */
-export function Screen({ title, back, tabs, brand = false, children }: { title: string; back?: string; tabs?: number | null; brand?: boolean; children: ReactNode }) {
+export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: number | null; tone?: 'soft'; children: ReactNode }) {
   const withTabs = tabs !== undefined
   const hidden = useHideOnScroll(44) && withTabs
   const drawer = useRef<HTMLDialogElement>(null)
@@ -20,7 +19,7 @@ export function Screen({ title, back, tabs, brand = false, children }: { title: 
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <>
-      <header className="topbar" data-hidden={hidden} data-brand={brand || undefined}>
+      <header className="topbar" data-hidden={hidden} data-tone={tone}>
         <button type="button" className="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
             setMenuOpen(true)
             drawer.current?.showModal()
@@ -33,7 +32,7 @@ export function Screen({ title, back, tabs, brand = false, children }: { title: 
             ‹
           </Link>
         )}
-        <h1>{brand ? <Brand title={title} /> : title}</h1>
+        <h1>{title}</h1>
         <button type="button" className="icon" aria-label="管理と設定" popoverTarget="settings-menu">
           ⚙
         </button>
@@ -77,15 +76,14 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
 
 /** メニューのモジュール。読み込みの間は aria-busy */
 function ModuleList({ onLink }: { onLink: () => void }) {
-  const me = useMe()
-  const users = useUsers()
+  const my = useMyUser()
   const modules = useModules()
-  const loading = modules.isPending || me.isPending || users.isPending
+  const loading = modules.isPending || my.isPending
   // 開くたびに読み直すので、読み直しの間も busy(古い一覧を読み終えた形で見せない)
-  const busy = loading || modules.isFetching || me.isFetching || users.isFetching
+  const busy = loading || modules.isFetching || my.reading
   return (
     <nav aria-label="モジュール" aria-busy={busy} onClick={(e) => (e.target as Element).closest('a') && onLink()}>
-      {loading ? <p className="hint">読み込み中…</p> : modules.isError || me.isError || users.isError ? <p className="error">読み込めませんでした。</p> : <Groups modules={modules.data.modules} hidden={users.data.users.find((u) => u.id === me.data.id)?.hiddenModuleIds ?? []} />}
+      {loading ? <p className="hint">読み込み中…</p> : modules.isError || my.isError ? <p className="error">読み込めませんでした。</p> : <Groups modules={modules.data.modules} hidden={my.hiddenIds} />}
     </nav>
   )
 }

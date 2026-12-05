@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import type { Res } from '../../../shared/contracts'
 import { api } from '../../lib/api'
 import { homeWidgets, moveTo, sortOrderPatches } from '../../lib/home'
+import { labelsById } from '../../lib/menu'
 import type { SavedSearch } from '../../lib/saved-search'
 import { Button } from '../ui/button'
 import { HomeWidget } from './HomeWidget'
@@ -22,7 +23,6 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [announce, setAnnounce] = useState('')
-  const [focusId, setFocusId] = useState<number | null>(null)
   // 指とキーの受け手が今の並びを読む(描くたびに読み直さない。並びを変えるのは apply だけ)
   const orderRef = useRef<number[]>([])
   const apply = (next: number[] | null) => {
@@ -32,14 +32,18 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
   const panels = useRef(new Map<number, HTMLElement>())
   const grips = useRef(new Map<number, HTMLButtonElement>())
 
-  // 動かすと要素を入れ直して焦点が外れることがあるので、動かしたつまみに焦点を戻す
+  // キーで動かすと要素を入れ直して焦点が外れることがあるので、次に描いた後に 1 回だけ、動かしたつまみに焦点を戻す
+  const refocus = useRef<number | null>(null)
   useEffect(() => {
-    if (focusId !== null) grips.current.get(focusId)?.focus()
-  }, [order, focusId])
+    if (refocus.current === null) return
+    grips.current.get(refocus.current)?.focus()
+    refocus.current = null
+  }, [order])
 
   if (widgets.length === 0) return <p className="empty">ホームに出す保存条件はまだありません(AI に頼むと作れます)。</p>
 
   const byId = new Map(widgets.map((w) => [w.saved.id, w]))
+  const labels = labelsById(modules)
   const shown = order === null ? widgets : order.flatMap((id) => byId.get(id) ?? [])
   const nameOf = (id: number) => byId.get(id)?.saved.name ?? ''
   const told = (id: number, list: readonly number[]) => setAnnounce(`${nameOf(id)}を ${list.indexOf(id) + 1} 番目に動かしました`)
@@ -49,10 +53,9 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
     setSaving(true)
     setError('')
     try {
-      for (const p of patches) await api('PATCH /api/saved-searches/:savedSearchId', { params: { savedSearchId: p.id }, body: { sortOrder: p.sortOrder } })
+      await Promise.all(patches.map((p) => api('PATCH /api/saved-searches/:savedSearchId', { params: { savedSearchId: p.id }, body: { sortOrder: p.sortOrder } })))
       await client.invalidateQueries({ queryKey: SAVED_KEY })
       apply(null)
-      setFocusId(null)
     } catch {
       setError('並びを保存できませんでした。もう一度「完了」を押してください。')
       void client.invalidateQueries({ queryKey: SAVED_KEY })
@@ -85,7 +88,7 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
   }
 
   const grab = (e: PointerEvent<HTMLButtonElement>, id: number) => {
-    if (e.button !== 0 || saving) return
+    if (e.button !== 0) return
     e.preventDefault()
     const handle = e.currentTarget
     const pointer = e.pointerId
@@ -126,8 +129,8 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
     e.preventDefault()
     const from = orderRef.current.indexOf(id)
     const next = moveTo(orderRef.current, from, from + (e.key === 'ArrowUp' ? -1 : 1))
+    refocus.current = id
     apply(next)
-    setFocusId(id)
     told(id, next)
   }
 
@@ -145,13 +148,14 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
             <HomeWidget
               saved={s}
               module={module}
-              modules={modules}
+              labels={labels}
               onRemove={() => void remove(s)}
               grip={
                 order === null ? undefined : (
                   <button
                     type="button"
                     data-slot="grip"
+                    disabled={saving}
                     ref={(el) => {
                       if (el) grips.current.set(s.id, el)
                       else grips.current.delete(s.id)

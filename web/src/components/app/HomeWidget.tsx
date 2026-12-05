@@ -6,7 +6,7 @@ import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
 import { queryOf, savedListPath, type SavedSearch } from '../../lib/saved-search'
 import { useQueryRecords } from '../../lib/queries'
-import { rowValues } from '../../lib/vals'
+import { columnValues, widgetColumns } from '../../lib/vals'
 import { Button } from '../ui/button'
 import { ModuleMark } from './ModuleMark'
 
@@ -15,7 +15,7 @@ type Module = Res<'GET /api/modules'>['modules'][number]
 /** 横断のウィジェットの印(灰色の丸に「全」) */
 const ALL = { label: '全', icon: null, color: null }
 
-export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: SavedSearch; module: Module | null; modules: readonly Module[]; grip?: ReactNode; onRemove: () => void }) {
+export function HomeWidget({ saved, module, labels, grip, onRemove }: { saved: SavedSearch; module: Module | null; labels: ReadonlyMap<number, string>; grip?: ReactNode; onRemove: () => void }) {
   const look = module ?? ALL
   return (
     <section aria-label={saved.name} data-module-color={look.color ?? 'unset'} className="rounded-surface border-2 border-border bg-background px-3.5 pt-1.5 pb-1 shadow-puffy">
@@ -36,7 +36,7 @@ export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: 
       </div>
       {grip === undefined && (
         <>
-          <Shelf saved={saved} module={module} modules={modules} />
+          <Shelf saved={saved} module={module} labels={labels} />
           <div className="dotted-top">
             <Link to={savedListPath(saved)} className="inline-flex min-h-11 items-center text-label font-semibold text-primary no-underline">
               すべて見る
@@ -49,17 +49,18 @@ export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: 
 }
 
 /** 当たるレコードの棚(3 件ずつ縦に束ね、束を横にスライドする。1 束ずつ止まる) */
-function Shelf({ saved, module, modules }: { saved: SavedSearch; module: Module | null; modules: readonly Module[] }) {
+function Shelf({ saved, module, labels }: { saved: SavedSearch; module: Module | null; labels: ReadonlyMap<number, string> }) {
+  // homeCount は API と取り込みの両方で 1〜50 に止めてある(データモデル §2.12・§4)
   const result = useQueryRecords(queryOf(saved, saved.homeCount))
   if (result.isPending) return <p className="hint m-0 py-3 text-label">読み込み中…</p>
   if (result.isError) return <p className="error m-0 py-3 text-label">読み込めませんでした。</p>
   if (result.data.records.length === 0) return <p className="empty m-0 py-3 text-label">当たるレコードはありません。</p>
-  const byId = new Map(modules.map((m) => [m.id, m]))
+  const columns = module === null ? [] : widgetColumns(module.fields)
   return (
     <ul aria-label="レコード" className="shelf m-0 list-none p-0">
       {result.data.records.map((r) => {
         // 2 行目 = モジュールのウィジェットは一覧の列の先頭 5 つの値、横断のウィジェットはモジュール名
-        const second = module === null ? (byId.get(r.moduleId)?.label ?? '') : rowValues(module.fields, r.vals).join(' · ')
+        const second = module === null ? (labels.get(r.moduleId) ?? '') : columnValues(columns, r.vals).map((v) => v.text).join(' · ')
         return (
           <li key={r.id} className="min-w-0">
             <Link to={`/r/${r.id}`} className="flex min-h-15 items-center gap-2 py-2 text-foreground no-underline">

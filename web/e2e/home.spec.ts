@@ -49,7 +49,7 @@ test('ウィジェット: 名前・対象のモジュール・新しい順に ho
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}\\?ss=${savedId}$`))
   await expect(page.getByLabel('当てている条件')).toContainText(`条件: 新しい 3 件 ${word}`)
   await expect(page.getByRole('list', { name: 'レコード' }).getByRole('link')).toHaveCount(4)
-  await page.getByRole('link', { name: '外す' }).click()
+  await page.getByLabel('当てている条件').getByRole('link', { name: '外す', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
   await expect(page.getByLabel('当てている条件')).toHaveCount(0)
 

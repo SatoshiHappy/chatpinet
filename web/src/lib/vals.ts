@@ -117,10 +117,10 @@ export const withTag = (tags: readonly string[], raw: string) => {
   return name === '' || tags.includes(name) ? [...tags] : [...tags, name]
 }
 
+/** 行の一覧の列の値(列 = listColumns の結果。値の無い列は飛ばす。関連は一覧の行に値を持たない = データモデル §2 の 6) */
+export const columnValues = (columns: readonly Field[], vals: Readonly<Record<string, unknown>>) =>
+  columns.flatMap((f) => (vals[String(f.id)] === undefined ? [] : [{ field: f, text: displayValue(f, vals[String(f.id)]) }]))
 /** ホームのウィジェットの行の 2 行目に出す一覧の列の数(今は固定。ウィジェットごとに選べるようにするのは後 = 見た目.md のホーム) */
-export const WIDGET_COLUMNS = 5
-/** 一覧の列の先頭 WIDGET_COLUMNS 個の値(値の無い列は飛ばす。名前は添えない) */
-export const rowValues = (fields: readonly Field[], vals: Readonly<Record<string, unknown>>) =>
-  listColumns(fields)
-    .slice(0, WIDGET_COLUMNS)
-    .flatMap((f) => (vals[String(f.id)] === undefined ? [] : [displayValue(f, vals[String(f.id)])]))
+const WIDGET_COLUMNS = 5
+/** ウィジェットの列(一覧の列の先頭 WIDGET_COLUMNS 個) */
+export const widgetColumns = (fields: readonly Field[]) => listColumns(fields).slice(0, WIDGET_COLUMNS)

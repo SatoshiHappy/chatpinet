@@ -11,8 +11,9 @@ export const useModule = (moduleId: number | undefined) => {
   const q = useModules()
   return { ...q, module: moduleId === undefined ? undefined : q.data?.modules.find((m) => m.id === moduleId) }
 }
-export const useRecords = (moduleId: number) =>
-  useQuery({ queryKey: ['GET /api/modules/:moduleId/records', moduleId], queryFn: () => api('GET /api/modules/:moduleId/records', { params: { moduleId } }) })
+/** enabled = false の間は読まない(保存条件を当てた一覧では使わない) */
+export const useRecords = (moduleId: number, enabled = true) =>
+  useQuery({ queryKey: ['GET /api/modules/:moduleId/records', moduleId], queryFn: () => api('GET /api/modules/:moduleId/records', { params: { moduleId } }), enabled })
 export const useRecord = (recordId: number) => useQuery({ queryKey: ['GET /api/records/:recordId', recordId], queryFn: () => api('GET /api/records/:recordId', { params: { recordId } }) })
 export const useSearch = (q: string, moduleId: number | null) =>
   useQuery({
@@ -20,8 +21,24 @@ export const useSearch = (q: string, moduleId: number | null) =>
     queryFn: () => api('GET /api/search', { query: moduleId === null ? { q } : { q, moduleId: String(moduleId) } }),
     enabled: q.trim() !== '',
   })
-export const useSavedSearches = () => useQuery({ queryKey: ['GET /api/saved-searches'], queryFn: () => api('GET /api/saved-searches') })
+export const useSavedSearches = (enabled = true) => useQuery({ queryKey: ['GET /api/saved-searches'], queryFn: () => api('GET /api/saved-searches'), enabled })
 type QueryBody = Body<'POST /api/records/query'>
 /** 条件で探す(鍵の頭は契約の鍵 = レコードを書いた後の読み直しの refreshAfterWrite がまとめて無効にする)。enabled = false の間は探さない */
 export const useQueryRecords = (body: QueryBody | undefined) =>
   useQuery({ queryKey: ['POST /api/records/query', body], queryFn: () => api('POST /api/records/query', { body: body as QueryBody }), enabled: body !== undefined })
+/**
+ * 自分の行(非表示・下のタブ)。me と users を読み終えるまでは pending。
+ * reading = 読み直しの間(古い一覧を読み終えた形で見せない所 = メニューが使う)
+ */
+export function useMyUser() {
+  const me = useMe()
+  const users = useUsers()
+  const user = me.data && users.data ? users.data.users.find((u) => u.id === me.data.id) : undefined
+  return {
+    isPending: me.isPending || users.isPending,
+    isError: me.isError || users.isError,
+    reading: me.isFetching || users.isFetching,
+    hiddenIds: user?.hiddenModuleIds ?? [],
+    tabIds: user?.tabModuleIds ?? [],
+  }
+}

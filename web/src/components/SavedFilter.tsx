@@ -7,9 +7,9 @@ import type { SavedFilterState } from '../lib/saved-filter'
 export function SavedFilterBar({ state, clearTo }: { state: SavedFilterState; clearTo: string }) {
   if (state.kind === 'none' || state.kind === 'loading') return null
   return (
-    <p className="row" aria-label="当てている条件">
+    <div role="group" className="row" aria-label="当てている条件">
       {state.kind === 'on' ? <span>条件: {state.saved.name}</span> : <span className="error">条件を読み込めませんでした。</span>}
       <Link to={clearTo}>外す</Link>
-    </p>
+    </div>
   )
 }

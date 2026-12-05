@@ -67,6 +67,12 @@ describe('sortOrderPatches', () => {
       { id: 3, sortOrder: 2 },
     ])
   })
+  it('並べ替えの間に消えた保存条件は飛ばす', () => {
+    expect(sortOrderPatches(all, [4, 9, 1])).toEqual([
+      { id: 4, sortOrder: 10 },
+      { id: 1, sortOrder: 40 },
+    ])
+  })
   it('動かさなければ何も直さない', () => {
     expect(sortOrderPatches(all, [1, 3, 4])).toEqual([])
   })

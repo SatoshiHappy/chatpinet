@@ -9,7 +9,7 @@ export type SavedFilterState = { kind: 'none' } | { kind: 'loading' } | { kind: 
 export function useSavedFilter(moduleId: number | null): SavedFilterState {
   const [params] = useSearchParams()
   const ss = params.get('ss')
-  const list = useSavedSearches()
+  const list = useSavedSearches(ss !== null)
   if (ss === null) return { kind: 'none' }
   if (list.isPending) return { kind: 'loading' }
   const saved = list.data?.savedSearches.find((s) => String(s.id) === ss)
