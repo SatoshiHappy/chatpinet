@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { field } from './field.fixture'
 import { savedSearch } from './saved-search.fixture'
+import { listPath } from './saved-search'
 import {
   canEditLeaf,
   draftOf,
@@ -87,6 +88,10 @@ describe('表 FA 絞り込みを当てる・表 FL の ?f=', () => {
     expect(filterOfSaved(saved({ op: 'and', children: [leaf] })).leaves).toEqual([leaf])
     expect(filterOfSaved(saved({ op: 'or', children: [leaf] })).leaves).toEqual([])
     expect(filterOfSaved(saved({ op: 'and', children: [{ op: 'or', children: [leaf] }] }))).toMatchObject({ leaves: [], sortField: 'title', sortDirection: 'asc' })
+    // 並びを省いて保存した条件は API が updated_at で返す → 既定(null)にそろえ、条件が空なら ?f= の無い一覧に移る
+    const plain = filterOfSaved(savedSearch({ moduleId: 3, condition: { op: 'and', children: [] }, sortField: 'updated_at', sortDirection: 'desc' }))
+    expect(plain.sortField).toBeNull()
+    expect(filterPath(plain)).toBe(listPath(3))
   })
   it('探す体: 横断は moduleId を省き、並びの既定は省く', () => {
     expect(queryOfFilter(emptyFilter(null), 200)).toEqual({ condition: { op: 'and', children: [] }, sortDirection: 'desc', limit: 200 })
@@ -121,6 +126,9 @@ describe('表 FV 条件の値(leafOf)', () => {
     expect(leaf('2', { text: '1.5' })).toBeUndefined()
     expect(leaf('2', { text: 'a' })).toBeUndefined()
     expect(leaf('2', { op: 'lte', text: '-3' })).toEqual({ op: 'lte', field: 2, value: -3 })
+    // 安全な整数の外は足せない(Infinity は JSON で null になる)
+    expect(leaf('2', { text: '9007199254740992' })).toBeUndefined()
+    expect(leaf('2', { text: '9007199254740991' })).toEqual({ op: 'gte', field: 2, value: 9007199254740991 })
     expect(leaf('3', { text: '4' })).toEqual({ op: 'gte', field: 3, value: 4 })
   })
   it('FV4 選択肢: 選んだら が・でない', () => {
@@ -173,6 +181,10 @@ describe('表 FV 条件の値(leafOf)', () => {
     const gone: Leaf = { op: 'eq', field: 99, value: 1 }
     expect(canEditLeaf(gone, targets)).toBe(false)
     expect(canEditLeaf({ op: 'eq', field: 2, value: 1 }, targets)).toBe(true)
+    // API が受けるが選び欄に無い比べ方(gt・lt)も直せない(別の比べ方で出して黙って変えない)。一覧の文には出す
+    expect(canEditLeaf({ op: 'gt', field: 2, value: 100 }, targets)).toBe(false)
+    expect(leafText({ op: 'gt', field: 2, value: 100 }, targets, [])).toContain('より大きい 100')
+    expect(leafText({ op: 'lt', field: 'created_at', value: '2026-12-05' }, targets, [])).toContain('より前 2026-12-05')
   })
   it('直すときは葉から下書きを作り、同じ葉に戻る', () => {
     const leaves: Leaf[] = [

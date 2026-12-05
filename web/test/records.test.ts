@@ -20,7 +20,7 @@ describe('テーブル RW', () => {
     const res = await update(999_999, { title: 't', body: '', vals: {}, baseVersion: 1 })
     expect(res.status).toBe(404)
   })
-  it('RW3 直す: 版が違う → 409(書かない)', async () => {
+  it('RW3 直す: バージョンが違う → 409(書かない)', async () => {
     const { moduleId } = await addModule('rw2')
     const { id } = await (await create(moduleId, { title: 'a', vals: {} })).json<Written>()
     expect((await update(id, { title: 'b', body: '', vals: {}, baseVersion: 1 })).status).toBe(200)
@@ -29,7 +29,7 @@ describe('テーブル RW', () => {
     expect(await res.json()).toEqual({ error: 'version_conflict' })
     expect((await (await request(`/api/records/${id}`)).json<{ title: string }>()).title).toBe('b')
   })
-  it('RW3 は RW4 より先(版が違い、知らないフィールドもある → 409)', async () => {
+  it('RW3 は RW4 より先(バージョンが違い、知らないフィールドもある → 409)', async () => {
     const { moduleId } = await addModule('rw2b')
     const { id } = await (await create(moduleId, { title: 'a', vals: {} })).json<Written>()
     const res = await update(id, { title: 'b', body: '', vals: { '999999': 'x' }, baseVersion: 2 })

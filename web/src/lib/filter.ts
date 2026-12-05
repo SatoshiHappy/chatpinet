@@ -3,7 +3,7 @@
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
 import { isDay } from '../../shared/field-types'
-import { decimalOf, displayValue, type Field, TRISTATE_LABELS, valueText } from './vals'
+import { decimalOf, displayValue, integerOf, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 
 type QueryBody = Body<'POST /api/records/query'>
@@ -98,8 +98,12 @@ export function targetKeyOf(leaf: Leaf): string {
   return leaf.op === 'text' ? 'words' : 'tag'
 }
 
-/** 直せる葉か(対象が今のモジュールで選べるか。選べなければ外すことだけできる = 表 FV の FV9) */
-export const canEditLeaf = (leaf: Leaf, targets: readonly Target[]) => targets.some((t) => t.key === targetKeyOf(leaf))
+/** 直せる葉か(対象が今のモジュールで選べ、比べ方がその対象の選び欄にあるか。どちらかが無ければ外すことだけできる = 表 FV の FV9。API が受ける gt・lt は選び欄に無い) */
+export const canEditLeaf = (leaf: Leaf, targets: readonly Target[]) =>
+  targets.some((t) => t.key === targetKeyOf(leaf) && OPS[t.kind].some((o) => o.op === leaf.op))
+
+/** 選び欄に無い比べ方の文(AI や前の画面が作った条件を一覧に出すため。日付は前後、数は大小) */
+const OTHER_OPS: Partial<Record<Leaf['op'], [date: string, number: string]>> = { gt: ['より後', 'より大きい'], lt: ['より前', 'より小さい'] }
 
 /** 条件の段の下書き(対象・比べ方・値の欄の字・三値の状態) */
 export type Draft = { key: string; op: Leaf['op']; text: string; states: (keyof typeof STATE_LABELS)[] }
@@ -126,8 +130,10 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
     case 'words':
       return text === '' ? undefined : { op: 'text', value: text }
     case 'number':
-    case 'enum':
-      return /^-?\d+$/.test(text) ? ({ op: d.op, field: Number(target.key), value: Number(text) } as Leaf) : undefined
+    case 'enum': {
+      const value = integerOf(text)
+      return value === undefined ? undefined : ({ op: d.op, field: Number(target.key), value } as Leaf)
+    }
     case 'decimal': {
       const value = decimalOf(text)
       return value === undefined ? undefined : ({ op: d.op, field: Number(target.key), value } as Leaf)
@@ -154,7 +160,9 @@ const SPACED: ReadonlySet<TargetKind> = new Set(['enum', 'number', 'decimal', 'd
 export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly Tag[]): string {
   const target = targets.find((t) => t.key === targetKeyOf(leaf))
   const name = target?.label ?? '(読めない項目)'
-  const op = target === undefined ? undefined : OPS[target.kind].find((o) => o.op === leaf.op)?.label
+  const other = OTHER_OPS[leaf.op]
+  const op =
+    target === undefined ? undefined : (OPS[target.kind].find((o) => o.op === leaf.op)?.label ?? other?.[target.kind === 'date' || target.kind === 'day' ? 0 : 1])
   switch (leaf.op) {
     case 'tag':
     case 'not_tag':
@@ -186,10 +194,11 @@ export const savedOfFilter = (f: Filter) => ({ moduleId: f.moduleId, condition: 
 /** 条件で探す体 */
 export const queryOfFilter = (f: Filter, limit: number): QueryBody => queryOf(savedOfFilter(f), limit)
 
-/** 保存条件から絞り込みを作る(根が and で、子が全部葉のときだけ条件を読む。そうでなければ条件の無い形) */
+/** 保存条件から絞り込みを作る(根が and で、子が全部葉のときだけ条件を読む。そうでなければ条件の無い形)。並びの updated_at は既定(null)にそろえる(保存の API は省いた並びを updated_at で返す) */
 export function filterOfSaved(saved: SavedSearch): Filter {
   const flat = saved.condition.op === 'and' && saved.condition.children.every((c) => !('children' in c))
-  return { moduleId: saved.moduleId, leaves: flat ? (saved.condition.children as Leaf[]) : [], sortField: saved.sortField, sortDirection: saved.sortDirection }
+  const sortField = saved.sortField === 'updated_at' ? null : saved.sortField
+  return { moduleId: saved.moduleId, leaves: flat ? (saved.condition.children as Leaf[]) : [], sortField, sortDirection: saved.sortDirection }
 }
 
 /** 絞り込みを当てた一覧の URL(何も絞らず並びも既定なら ?f= を付けない) */

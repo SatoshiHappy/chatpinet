@@ -1,4 +1,4 @@
-// レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版)が応答から作るもの: 箱の頭(表 RG)・ブロックのタブ(表 RT)・
+// レコードの画面(見た目.md の「画面: 一覧とレコード」)が応答から作るもの: 箱の頭(表 RG)・ブロックのタブ(表 RT)・
 // 項目の出し方(表 RF)・関連の箱(表 RL)。部品はこの関数を呼ぶだけにする(DOM を使わない単体テストで表の各行を通す)
 import type { Res } from '../../shared/contracts'
 import { emptyFilter, filterPath, type Module } from './filter'
@@ -87,20 +87,33 @@ export function summaryOf(columns: readonly Field[], vals: Readonly<Record<strin
     .join('・')
 }
 
-/** 関連の箱のタブ(表 RL)。指す先(消したもの・廃止したフィールドで指すものを除く)と指す側を、レコードごとに 1 行にまとめてモジュールで分ける。並びはメニューの順 */
+/**
+ * 関連の箱のタブ(表 RL)。指す先(消したもの・廃止したフィールドで指すものを除く)と指す側を、レコードごとに 1 行にまとめてモジュールで分ける。並びはメニューの順。
+ * 指す側が廃止したフィールドだけで指していれば、題に「廃止」と添える(RL7・データモデル §2.7 の注)
+ */
 export function relatedTabs(module: Pick<Module, 'fields'>, record: Pick<Detail, 'refs' | 'referencedBy'>, modules: readonly Module[]): RelatedTab[] {
   const shown = new Set(module.fields.filter((f) => !f.archived).map((f) => f.id))
-  const links = [...record.refs.filter((r) => !r.deleted && shown.has(r.fieldId)), ...record.referencedBy]
+  const archivedFields = new Set(modules.flatMap((m) => m.fields.filter((f) => f.archived).map((f) => f.id)))
+  const links = [
+    ...record.refs.filter((r) => !r.deleted && shown.has(r.fieldId)).map((l) => ({ ...l, viaArchived: false })),
+    ...record.referencedBy.map((l) => ({ ...l, viaArchived: archivedFields.has(l.fieldId) })),
+  ]
   // 一覧の列はモジュールごとに 1 回だけ求める
   const columns = new Map(modules.map((m) => [m.id, listColumns(m.fields)]))
-  const byModule = new Map<number, Map<number, RelatedRow>>()
+  const byModule = new Map<number, Map<number, RelatedRow & { archived: boolean }>>()
   for (const l of links) {
-    const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow>()
+    const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow & { archived: boolean }>()
     byModule.set(l.moduleId, rows)
-    if (!rows.has(l.recordId)) rows.set(l.recordId, { recordId: l.recordId, title: l.title, summary: summaryOf(columns.get(l.moduleId) ?? [], l.vals) })
+    const row = rows.get(l.recordId)
+    if (row) row.archived &&= l.viaArchived
+    else rows.set(l.recordId, { recordId: l.recordId, title: l.title, summary: summaryOf(columns.get(l.moduleId) ?? [], l.vals), archived: l.viaArchived })
   }
   return modules
     .filter((m) => byModule.has(m.id))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map((m) => ({ module: m, label: archivedLabel(m), rows: [...(byModule.get(m.id)?.values() ?? [])] }))
+    .map((m) => ({
+      module: m,
+      label: archivedLabel(m),
+      rows: [...(byModule.get(m.id)?.values() ?? [])].map(({ archived, ...r }) => ({ ...r, title: archivedLabel({ label: r.title, archived }) })),
+    }))
 }

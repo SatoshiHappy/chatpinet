@@ -1,5 +1,5 @@
 // タグを直す(テーブル TG。データモデル §2.21)。改名はレコードの内容(タグの id)を変えないので検索用の文字列だけ、
-// 統合と削除はレコードの内容が変わるので retagRecord で書き直す(版・履歴。値の検査は通さない)
+// 統合と削除はレコードの内容が変わるので retagRecord で書き直す(バージョン・履歴。値の検査は通さない)
 import type { ConditionNode } from '../../shared/contracts/condition'
 import { ok, type Tx, type TxResult } from '../db/run'
 import { otherTagNamed, recordIdsWithTag, searchTextsWithTag, renameTag, savedSearchesWithTag, setSavedSearchCondition, tagById } from '../db/tags'

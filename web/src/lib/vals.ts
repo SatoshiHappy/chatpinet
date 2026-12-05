@@ -1,5 +1,5 @@
 // レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
-import { DECIMAL_DIGITS, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
+import { DECIMAL_DIGITS, isDecimal, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
 import type { Res } from '../../shared/contracts'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
@@ -17,12 +17,25 @@ export const numberText = (v: number) => (Number.isInteger(v) ? String(v) : v.to
 /** 値を字にする(数は numberText) */
 export const valueText = (v: unknown) => (typeof v === 'number' ? numberText(v) : String(v))
 
-/** 小数の入力の字を数にする。数の形でないか、有効数字が 15 桁を超える(数にすると丸まる)なら undefined(字のまま送り、サーバーが断る = VL23) */
+/** 整数の入力の字を数にする。整数の形でないか、安全な整数でない(数にすると丸まる・Infinity になる)なら undefined(字のまま送り、サーバーが断る = VL4) */
+export function integerOf(text: string): number | undefined {
+  const t = text.trim()
+  if (!/^-?\d+$/.test(t)) return undefined
+  const n = Number(t)
+  return Number.isSafeInteger(n) ? n : undefined
+}
+
+/**
+ * 小数の入力の字を数にする。数の形でない・有効数字が 15 桁を超える・VL22 の範囲の外(Infinity を含む)・0 でない字が 0 になるなら
+ * undefined(字のまま送り、サーバーが断る = VL23。数にして送ると Infinity が JSON で null になり、値が消える)
+ */
 export function decimalOf(text: string): number | undefined {
   const t = text.trim()
   if (!/^-?\d+(\.\d+)?$/.test(t)) return undefined
   const digits = t.replace(/^-/, '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '')
-  return digits.length <= DECIMAL_DIGITS ? Number(t) : undefined
+  if (digits.length > DECIMAL_DIGITS) return undefined
+  const n = Number(t)
+  return isDecimal(n) && (n !== 0 || digits === '') ? n : undefined
 }
 
 export const TRISTATE_LABELS: Record<(typeof TRISTATE_VALUES)[number], string> = { yes: 'あり', no: 'なし', unknown: '不明' }
@@ -34,13 +47,13 @@ function inputOf(f: Field, stored: unknown): FieldInput {
   return valueText(stored)
 }
 
-/** 入力欄の値を API の値にする(空は null = キーを消す)。整数・小数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4・VL23) */
+/** 入力欄の値を API の値にする(空は null = キーを消す)。整数・小数に読めない文字はそのまま送り、サーバーが断る(テーブル VL の VL4・VL23。integerOf・decimalOf) */
 export function valOf(f: Pick<Field, 'type'>, input: FieldInput): unknown {
   if (Array.isArray(input)) return input
   if (input.trim() === '') return null
   switch (f.type) {
     case 'integer':
-      return /^-?\d+$/.test(input.trim()) ? Number(input.trim()) : input
+      return integerOf(input) ?? input
     case 'decimal':
       return decimalOf(input) ?? input
     case 'rating':

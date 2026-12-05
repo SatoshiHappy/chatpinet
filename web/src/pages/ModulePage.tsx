@@ -17,13 +17,15 @@ export function ModulePage() {
   const filtered = useQueryRecords(filter.kind === 'none' ? undefined : queryOfState(filter, moduleId))
   return (
     <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
-      {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱を出さない */}
+      {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱と保存条件のチップを出さない */}
       {mod?.archived !== true && (
-        <SearchBox moduleId={moduleId}>
-          <FilterButton initial={filterOfState(filter, moduleId)} />
-        </SearchBox>
+        <>
+          <SearchBox moduleId={moduleId}>
+            <FilterButton initial={filterOfState(filter, moduleId)} />
+          </SearchBox>
+          <SavedChips moduleId={moduleId} state={filter} clearTo={`/m/${moduleId}`} />
+        </>
       )}
-      <SavedChips moduleId={moduleId} state={filter} clearTo={`/m/${moduleId}`} />
       {/* 条件を読めなくても、追加はできる */}
       <RecordPages
         records={filter.kind === 'broken' ? undefined : filter.kind === 'none' ? plain : filtered}

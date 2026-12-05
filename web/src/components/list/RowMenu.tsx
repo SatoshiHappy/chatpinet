@@ -1,6 +1,7 @@
 // 行の長押しのメニュー(編集 / 複製 / 削除。見た目.md の「画面: 一覧とレコード」)。下から出るモーダルの dialog。
 // Esc・外を押す・閉じるで閉じる。同じ操作はレコードの画面の下にもある(キーボードはそちらから)。
-// 削除は確かめてから、今のバージョンを読み直して消す(一覧の行はバージョンを持たない。もう消されていたら消せた時と同じ = テーブル DL の DL2)
+// 削除は確かめてから、一覧で読んだ時のバージョンで消す(読んだ後にほかの人が直していれば断る = データモデル §2 の 12・テーブル DL の DL3。もう消されていたら消せた時と同じ = DL2)。
+// 消せた後も断られた後も、今の一覧(モジュールの一覧か、条件で探す一覧 = 保存条件・絞り込み・横断)を読み直し終えてから閉じる・断りを出す(行は読み直した一覧から引くので、もう一度押すと新しいバージョンで消す)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, ApiError, errorText } from '../../lib/api'
@@ -12,16 +13,22 @@ import type { Row } from './RecordRow'
 
 export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void }) {
   const client = useQueryClient()
+  const reload = async (r: Row) => {
+    const { list, query } = refreshAfterWrite(client, r.moduleId, r.id)
+    await Promise.all([list, query])
+  }
   const remove = useMutation({
     mutationFn: async (r: Row) => {
       try {
-        const now = await api('GET /api/records/:recordId', { params: { recordId: r.id } })
-        await api('DELETE /api/records/:recordId', { params: { recordId: r.id }, body: { baseVersion: now.version } })
+        await api('DELETE /api/records/:recordId', { params: { recordId: r.id }, body: { baseVersion: r.version } })
       } catch (e) {
-        if (!(e instanceof ApiError && e.body?.error === 'not_found')) throw e
+        if (!(e instanceof ApiError && e.body?.error === 'not_found')) {
+          if (e instanceof ApiError && e.body?.error === 'version_conflict') await reload(r)
+          throw e
+        }
       }
       client.removeQueries({ queryKey: ['GET /api/records/:recordId', r.id] })
-      await refreshAfterWrite(client, r.moduleId, r.id).list
+      await reload(r)
     },
     // 閉じる(行が無くなればシートが閉じる)
     onSuccess: onClose,

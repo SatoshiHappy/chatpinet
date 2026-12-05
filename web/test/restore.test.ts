@@ -43,13 +43,13 @@ describe('テーブル RS', () => {
     expect(await res.json()).toEqual({ error: 'not_found' })
     expect((await request('/api/records/999999/revisions')).status).toBe(404)
   })
-  it('RS3 戻す先の履歴が無い → 404(版が違っても RS3 が先)', async () => {
+  it('RS3 戻す先の履歴が無い → 404(バージョンが違っても RS3 が先)', async () => {
     const { moduleId } = await addModule('rs3')
     const { id } = await create(moduleId, { title: 'a', vals: {} })
     expect((await restore(id, { version: 2, baseVersion: 1 })).status).toBe(404)
     expect((await restore(id, { version: 2, baseVersion: 9 })).status).toBe(404)
   })
-  it('RS4 版が違う → 409(書かない)', async () => {
+  it('RS4 バージョンが違う → 409(書かない)', async () => {
     const { moduleId } = await addModule('rs4')
     const { id } = await create(moduleId, { title: 'a', vals: {} })
     await update(id, { title: 'b', baseVersion: 1 })
@@ -135,7 +135,7 @@ describe('テーブル RS', () => {
     expect(rec.vals).toEqual({ [m]: 'x', [k]: optionA })
     expect(rec.refs).toEqual([{ fieldId: link, recordId: t1.id, moduleId: target.moduleId, title: '指す先', deleted: true, vals: {} }])
   })
-  it('RS5 今の版に戻しても新しい version になる(履歴を巻き戻さない = §2 の 11)', async () => {
+  it('RS5 今のバージョンに戻しても新しい version になる(履歴を巻き戻さない = §2 の 11)', async () => {
     const { moduleId } = await addModule('rs5_latest')
     const { id } = await create(moduleId, { title: 'a', vals: {} })
     expect(await (await restore(id, { version: 1, baseVersion: 1 })).json()).toEqual({ id, version: 2 })

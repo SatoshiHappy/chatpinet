@@ -1,4 +1,4 @@
-// レコードの画面の中身(見た目.md の「画面: 一覧とレコード」= モック 18 版): 1 つの箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と、
+// レコードの画面の中身(見た目.md の「画面: 一覧とレコード」): 1 つの箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と、
 // 下の関連の箱。ブロックの関連の札・関連の行を押すと のぞき見。補足(notes)と作った日は出さない。見え方はテーブル VS
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useMemo, useState } from 'react'

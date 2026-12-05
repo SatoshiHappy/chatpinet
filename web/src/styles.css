@@ -611,7 +611,7 @@ section > h2 {
   .cond-text { flex: 1; justify-content: flex-start; min-inline-size: 0; padding: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: start; --btn-shadow: none; --btn-press: 0px; }
   .sheet { inset: auto 0 0; inline-size: 100%; max-inline-size: 36rem; max-block-size: 80dvh; margin: 0 auto; border-radius: var(--surface-radius) var(--surface-radius) 0 0; box-shadow: var(--sheet-shadow); }
 
-  /* レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版): 箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と関連の箱 */
+  /* レコードの画面(見た目.md の「画面: 一覧とレコード」): 箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と関連の箱 */
   .rec-box { margin-block: 0.75rem; padding: 0.75rem 0.875rem 0; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); overflow: hidden; }
   .rec-box + .rec-box { margin-block-start: 1rem; }
   /* 題: 太字・モジュールの色の蛍光ペン(字の下 4 分の 1 = 表 RG の RG1) */

@@ -1,4 +1,4 @@
-// 一覧の画面(見た目.md の「画面: 一覧とレコード」= モック 18 版)。表 LP(ページ)・表 LM(長押しのメニュー)の各行を通す。
+// 一覧の画面(見た目.md の「画面: 一覧とレコード」)。表 LP(ページ)・表 LM(長押しのメニュー)の各行を通す。
 // 行の値・絞り込み・チップの規則は lib の単体テスト(表 LV・FL・FA・FV・SC)
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { headers, post, unique } from './helpers'
@@ -250,27 +250,26 @@ test('LM2 LM9 短く押す・動かすとメニューを出さない(押した�
   await expect(page).toHaveURL(new RegExp(`/r/${id}$`))
 })
 
-test('LM8 削除: 読み直した後にほかの人が直していれば断りを出し、消さない', async ({ page, request }) => {
+test('LM8 削除: 一覧を読んだ後にほかの人が直していれば断りを出して消さず、読み直した一覧からもう一度消せる', async ({ page, request }) => {
   const word = `きょうごう${unique()}`
   const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `競合 ${word}` })
   const id = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
-  // バージョンを 2 にしておく(1 つ古い = 1 が送れる版になる。同じ内容の保存は版を上げない = RW8 なので本文を変える)
-  const put = await request.put(`/api/records/${id}`, { headers, data: { title: `${word} 行`, body: '直した', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
-  expect(put.status(), await put.text()).toBe(200)
-  // 読み直しの応答のバージョンを 1 つ古くする(読んだ後にほかの人が直したのと同じ)
-  await page.route(`**/api/records/${id}`, async (route) => {
-    if (route.request().method() !== 'GET') return route.continue()
-    const res = await route.fetch()
-    const body = (await res.json()) as { version: number }
-    await route.fulfill({ response: res, json: { ...body, version: body.version - 1 } })
-  })
   await page.goto(`/m/${moduleId}`)
   const row = page.getByRole('link', { name: new RegExp(`${word} 行`) })
+  await expect(row).toBeVisible()
+  // 一覧を読んだ後にほかの人が直す(同じ内容の保存はバージョンを上げない = RW8 なので本文を変える)
+  const put = await request.put(`/api/records/${id}`, { headers, data: { title: `${word} 行`, body: '直した', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 } })
+  expect(put.status(), await put.text()).toBe(200)
   await row.click({ button: 'right' })
   const menu = page.getByRole('dialog', { name: `${word} 行` })
   page.once('dialog', (d) => void d.accept())
   await menu.getByRole('button', { name: '削除' }).click()
   await expect(menu.getByRole('alert')).toHaveText('ほかの人がちょうど直しました。もう一度お試しください。')
-  await menu.getByRole('button', { name: '閉じる' }).click()
-  await expect(row).toBeVisible()
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
+  // 断りを出す時には一覧を読み直し終えているので、もう一度押すと今のバージョンで消せる
+  page.once('dialog', (d) => void d.accept())
+  await menu.getByRole('button', { name: '削除' }).click()
+  await expect(menu).toBeHidden()
+  await expect(row).toHaveCount(0)
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
 })

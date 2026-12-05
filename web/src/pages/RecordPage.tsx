@@ -1,4 +1,4 @@
-// レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版)。レコードとモジュールを読み、中身は components/record/RecordView
+// レコードの画面(見た目.md の「画面: 一覧とレコード」)。レコードとモジュールを読み、中身は components/record/RecordView
 import { useParams } from 'react-router'
 import { RecordView } from '../components/record/RecordView'
 import { Loading, Screen } from '../components/Shell'

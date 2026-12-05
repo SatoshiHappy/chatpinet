@@ -42,7 +42,7 @@ test('レコードを作る → 見る → 直す → 検索で見つかる', as
   await expect(page.getByRole('link', { name: `サウナしきじ ${suffix}` })).toBeVisible()
 })
 
-test('古い版で直すと断りを出す(テーブル RW の RW3)', async ({ page, request }) => {
+test('古いバージョンで直すと断りを出す(テーブル RW の RW3)', async ({ page, request }) => {
   const suffix = Date.now().toString(36)
   const moduleId = await addModule(request, `e2e_c_${suffix}`, `競合 ${suffix}`, [])
   const headers = { [CONTRACT_VERSION_HEADER]: CONTRACT_VERSION }
@@ -167,8 +167,8 @@ test('削除: 開いた後にほかの人が直していれば断りを出す(�
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: '削除' }).click()
   await expect(page.getByRole('alert')).toContainText('もう一度削除してください')
-  // 断りを出す時には今の内容を読み直し終えている(待たずに読む)
-  await expect(page.getByRole('heading', { name: 'b', exact: true, level: 2 })).toBeVisible()
+  // 断りを出す時には今の内容を読み直し終えている(待たずに読む。レコードの題は箱の見出し = level 2 の先頭)
+  expect(await page.getByRole('heading', { level: 2 }).first().textContent()).toBe('b')
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(200)
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: '削除' }).click()

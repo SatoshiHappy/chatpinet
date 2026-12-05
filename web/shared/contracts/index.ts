@@ -99,7 +99,8 @@ const moduleRow = z.strictObject({
 const tagRef = z.strictObject({ id, name: z.string() })
 const recordSummary = z.strictObject({ id, moduleId: id, title: z.string(), updatedAt: iso })
 /** モジュールのレコードの一覧の 1 行(一覧の列 = list_order のあるフィールドの値を出すため vals を含む = テーブル VS の VS3) */
-const recordListItem = recordSummary.extend({ vals: z.record(z.string(), z.unknown()) })
+/** 一覧の行。version = 長押しのメニューの削除が送る(読んだ時のバージョン = データモデル §2 の 12・見た目.md の表 LM) */
+const recordListItem = recordSummary.extend({ vals: z.record(z.string(), z.unknown()), version: z.number().int() })
 const recordDetail = z.strictObject({
   id,
   moduleId: id,

@@ -1,4 +1,4 @@
-// レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版)の表 RX(タブを替える)・表 PK(のぞき見)。DOM を通さないと確かめられない表
+// レコードの画面(見た目.md の「画面: 一覧とレコード」)の表 RX(タブを替える)・表 PK(のぞき見)。DOM を通さないと確かめられない表
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { headers, post, unique } from './helpers'
 

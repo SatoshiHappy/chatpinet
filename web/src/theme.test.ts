@@ -56,7 +56,9 @@ describe('テーマのコントラスト', () => {
   })
   it.each([...MODULE_COLORS, 'unset'])('モジュールの色 %s の字が地と白に 4.5:1 以上', (name) => {
     const m = moduleColor(name)
-    expect(m, `[data-module-color='${name}']`).not.toBeNull()
+    expect(m, `--mc-${name}-bg・--mc-${name}-fg`).not.toBeNull()
+    // 画面が読むのはセレクターの --mc-bg・--mc-fg なので、そのモジュールの色のトークンの組を(字と地を取り違えずに)指していることも確かめる
+    expect(css, `[data-module-color='${name}']`).toContain(`[data-module-color='${name}'] { --mc-bg: var(--mc-${name}-bg); --mc-fg: var(--mc-${name}-fg); }`)
     expect(contrast(m![2]!, m![1]!)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(m![2]!, tokens.get('bg')!)).toBeGreaterThanOrEqual(4.5)
   })

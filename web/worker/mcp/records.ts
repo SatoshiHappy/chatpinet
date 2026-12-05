@@ -95,7 +95,8 @@ export function registerRecordTools(server: McpServer, call: Call) {
       const body = { requestId, records: records.map((x, i) => ({ title: x.title, body: x.body, tags: x.tags, ...converted[i] })) }
       const r = await call(pathOf('POST /api/modules/:moduleId/records/bulk', { moduleId: m.id }), { method: 'POST', json: body })
       const out = okBody<Res<'POST /api/modules/:moduleId/records/bulk'>>(defs, r)
-      return { records: out.records.map((w, i) => ({ ...w, title: records[i]?.title })) }
+      // 題は API が前後の空白を除いて保存するので、同じ形で返す
+      return { records: out.records.map((w, i) => ({ ...w, title: records[i]?.title.trim() })) }
     }),
   )
 
@@ -162,7 +163,7 @@ export function registerRecordTools(server: McpServer, call: Call) {
   server.registerTool(
     'update_records',
     {
-      description: `レコードを 1〜${BULK_MAX} 件まとめて直す(全部直るか、1 件でも断られれば何も直らない)。各件は update_record と同じ差分(送ったものだけを変える)で、baseVersion にその件を get_record で読んだ version を渡す。件ごとに別のモジュールでよい。requestId は create_records と同じ: 依頼ごとに重ならない値を付け、応答が来ずに送り直すときと、断られた後に直して送り直すときは同じ requestId を付ける。同じ requestId・同じ内容なら前の結果を返す。`,
+      description: `レコードを 1〜${BULK_MAX} 件まとめて直す(全部直るか、1 件でも断られれば何も直らない)。各件は update_record と同じ差分(送ったものだけを変える)で、baseVersion にその件を get_record で読んだ version を渡す。件ごとに別のモジュールでよい。requestId は create_records と同じ: 依頼ごとに重ならない値を付け、応答が来ずに送り直すときと、断られた後に直して送り直すときは同じ requestId を付ける。同じ requestId・同じ内容なら前の結果を返す(内容は今のレコードに差分を合わせた形で比べるので、送り直すまでにその件がほかから直されると duplicate_request、消されると not_found で断る。断りの detail で前の結果を確かめる)。`,
       inputSchema: {
         requestId: z.string().describe('依頼ごとに重ならない値(1〜100 文字。例: 日時と連番)'),
         records: z
@@ -191,7 +192,8 @@ export function registerRecordTools(server: McpServer, call: Call) {
       refuseRecords(refused)
       const r = await call(pathOf('POST /api/records/bulk-update', {}), { method: 'POST', json: { requestId, records: bodies } })
       const out = okBody<Res<'POST /api/records/bulk-update'>>(defs, r)
-      return { records: out.records.map((w, i) => ({ ...w, title: bodies[i]?.title })) }
+      // 題は API が前後の空白を除いて保存するので、同じ形で返す
+      return { records: out.records.map((w, i) => ({ ...w, title: bodies[i]?.title.trim() })) }
     }),
   )
 

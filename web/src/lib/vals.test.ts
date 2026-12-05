@@ -12,6 +12,14 @@ describe('小数(VL22・VL23 の画面の分)', () => {
     expect(valOf(f, '1.0000000000000001')).toBe('1.0000000000000001')
     expect(valOf(f, '1e3')).toBe('1e3')
   })
+  it('範囲の外・Infinity になる字・0 でない字が 0 になる字は字のまま送る(数にすると JSON で null = 値が消える)', () => {
+    const f = field(1, 'decimal')
+    expect(valOf(f, '999999999999999')).toBe(999999999999999)
+    expect(valOf(f, '1000000000000000')).toBe('1000000000000000')
+    expect(valOf(f, '1' + '0'.repeat(309))).toBe('1' + '0'.repeat(309))
+    expect(valOf(f, '0.' + '0'.repeat(323) + '1')).toBe('0.' + '0'.repeat(323) + '1')
+    expect(valOf(f, '0.000')).toBe(0)
+  })
 })
 
 describe('valOf', () => {
@@ -23,6 +31,10 @@ describe('valOf', () => {
   it('整数・評価・選択肢は数にする。整数に読めない文字はそのまま送る(サーバーが断る)', () => {
     expect(valOf(field(1, 'integer'), ' -12 ')).toBe(-12)
     expect(valOf(field(1, 'integer'), '1.5')).toBe('1.5')
+    // 安全な整数の外(丸まる・Infinity が JSON で null になり値が消える)は字のまま送る(VL4)
+    expect(valOf(field(1, 'integer'), '9007199254740991')).toBe(9007199254740991)
+    expect(valOf(field(1, 'integer'), '9007199254740992')).toBe('9007199254740992')
+    expect(valOf(field(1, 'integer'), '1' + '0'.repeat(309))).toBe('1' + '0'.repeat(309))
     expect(valOf(field(1, 'rating'), '3')).toBe(3)
     expect(valOf(field(1, 'enum'), '7')).toBe(7)
     expect(valOf(field(1, 'tristate'), 'unknown')).toBe('unknown')

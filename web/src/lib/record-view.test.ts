@@ -1,4 +1,4 @@
-// レコードの画面(見た目.md の「画面: 一覧とレコード」= モック 18 版)の表 RT・RF・RG・RL
+// レコードの画面(見た目.md の「画面: 一覧とレコード」)の表 RT・RF・RG・RL
 import { describe, expect, it } from 'vitest'
 import { field, module } from './field.fixture'
 import { fieldCell, recordTabs, refLabel, relatedTabs, showsTabList, summaryOf, tagPath, updatedText } from './record-view'
@@ -164,5 +164,11 @@ describe('表 RL 関連の箱(relatedTabs)', () => {
     const archived = module(3, [{ ...link, archived: true }])
     expect(relatedTabs(archived, rec({ refs: [to(1, 7)] }), [trips])).toEqual([])
     expect(relatedTabs(archived, rec({ refs: [to(1, 7)], referencedBy: [by(2, 7)] }), [trips])[0]?.rows.map((r) => r.recordId)).toEqual([2])
+  })
+  it('RL7 指す側は廃止したフィールドで指していても出し、「廃止」と添える(ほかに有効なつながりがあれば添えない)', () => {
+    const via = { ...link, id: 30, archived: true }
+    const memos = module(9, [via], { label: 'メモ', sortOrder: 2 })
+    expect(relatedTabs(sauna, rec({ referencedBy: [by(2, 9)] }), [memos])[0]?.rows.map((r) => r.title)).toEqual(['R2(廃止)'])
+    expect(relatedTabs(sauna, rec({ refs: [to(2, 9)], referencedBy: [by(2, 9)] }), [memos])[0]?.rows.map((r) => r.title)).toEqual(['R2'])
   })
 })

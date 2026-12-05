@@ -69,7 +69,8 @@ function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draf
       return tagsLoading ? <p className="hint m-0">読み込み中…</p> : select(pickableTags(tags, d.text).map((t) => ({ value: String(t.id), label: t.name })))
     case 'number':
       if (target.field?.type === 'rating') return select(Array.from({ length: RATING_MAX }, (_, i) => ({ value: String(i + 1), label: '★'.repeat(i + 1) })))
-      return <InputField label="値" type="text" inputMode="numeric" value={d.text} onChange={set} />
+      // 数字だけのキーボード(inputMode=numeric)は iPhone でマイナスを打てないので、文字のキーボードにする(レコードの入力欄 = FieldInputs と同じ)
+      return <InputField label="値" type="text" value={d.text} onChange={set} />
     case 'date':
     case 'day':
       return <InputField label="日付" type="date" value={d.text} onChange={set} />

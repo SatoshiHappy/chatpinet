@@ -58,7 +58,7 @@ describe('テーブル TG', () => {
     expect(await errorOf(await rename(a, { name: 'tg3_unused' }))).toEqual([409, 'duplicate_name'])
   })
 
-  it('TG4 改名 → 200。版と履歴はそのまま(履歴は書いた時の名前)・検索は新しい名前で当たる・前後の空白を除く・同じ名前は何もしない', async () => {
+  it('TG4 改名 → 200。バージョンと履歴はそのまま(履歴は書いた時の名前)・検索は新しい名前で当たる・前後の空白を除く・同じ名前は何もしない', async () => {
     const { moduleId } = await addModule('tg4')
     const r = await create(moduleId, 'a', ['tg4_old'])
     const gone = await create(moduleId, 'g', ['tg4_old'])
@@ -84,7 +84,7 @@ describe('テーブル TG', () => {
     expect(await errorOf(await merge(a, { intoTagId: a }))).toEqual([400, 'invalid_value'])
   })
 
-  it('TG6 統合 → 200。元が付いた消していないレコードを書き直し(版・履歴・更新日時)、保存条件のタグを行き先に直す。元はタグの一覧に出ない', async () => {
+  it('TG6 統合 → 200。元が付いた消していないレコードを書き直し(バージョン・履歴・更新日時)、保存条件のタグを行き先に直す。元はタグの一覧に出ない', async () => {
     const { moduleId } = await addModule('tg6')
     const r1 = await create(moduleId, 'r1', ['tg6_a'])
     const r2 = await create(moduleId, 'r2', ['tg6_a', 'tg6_b'])
@@ -114,7 +114,7 @@ describe('テーブル TG', () => {
     expect(await searchIds('tg6_b')).toEqual(expect.arrayContaining([r1, r2, r3]))
   })
 
-  it('TG7 削除 → 200。消していないレコードから外して書き直す(版・履歴)。行は残り、同じ名前を書けばまた使う', async () => {
+  it('TG7 削除 → 200。消していないレコードから外して書き直す(バージョン・履歴)。行は残り、同じ名前を書けばまた使う', async () => {
     const { moduleId } = await addModule('tg7')
     const r1 = await create(moduleId, 'r1', ['tg7_a'])
     const r2 = await create(moduleId, 'r2', ['tg7_a', 'tg7_b'])
@@ -129,6 +129,11 @@ describe('テーブル TG', () => {
     ])
     expect((await allTags()).map((t) => t.name).filter((n) => n.startsWith('tg7_'))).toEqual(['tg7_b'])
     expect(await searchIds('tg7_a')).toEqual([])
+    // 保存条件は直さない: 付いている(tag)は何にも当たらず、付いていない(not_tag)は母集団の全部に当たる(§2.8 の補集合)
+    const ids = async (op: 'tag' | 'not_tag') =>
+      (await (await request('/api/records/query', json('POST', { moduleId, condition: { op: 'and', children: [{ op, tagId: a }] } }))).json<{ records: { id: number }[] }>()).records.map((x) => x.id).sort((x, y) => x - y)
+    expect(await ids('tag')).toEqual([])
+    expect(await ids('not_tag')).toEqual([r1, r2].sort((x, y) => x - y))
     const r3 = await create(moduleId, 'r3', ['tg7_a'])
     expect(await tagId(r3, 'tg7_a')).toBe(a)
   })

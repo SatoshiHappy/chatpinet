@@ -100,7 +100,7 @@ export function writeRecord(t: Tx, target: WriteTarget, input: RecordInput, acto
   // RW6・RW7: 書く(record → タグと関連 → 履歴 → 検索用の文字列を同じ tx で)
   const content = { title: input.title, body: input.body, vals: JSON.stringify(vals), notes: JSON.stringify(notes) }
   const knownTagIds = tagNames.map((name) => t.first(tagByName(name))?.id)
-  // RW8: 書いた後の内容が今と同じなら書かない(版・履歴・更新日時を変えない)
+  // RW8: 書いた後の内容が今と同じなら書かない(バージョン・履歴・更新日時を変えない)
   if (target.kind === 'update' && current && sameContent(t, target.recordId, current, { title: input.title, body: input.body, vals, notes }, knownTagIds, refs)) {
     return ok({ id: target.recordId, version: base.version })
   }
@@ -189,7 +189,7 @@ export function writeSearch(t: Tx, recordId: number, rec: { title: string; body:
 }
 
 /**
- * 今の内容のまま、タグを 1 つ外して(into があれば付けて)書き直す(テーブル TG の統合・削除)。版を上げ、履歴と検索用の文字列は finishWrite。
+ * 今の内容のまま、タグを 1 つ外して(into があれば付けて)書き直す(テーブル TG の統合・削除)。バージョンを上げ、履歴と検索用の文字列は finishWrite。
  * 内容はタグの id だけが変わり、値は書いた時のまま(戻すと同じく値の検査を通さない = 今の規則に合わない値があっても止めない)
  */
 export function retagRecord(t: Tx, recordId: number, change: { drop: number; into?: number }, actor: Actor, now: string) {

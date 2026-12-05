@@ -114,7 +114,7 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
     expect(await ok('get_record', { id })).toMatchObject({ tags: [], version: 3 })
   })
 
-  it('delete_record → list_deleted_records → list_revisions → restore_record(値と タグは名前で返す。版が違えば断る)', async () => {
+  it('delete_record → list_deleted_records → list_revisions → restore_record(値と タグは名前で返す。バージョンが違えば断る)', async () => {
     await addModule('mcp_rev', ['area'])
     const { id } = await ok<Created>('create_record', { module: 'mcp_rev', title: 'はじめ', values: { area: '赤坂' }, tags: ['revtag'] })
     expect(await refused('delete_record', { id, baseVersion: 9 })).toMatchObject({ error: 'version_conflict' })
@@ -150,8 +150,9 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
 describe('まとめて登録(要求 R10・テーブル BK)', () => {
   it('create_records は名前で受けて 1 回で入れ、同じ requestId・同じ内容の送り直しは前の結果を返す', async () => {
     await addModule('mcp_bulk', ['area'])
-    const args = { module: 'mcp_bulk', requestId: 'mcp-bulk-1', records: [{ title: '一', values: { area: '上野' } }, { title: '二', tags: ['b'] }] }
+    const args = { module: 'mcp_bulk', requestId: 'mcp-bulk-1', records: [{ title: '一', values: { area: '上野' } }, { title: ' 二 ', tags: ['b'] }] }
     const first = await ok<{ records: { id: number; version: number; title: string }[] }>('create_records', args)
+    // 題は保存した形(前後の空白を除く)で返す
     expect(first.records.map((r) => [r.title, r.version])).toEqual([
       ['一', 1],
       ['二', 1],
@@ -179,10 +180,11 @@ describe('update_records(テーブル BU を名前で)', () => {
     await addModule('mcp_bu_other', ['area'])
     const a = (await ok<Created>('create_record', { module: 'mcp_bu', title: 'a', values: { area: '上野', memo: 'm' }, tags: ['t'] })).id
     const o = (await ok<Created>('create_record', { module: 'mcp_bu_other', title: 'o' })).id
-    const args = { requestId: 'mcp-bu-1', records: [{ id: a, baseVersion: 1, values: { area: '浅草', memo: null } }, { id: o, baseVersion: 1, title: 'o2', values: { area: '神田' } }] }
+    const args = { requestId: 'mcp-bu-1', records: [{ id: a, baseVersion: 1, values: { area: '浅草', memo: null } }, { id: o, baseVersion: 1, title: ' o2 ', values: { area: '神田' } }] }
     const first = await ok<{ records: { id: number; version: number; title: string }[] }>('update_records', args)
     expect(first.records).toEqual([
       { id: a, version: 2, title: 'a' },
+      // 題は保存した形(前後の空白を除く)で返す
       { id: o, version: 2, title: 'o2' },
     ])
     expect(await ok('update_records', args)).toEqual(first)
@@ -190,7 +192,7 @@ describe('update_records(テーブル BU を名前で)', () => {
     expect((await ok<Record_>('get_record', { id: o })).values).toEqual({ area: '神田' })
   })
 
-  it('読めない件・名前の断り・API の断り(版の違い)を何件目かで全部返し、何も直さない', async () => {
+  it('読めない件・名前の断り・API の断り(バージョンの違い)を何件目かで全部返し、何も直さない', async () => {
     const { moduleId } = await addModule('mcp_bu_bad', ['area'])
     await addField(moduleId, { name: 'score', type: 'rating' })
     const a = (await ok<Created>('create_record', { module: 'mcp_bu_bad', title: 'a' })).id
@@ -221,10 +223,14 @@ describe('タグを直すツール(テーブル TG を名前で)', () => {
     expect(missing).toMatchObject({ error: 'unknown_tag' })
     expect((missing.detail as { tags: string[] }).tags).toContain('mcp_tg_b')
     expect((missing.detail as { tags: string[] }).tags).not.toContain('mcp_tg_c')
-    expect(await refused('rename_tag', { tag: 'mcp_tg_b', name: 'mcp_tg_c' })).toMatchObject({ error: 'duplicate_name' })
+    const dup = await refused('rename_tag', { tag: 'mcp_tg_b', name: 'mcp_tg_c' })
+    expect(dup).toMatchObject({ error: 'duplicate_name' })
+    // 重なった名前(削除して使っていないタグ)は一覧に出ないので、まとめ方を手がかりに書く
+    expect(dup.hint).toContain('merge_tags')
     // 前後の空白を除いて引き、使っていないタグ(削除した名前)にもまとめられる
     expect(await ok('rename_tag', { tag: ' mcp_tg_b ', name: 'mcp_tg_d' })).toMatchObject({ tag: 'mcp_tg_d' })
-    expect(await ok('merge_tags', { tag: 'mcp_tg_d', into: 'mcp_tg_c' })).toMatchObject({ tag: 'mcp_tg_c' })
+    // 応答の名前は保存したタグの名前(前後の空白を除いた形)
+    expect(await ok('merge_tags', { tag: 'mcp_tg_d', into: ' mcp_tg_c ' })).toMatchObject({ tag: 'mcp_tg_c' })
     expect((await ok<Record_>('get_record', { id: r })).tags).toEqual(['mcp_tg_c'])
   })
 

@@ -30,7 +30,7 @@ export const queryRoutes = [
         records: page.map((id) => {
           const r = rows.get(id)
           if (!r) throw new Error('query: 起きない(同じ tx で読んだ id)')
-          return { id: r.id, moduleId: r.module_id, title: r.title, vals: JSON.parse(r.vals) as Record<string, unknown>, updatedAt: r.updated_at }
+          return { id: r.id, moduleId: r.module_id, title: r.title, vals: JSON.parse(r.vals) as Record<string, unknown>, version: r.version, updatedAt: r.updated_at }
         }),
       })
     }),

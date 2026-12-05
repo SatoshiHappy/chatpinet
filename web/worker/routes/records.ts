@@ -7,11 +7,12 @@ import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
 import { deleteRecord, writeRecord } from '../services/records'
 
-const listItem = (r: { id: number; module_id: number; title: string; vals: string; updated_at: string }) => ({
+const listItem = (r: { id: number; module_id: number; title: string; vals: string; version: number; updated_at: string }) => ({
   id: r.id,
   moduleId: r.module_id,
   title: r.title,
   vals: JSON.parse(r.vals) as Record<string, unknown>,
+  version: r.version,
   updatedAt: r.updated_at,
 })
 
