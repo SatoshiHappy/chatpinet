@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { GripVertical } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Res } from '../../../shared/contracts'
+import { nextAnnouncement } from '../../lib/announce'
 import { api } from '../../lib/api'
 import { homeWidgets, moveTo, sortOrderPatches } from '../../lib/home'
 import { labelsById } from '../../lib/menu'
@@ -46,7 +47,7 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
   const labels = labelsById(modules)
   const shown = order === null ? widgets : order.flatMap((id) => byId.get(id) ?? [])
   const nameOf = (id: number) => byId.get(id)?.saved.name ?? ''
-  const told = (id: number, list: readonly number[]) => setAnnounce(`${nameOf(id)}を ${list.indexOf(id) + 1} 番目に動かしました`)
+  const told = (id: number, list: readonly number[]) => setAnnounce((prev) => nextAnnouncement(prev, `${nameOf(id)}を ${list.indexOf(id) + 1} 番目に動かしました`))
 
   const save = async () => {
     const patches = sortOrderPatches(saved, orderRef.current)
@@ -107,7 +108,7 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
     const key = (ev: globalThis.KeyboardEvent) => {
       if (ev.key !== 'Escape') return
       apply(before)
-      setAnnounce('動かすのをやめました')
+      setAnnounce((prev) => nextAnnouncement(prev, '動かすのをやめました'))
       done()
     }
     const done = () => {

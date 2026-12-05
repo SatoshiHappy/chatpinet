@@ -6,7 +6,15 @@ import { menuGroups } from './menu'
 type TabModule = { id: number; label: string; category: string; sortOrder: number; archived: boolean }
 
 export function tabModules<M extends TabModule>(modules: readonly M[], hiddenIds: readonly number[], tabIds: readonly number[]): M[] {
-  const visible = menuGroups(modules, hiddenIds).flatMap((g) => g.modules)
+  return chosenOf(menuOrder(modules, hiddenIds), tabIds)
+}
+
+/** メニューに出るモジュール(廃止・非表示を除く)をメニューの順で */
+function menuOrder<M extends TabModule>(modules: readonly M[], hiddenIds: readonly number[]): M[] {
+  return menuGroups(modules, hiddenIds).flatMap((g) => g.modules)
+}
+
+function chosenOf<M extends TabModule>(visible: readonly M[], tabIds: readonly number[]): M[] {
   if (tabIds.length === 0) return visible.slice(0, TAB_MODULES_MAX)
   const byId = new Map(visible.map((m) => [m.id, m]))
   return tabIds.flatMap((id) => byId.get(id) ?? [])
@@ -14,10 +22,8 @@ export function tabModules<M extends TabModule>(modules: readonly M[], hiddenIds
 
 /** 設定の「画面下部のメニュー」: 出ている並び(chosen)と、足せるモジュール(メニューの順。廃止・非表示・出ているものを除く) */
 export function tabChoices<M extends TabModule>(modules: readonly M[], hiddenIds: readonly number[], tabIds: readonly number[]): { chosen: M[]; rest: M[] } {
-  const chosen = tabModules(modules, hiddenIds, tabIds)
+  const visible = menuOrder(modules, hiddenIds)
+  const chosen = chosenOf(visible, tabIds)
   const inTabs = new Set(chosen.map((m) => m.id))
-  const rest = menuGroups(modules, hiddenIds)
-    .flatMap((g) => g.modules)
-    .filter((m) => !inTabs.has(m.id))
-  return { chosen, rest }
+  return { chosen, rest: visible.filter((m) => !inTabs.has(m.id)) }
 }

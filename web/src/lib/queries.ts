@@ -4,7 +4,9 @@ import type { Body } from '../../shared/contracts'
 import { api } from './api'
 
 export const useMe = () => useQuery({ queryKey: ['GET /api/me'], queryFn: () => api('GET /api/me') })
-export const useUsers = () => useQuery({ queryKey: ['GET /api/users'], queryFn: () => api('GET /api/users') })
+/** 全員の行(非表示・画面下部のメニュー)。書いた後に読み直す・手元に書く鍵 */
+export const USERS_KEY = ['GET /api/users']
+export const useUsers = () => useQuery({ queryKey: USERS_KEY, queryFn: () => api('GET /api/users') })
 export const useModules = () => useQuery({ queryKey: ['GET /api/modules'], queryFn: () => api('GET /api/modules') })
 /** 1 つのモジュールの定義(一覧の読みから引く。定義を読めなければ data は undefined のまま isError) */
 export const useModule = (moduleId: number | undefined) => {

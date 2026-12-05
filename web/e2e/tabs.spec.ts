@@ -13,9 +13,11 @@ const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).sli
 const addModule = (request: APIRequestContext, label: string, look: { icon?: string; color?: string } = {}) =>
   post(request, '/api/modules', { name: `e2e_${unique()}`, label, ...look })
 
+async function me(request: APIRequestContext) {
+  return ((await (await request.get('/api/me', { headers })).json()) as { id: number }).id
+}
 async function setTabs(request: APIRequestContext, moduleIds: number[]) {
-  const me = (await (await request.get('/api/me', { headers })).json()) as { id: number }
-  const res = await request.put(`/api/users/${me.id}/tab-modules`, { headers, data: { moduleIds } })
+  const res = await request.put(`/api/users/${await me(request)}/tab-modules`, { headers, data: { moduleIds } })
   expect(res.status(), await res.text()).toBe(200)
 }
 
@@ -79,10 +81,10 @@ test('設定の画面下部のメニュー: 足す・前へ(押せなくなれ�
   const a = await addModule(request, `設定の一 ${suffix}`, { icon: 'book-open', color: 'purple' })
   const b = await addModule(request, `設定の二 ${suffix}`)
   await setTabs(request, [a])
+  const myId = await me(request)
   const stored = async () => {
-    const me = (await (await request.get('/api/me', { headers })).json()) as { id: number }
     const { users } = (await (await request.get('/api/users', { headers })).json()) as { users: { id: number; tabModuleIds: number[] }[] }
-    return users.find((u) => u.id === me.id)?.tabModuleIds
+    return users.find((u) => u.id === myId)?.tabModuleIds
   }
 
   await page.goto('/settings')
