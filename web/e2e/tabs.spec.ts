@@ -1,4 +1,4 @@
-// ホームの共通の段: フッター(データモデル §2 の 17・テーブル TB)とスクロールで隠れる上下の帯(見た目.md のホーム)
+// ホームの共通の段: 画面下部のメニュー(データモデル §2 の 17・テーブル TB)とスクロールで隠れる上下の帯(見た目.md のホーム)
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { CONTRACT_VERSION, CONTRACT_VERSION_HEADER } from '../shared/contract-version'
 
@@ -21,14 +21,14 @@ async function setTabs(request: APIRequestContext, moduleIds: number[]) {
 
 test.afterEach(async ({ request }) => setTabs(request, []))
 
-test('フッター: 選んだ順に出し、押すと一覧を開いて今のモジュールを示す・レコードと管理の画面には出さない', async ({ page, request }) => {
+test('画面下部のメニュー: 選んだ順に出し、押すと一覧を開いて今のモジュールを示す・レコードと管理の画面には出さない', async ({ page, request }) => {
   const suffix = unique()
   const first = await addModule(request, `タブ一 ${suffix}`, { icon: 'coffee', color: 'teal' })
   const second = await addModule(request, `タブ二 ${suffix}`)
   await setTabs(request, [second, first])
 
   await page.goto('/')
-  const tabs = page.getByRole('navigation', { name: 'フッター' })
+  const tabs = page.getByRole('navigation', { name: '画面下部のメニュー' })
   await expect(tabs.getByRole('link')).toHaveText([`タブ二 ${suffix}`, `タブ一 ${suffix}`])
   await expect(tabs.locator('[aria-current]')).toHaveCount(0)
 
@@ -42,18 +42,18 @@ test('フッター: 選んだ順に出し、押すと一覧を開いて今のモ
   for (const path of [`/r/${recordId}`, `/admin/m/${first}`, '/settings']) {
     await page.goto(path)
     await expect(page.getByRole('main')).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'フッター' })).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: '画面下部のメニュー' })).toHaveCount(0)
   }
 })
 
-test('フッター: 選んでいなければメニューの順の先頭 5 つまで', async ({ page }) => {
+test('画面下部のメニュー: 選んでいなければメニューの順の先頭 5 つまで', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'メニュー' }).click()
   const menu = page.getByRole('dialog', { name: 'モジュール' })
   await expect(menu.getByRole('navigation')).toHaveAttribute('aria-busy', 'false')
   const inMenu = (await menu.getByRole('navigation').getByRole('link').allTextContents()).slice(0, 5)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('navigation', { name: 'フッター' }).getByRole('link')).toHaveText(inMenu)
+  await expect(page.getByRole('navigation', { name: '画面下部のメニュー' }).getByRole('link')).toHaveText(inMenu)
 })
 
 test('下に送ると上下の帯が隠れ、上に戻すと出る', async ({ page, request }) => {
@@ -63,7 +63,7 @@ test('下に送ると上下の帯が隠れ、上に戻すと出る', async ({ pa
   await setTabs(request, [moduleId])
 
   await page.goto(`/m/${moduleId}`)
-  const tabs = page.getByRole('navigation', { name: 'フッター' })
+  const tabs = page.getByRole('navigation', { name: '画面下部のメニュー' })
   await expect(page.getByRole('link', { name: `行 29 ${suffix}` })).toBeVisible()
   await expect(tabs).toHaveAttribute('data-hidden', 'false')
   await page.evaluate(() => window.scrollTo(0, 600))
@@ -72,4 +72,45 @@ test('下に送ると上下の帯が隠れ、上に戻すと出る', async ({ pa
   await page.evaluate(() => window.scrollTo(0, 100))
   await expect(tabs).toHaveAttribute('data-hidden', 'false')
   await expect(page.getByRole('banner')).toHaveAttribute('data-hidden', 'false')
+})
+
+test('設定の画面下部のメニュー: 足す・前へ(押せなくなれば隣のボタンに焦点)・外す・選ぶのをやめる。押すたびに保存する', async ({ page, request }) => {
+  const suffix = unique()
+  const a = await addModule(request, `設定の一 ${suffix}`, { icon: 'book-open', color: 'purple' })
+  const b = await addModule(request, `設定の二 ${suffix}`)
+  await setTabs(request, [a])
+  const stored = async () => {
+    const me = (await (await request.get('/api/me', { headers })).json()) as { id: number }
+    const { users } = (await (await request.get('/api/users', { headers })).json()) as { users: { id: number; tabModuleIds: number[] }[] }
+    return users.find((u) => u.id === me.id)?.tabModuleIds
+  }
+
+  await page.goto('/settings')
+  const section = page.getByRole('region', { name: '画面下部のメニュー' })
+  const chosen = section.getByRole('list', { name: '画面下部のメニュー' }).getByRole('listitem')
+  await expect(chosen).toHaveText([new RegExp(`設定の一 ${suffix}`)])
+
+  await section.getByRole('button', { name: `設定の二 ${suffix}を足す` }).click()
+  await expect(chosen).toHaveText([new RegExp(`設定の一 ${suffix}`), new RegExp(`設定の二 ${suffix}`)])
+  await expect.poll(stored).toEqual([a, b])
+
+  // 先頭へ動かすと「前へ」は押せなくなるので、焦点は同じ行の「後ろへ」に移る
+  await section.getByRole('button', { name: `設定の二 ${suffix}を前へ` }).click()
+  await expect(chosen.first()).toContainText(`設定の二 ${suffix}`)
+  await expect(section.getByRole('button', { name: `設定の二 ${suffix}を後ろへ` })).toBeFocused()
+  await expect(section.getByRole('status')).toHaveText(`設定の二 ${suffix}を 1 番目にしました`)
+  await expect.poll(stored).toEqual([b, a])
+
+  await section.getByRole('button', { name: `設定の一 ${suffix}を画面下部のメニューから外す` }).click()
+  await expect(chosen).toHaveText([new RegExp(`設定の二 ${suffix}`)])
+  await expect.poll(stored).toEqual([b])
+
+  // ホームの画面下部のメニューに出る
+  await page.goto('/')
+  await expect(page.getByRole('navigation', { name: '画面下部のメニュー' }).getByRole('link')).toHaveText([`設定の二 ${suffix}`])
+
+  await page.goto('/settings')
+  await section.getByRole('button', { name: /選ぶのをやめる/ }).click()
+  await expect.poll(stored).toEqual([])
+  await expect(section.getByRole('button', { name: /選ぶのをやめる/ })).toHaveCount(0)
 })

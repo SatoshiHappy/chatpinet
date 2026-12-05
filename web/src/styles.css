@@ -433,12 +433,12 @@ section > h2 {
   /* 並べ替えの間は、指がつまみを離れても掴んだ形の矢印を出す */
   html[data-dragging], html[data-dragging] * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 
-  /* 下へ読み進める間は上のバーとフッターを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
+  /* 下へ読み進める間は上のバーと画面下部のメニューを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   .bottom-tabs { padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s; }
   .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(100%); }
   .topbar { transition: transform 0.2s; }
   .topbar[data-hidden='true']:not(:focus-within) { transform: translateY(-100%); }
-  /* フッターの分だけ中身の下を空け、焦点の要素がタブの下に隠れないようにする */
+  /* 画面下部のメニューの分だけ中身の下を空け、焦点の要素がタブの下に隠れないようにする */
   main[data-tabs] { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
   html:has(main[data-tabs]) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
   @media (prefers-reduced-motion: reduce) {

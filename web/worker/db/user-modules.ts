@@ -1,4 +1,4 @@
-// ユーザーとモジュールの非表示・フッター(データモデル §2 の 15・17・テーブル HD・TB)。どちらもユーザーごとに行を持ち、書くときは一覧で置き換える(行を消す = §2 の 3)
+// ユーザーとモジュールの非表示・画面下部のメニュー(データモデル §2 の 15・17・テーブル HD・TB)。どちらもユーザーごとに行を持ち、書くときは一覧で置き換える(行を消す = §2 の 3)
 import { z } from 'zod'
 import { read, write } from './run'
 
@@ -18,7 +18,7 @@ export const insertHidden = write('INSERT INTO user_hidden_module (user_id, modu
   JSON.stringify(moduleIds),
 ])
 
-/** フッター(ユーザーごとに position の順) */
+/** 画面下部のメニュー(ユーザーごとに position の順) */
 export const allTabs = read(
   'SELECT user_id AS userId, module_id AS moduleId FROM user_tab_module ORDER BY user_id, position',
   z.strictObject({ userId: z.number(), moduleId: z.number() }),

@@ -1,6 +1,6 @@
-// フッター(データモデル §2 の 17)
+// 画面下部のメニュー(データモデル §2 の 17)
 import { describe, expect, it } from 'vitest'
-import { tabModules } from './tabs'
+import { tabChoices, tabModules } from './tabs'
 
 const mod = (id: number, o: { category?: string; sortOrder?: number; archived?: boolean } = {}) => ({ id, label: `m${id}`, category: '', sortOrder: id, archived: false, ...o })
 
@@ -16,5 +16,20 @@ describe('tabModules', () => {
   })
   it('モジュールが 5 つより少なければ全部', () => {
     expect(tabModules([mod(1), mod(2)], [], []).map((m) => m.id)).toEqual([1, 2])
+  })
+})
+
+describe('tabChoices', () => {
+  it('出ている並びと、足せるモジュール(メニューの順・廃止・非表示・出ているものを除く)', () => {
+    const modules = [mod(1), mod(2), mod(3, { archived: true }), mod(4), mod(5), mod(6)]
+    const { chosen, rest } = tabChoices(modules, [4], [5, 1])
+    expect(chosen.map((m) => m.id)).toEqual([5, 1])
+    expect(rest.map((m) => m.id)).toEqual([2, 6])
+  })
+  it('選んでいなければ既定の 5 つが並びで、残りが足せる', () => {
+    const modules = [mod(1), mod(2), mod(3), mod(4), mod(5), mod(6)]
+    const { chosen, rest } = tabChoices(modules, [], [])
+    expect(chosen.map((m) => m.id)).toEqual([1, 2, 3, 4, 5])
+    expect(rest.map((m) => m.id)).toEqual([6])
   })
 })

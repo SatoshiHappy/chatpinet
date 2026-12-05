@@ -31,5 +31,5 @@ export const MODULE_ICONS = [
 /** 色(淡い地と濃い字の組の名前。値は画面のトークン。字は地に対して 4.5:1 以上 = 仕様/見た目.md) */
 export const MODULE_COLORS = ['orange', 'blue', 'red', 'teal', 'purple', 'yellow', 'pink', 'brown'] as const
 
-/** フッターに並べられる数(データモデル §2 の 17)。守るのは書く API の契約だけ(DB は持たない) */
+/** 画面下部のメニューに並べられる数(データモデル §2 の 17)。守るのは書く API の契約だけ(DB は持たない) */
 export const TAB_MODULES_MAX = 5

@@ -1,4 +1,4 @@
-// ユーザーの一覧と、非表示・フッターを書く(テーブル HD・TB。データモデル §2.13・§2.18)。誰でもどのユーザーの分でも書ける(要求 R4)。
+// ユーザーの一覧と、非表示・画面下部のメニューを書く(テーブル HD・TB。データモデル §2.13・§2.18)。誰でもどのユーザーの分でも書ける(要求 R4)。
 // 結果の優先順は表の列の左から: パスの id と体(worker/http/define.ts = HD0・HD1・TB0・TB1)→ ユーザー(HD2・TB2)→ モジュール(HD3・TB3)
 import { route } from '../http/define'
 import { allHidden, allTabs, allUsers, clearHidden, clearTabs, existingModuleIds, insertHidden, insertTabs, userExists } from '../db/user-modules'

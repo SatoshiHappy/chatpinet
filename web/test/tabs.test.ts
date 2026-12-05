@@ -1,4 +1,4 @@
-// テーブル TB(フッター。データモデル §2.18・§2 の 17)と、モジュールのマーク(§2 の 16。テーブル DF の DF1・DF5)
+// テーブル TB(画面下部のメニュー。データモデル §2.18・§2 の 17)と、モジュールのマーク(§2 の 16。テーブル DF の DF1・DF5)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../shared/module-looks'
 import { addModule, BOB, json, meOf, moduleDef, request, serveTestCerts, userModuleIds } from './helpers'

@@ -1,4 +1,4 @@
-// フッター(見た目.md のホーム・データモデル §2 の 17): 自分で選んだモジュール(選んでいなければメニューの順の先頭 5 つ)。
+// 画面下部のメニュー(見た目.md のホーム・データモデル §2 の 17): 自分で選んだモジュール(選んでいなければメニューの順の先頭 5 つ)。
 // ホームとモジュールの一覧にだけ出す(2026-12-04 利用者)。今のモジュールは aria-current と下の線で示す(色だけで示さない)
 import { Link } from 'react-router'
 import { tabModules } from '../../lib/tabs'
@@ -12,7 +12,7 @@ export function BottomTabs({ current, hidden }: { current: number | null; hidden
   const tabs = tabModules(modules.data.modules, my.hiddenIds, my.tabIds)
   if (tabs.length === 0) return null
   return (
-    <nav aria-label="フッター" data-hidden={hidden} className="bottom-tabs fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
+    <nav aria-label="画面下部のメニュー" data-hidden={hidden} className="bottom-tabs fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
       <ul className="m-0 mx-auto grid max-w-150 list-none grid-cols-5 p-0">
         {tabs.map((m) => (
           <li key={m.id} className="min-w-0">

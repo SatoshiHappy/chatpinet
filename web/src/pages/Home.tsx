@@ -5,7 +5,7 @@ import { Loading, Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
 import { useMe, useModules, useMyUser, useSavedSearches } from '../lib/queries'
 
-/** ホーム(見た目.md のホーム): 検索の面(波)・保存条件のウィジェット・書き出しが止まった知らせ。モジュールはメニュー(ハンバーガー)とフッターから開く */
+/** ホーム(見た目.md のホーム): 検索の面(波)・保存条件のウィジェット・書き出しが止まった知らせ。モジュールはメニュー(ハンバーガー)と画面下部のメニューから開く */
 export function Home() {
   const me = useMe()
   return (
