@@ -9,7 +9,7 @@ import { useMe, useModules, useMyUser, useSavedSearches } from '../lib/queries'
 export function Home() {
   const me = useMe()
   return (
-    <Screen title={<Brand title="ChatPinet" />} tabs={null} tone="soft">
+    <Screen title={<Brand title="ChatPinet" />} tabs={{ module: null, list: true }} tone="soft">
       <HomeHero>
         <SearchBox />
       </HomeHero>

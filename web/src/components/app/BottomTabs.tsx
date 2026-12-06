@@ -4,27 +4,26 @@
 // aria-current は見た目.md の表 BT(lib/tabs.ts の tabCurrent)。
 // 上の角を丸めた白い板(ふんわりの影)。今のモジュールのマークは開いたときに跳ねる(styles.css の .bottom-tabs)
 import { House } from 'lucide-react'
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import { listPath } from '../../lib/saved-search'
-import { tabCurrent, tabModules } from '../../lib/tabs'
+import { tabCurrent, tabModules, type TabScreen } from '../../lib/tabs'
 import { useModules, useMyUser } from '../../lib/queries'
 import { ModuleMark } from './ModuleMark'
 
 const ITEM =
   'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 pt-1.5 pb-1 text-note text-muted-foreground no-underline [&[aria-current]]:font-bold [&[aria-current]]:text-foreground'
 
-export function BottomTabs({ current, hidden }: { current: number | null; hidden: boolean }) {
+export function BottomTabs({ screen, hidden }: { screen: TabScreen; hidden: boolean }) {
   const my = useMyUser()
   const modules = useModules()
-  const { pathname } = useLocation()
   if (my.isPending || my.isError || !modules.data) return null
   const tabs = tabModules(modules.data.modules, my.hiddenIds, my.tabIds)
   return (
     <nav aria-label="画面下部のメニュー" data-hidden={hidden} className="bottom-tabs fixed inset-x-0 bottom-0 z-10 rounded-t-surface bg-background shadow-tabs">
       <ul className="m-0 mx-auto grid max-w-150 list-none grid-cols-5 p-0">
         <li className="min-w-0">
-          <Link to="/" aria-current={tabCurrent(null, current, pathname)} className={ITEM}>
-            <span aria-hidden="true" data-module-color="unset" className={`module-mark grid h-7.5 w-8.5 shrink-0 place-items-center rounded-control ${current === null ? 'bg-(--mc-bg)' : ''}`}>
+          <Link to="/" aria-current={tabCurrent(null, screen)} className={ITEM}>
+            <span aria-hidden="true" data-module-color="unset" className={`module-mark grid h-7.5 w-8.5 shrink-0 place-items-center rounded-control ${tabCurrent(null, screen) !== undefined ? 'bg-(--mc-bg)' : ''}`}>
               <House className="size-5" strokeWidth={1.8} />
             </span>
             <span className="w-full truncate text-center">ホーム</span>
@@ -32,8 +31,8 @@ export function BottomTabs({ current, hidden }: { current: number | null; hidden
         </li>
         {tabs.map((m) => (
           <li key={m.id} className="min-w-0">
-            <Link to={listPath(m.id)} aria-current={tabCurrent(m.id, current, pathname)} className={ITEM}>
-              <ModuleMark module={m} size="tab" tile={m.id === current} />
+            <Link to={listPath(m.id)} aria-current={tabCurrent(m.id, screen)} className={ITEM}>
+              <ModuleMark module={m} size="tab" tile={tabCurrent(m.id, screen) !== undefined} />
               <span className="w-full truncate text-center">{m.label}</span>
             </Link>
           </li>

@@ -39,20 +39,23 @@ describe('tabChoices', () => {
 })
 
 describe('表 BT tabCurrent', () => {
+  const home = { module: null, list: true }
+  const list = (module: number) => ({ module, list: true })
+  const record = (module: number) => ({ module, list: false })
   it('BT1 BT2 ホームの項目は、ホームを開いているときだけ page', () => {
-    expect(tabCurrent(null, null, '/')).toBe('page')
-    expect(tabCurrent(null, 3, '/m/3')).toBeUndefined()
-    expect(tabCurrent(null, 3, '/r/9')).toBeUndefined()
+    expect(tabCurrent(null, home)).toBe('page')
+    expect(tabCurrent(null, list(3))).toBeUndefined()
+    expect(tabCurrent(null, record(3))).toBeUndefined()
   })
-  it('BT3 そのモジュールの一覧(保存条件・絞り込みを当てても)は page', () => {
-    expect(tabCurrent(3, 3, '/m/3')).toBe('page')
+  it('BT3 そのモジュールの一覧は page', () => {
+    expect(tabCurrent(3, list(3))).toBe('page')
   })
   it('BT4 そのモジュールのレコードは true', () => {
-    expect(tabCurrent(3, 3, '/r/9')).toBe('true')
+    expect(tabCurrent(3, record(3))).toBe('true')
   })
   it('BT5 ホーム・ほかのモジュールでは付けない', () => {
-    expect(tabCurrent(3, null, '/')).toBeUndefined()
-    expect(tabCurrent(3, 4, '/m/4')).toBeUndefined()
-    expect(tabCurrent(3, 4, '/r/9')).toBeUndefined()
+    expect(tabCurrent(3, home)).toBeUndefined()
+    expect(tabCurrent(3, list(4))).toBeUndefined()
+    expect(tabCurrent(3, record(4))).toBeUndefined()
   })
 })

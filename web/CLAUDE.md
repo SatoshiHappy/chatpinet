@@ -28,7 +28,7 @@
 - `npm run dev` → http://127.0.0.1:5173 。開発用のログイン(`dev/access-plugin.ts`)が `/api/*`・`/mcp` に自前の鍵で署名した証明を付け、Worker は本番と同じ検証を通す(本番のビルドには入らない)。
 
 ## 出す
-- GitHub Actions の `deploy`(`.github/workflows/deploy.yml`。手で起こす。CI が通った main を出す。Access の値は前に出した Worker の secret を引き継ぐ)。出すたびに利用者の許可を得る。
+- GitHub Actions の `deploy`(`.github/workflows/deploy.yml`。手で起こす。既定は main の先を出す。Access の値は前に出した Worker の secret を引き継ぐ)。この仕事はテストも CI の結果も見ないので、出す前に、出す SHA の CI(secrets・test・e2e)が緑かを `gh run list` で確かめる。出すたびに利用者の許可を得る。
 - `npm run deploy`(ビルド → `wrangler deploy --secrets-file .prod.secrets.json`)は予備。`.prod.secrets.json` は git の外に置く本番の値(`ACCESS_TEAM_DOMAIN`・`ACCESS_AUD`)。このリポジトリは公開なので、個人の情報と運用の値(アカウント・ドメイン・Access の値・利用者のメール)をコミットしない。
 
 ## API を足す・変える

@@ -18,7 +18,7 @@ export function ModulePage() {
   const plain = useRecords(moduleId, filter.kind === 'none')
   const filtered = useQueryRecords(filter.kind === 'none' ? undefined : queryOfState(filter, moduleId))
   return (
-    <Screen title={mod?.label ?? ''} back="/" tabs={moduleId}>
+    <Screen title={mod?.label ?? ''} back="/" tabs={{ module: moduleId, list: true }}>
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱と保存条件のチップを出さない(定義を読むまでも = 表 FL の FL7・FL8) */}
       {showsSearch(listModule) && (
         <>

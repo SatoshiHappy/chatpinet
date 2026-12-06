@@ -5,6 +5,7 @@ import { lightDismiss } from '../lib/dialog'
 import { menuGroups } from '../lib/menu'
 import { useHideOnScroll } from '../lib/hide-on-scroll'
 import { useModules, useMyUser } from '../lib/queries'
+import type { TabScreen } from '../lib/tabs'
 import { BottomTabs } from './app/BottomTabs'
 
 /**
@@ -12,9 +13,9 @@ import { BottomTabs } from './app/BottomTabs'
  * ハンバーガー = モジュールのドロワー(設定の類を入れない)・歯車 = 管理と設定とログアウト。
  * 上のバーは薄い緑の面で下の縁が波(見た目.md の崩しの 1)。固定せず中身と一緒に流れる。題は左寄せ・ボタンは地の無いアイコン(見た目.md の「画面: 一覧とレコード」)。
  * tone = 'soft'(ホーム): 上のバーを上に固定して中身の一番上の薄緑の面(検索の面。こちらが波)とつなげ、下へ読み進める間は上のバーと画面下部のメニューを隠す。
- * tabs を渡した画面(ホーム = null・モジュールの一覧とレコード = そのモジュールの id)は画面下部のメニューを出す
+ * tabs を渡した画面(ホーム・モジュールの一覧・レコード = lib/tabs.ts の TabScreen)は画面下部のメニューを出す
  */
-export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: number | null; tone?: 'soft'; children: ReactNode }) {
+export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: TabScreen; tone?: 'soft'; children: ReactNode }) {
   const withTabs = tabs !== undefined
   const hidden = useHideOnScroll(44) && withTabs && tone === 'soft'
   const drawer = useRef<HTMLDialogElement>(null)
@@ -44,7 +45,7 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
       <ModuleMenu ref={drawer} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <SettingsMenu />
       <main data-tabs={withTabs || undefined}>{children}</main>
-      {withTabs && <BottomTabs current={tabs} hidden={hidden} />}
+      {tabs !== undefined && <BottomTabs screen={tabs} hidden={hidden} />}
     </>
   )
 }
