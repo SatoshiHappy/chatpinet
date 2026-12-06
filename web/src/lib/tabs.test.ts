@@ -1,6 +1,6 @@
 // 画面下部のメニュー(データモデル §2 の 17)
 import { describe, expect, it } from 'vitest'
-import { tabChoices, tabModules } from './tabs'
+import { tabChoices, tabCurrent, tabModules } from './tabs'
 
 const mod = (id: number, o: { category?: string; sortOrder?: number; archived?: boolean } = {}) => ({ id, label: `m${id}`, category: '', sortOrder: id, archived: false, ...o })
 
@@ -35,5 +35,24 @@ describe('tabChoices', () => {
     const { chosen, rest } = tabChoices(modules, [], [])
     expect(chosen.map((m) => m.id)).toEqual([1, 2, 3, 4])
     expect(rest.map((m) => m.id)).toEqual([5, 6])
+  })
+})
+
+describe('表 BT tabCurrent', () => {
+  it('BT1 BT2 ホームの項目は、ホームを開いているときだけ page', () => {
+    expect(tabCurrent(null, null, '/')).toBe('page')
+    expect(tabCurrent(null, 3, '/m/3')).toBeUndefined()
+    expect(tabCurrent(null, 3, '/r/9')).toBeUndefined()
+  })
+  it('BT3 そのモジュールの一覧(保存条件・絞り込みを当てても)は page', () => {
+    expect(tabCurrent(3, 3, '/m/3')).toBe('page')
+  })
+  it('BT4 そのモジュールのレコードは true', () => {
+    expect(tabCurrent(3, 3, '/r/9')).toBe('true')
+  })
+  it('BT5 ホーム・ほかのモジュールでは付けない', () => {
+    expect(tabCurrent(3, null, '/')).toBeUndefined()
+    expect(tabCurrent(3, 4, '/m/4')).toBeUndefined()
+    expect(tabCurrent(3, 4, '/r/9')).toBeUndefined()
   })
 })

@@ -28,8 +28,8 @@
 - `npm run dev` → http://127.0.0.1:5173 。開発用のログイン(`dev/access-plugin.ts`)が `/api/*`・`/mcp` に自前の鍵で署名した証明を付け、Worker は本番と同じ検証を通す(本番のビルドには入らない)。
 
 ## 出す
-- `npm run deploy`(ビルド → `wrangler deploy --secrets-file .prod.secrets.json`)。`.prod.secrets.json` は git の外に置く本番の値(`ACCESS_TEAM_DOMAIN`・`ACCESS_AUD`)。このリポジトリは公開なので、個人の情報と運用の値(アカウント・ドメイン・Access の値・利用者のメール)をコミットしない。
-- 手元に `.prod.secrets.json` が無いとき(クラウドのセッション): GitHub Actions の `deploy`(`.github/workflows/deploy.yml`。手で起こす。Access の値は前に出した Worker の secret を引き継ぐ)。
+- GitHub Actions の `deploy`(`.github/workflows/deploy.yml`。手で起こす。CI が通った main を出す。Access の値は前に出した Worker の secret を引き継ぐ)。出すたびに利用者の許可を得る。
+- `npm run deploy`(ビルド → `wrangler deploy --secrets-file .prod.secrets.json`)は予備。`.prod.secrets.json` は git の外に置く本番の値(`ACCESS_TEAM_DOMAIN`・`ACCESS_AUD`)。このリポジトリは公開なので、個人の情報と運用の値(アカウント・ドメイン・Access の値・利用者のメール)をコミットしない。
 
 ## API を足す・変える
 - 契約(`shared/contracts/index.ts`)に鍵を足してから、`worker/routes/` に `route(鍵, ハンドラー)` を書き、`worker/app.ts` の束ねに並びを足す。パスとメソッドは鍵から作るので、ルーターに書かない。

@@ -125,7 +125,7 @@ test('直す画面を開いている間にフィールドの廃止をやめて�
   await refetched
   await page.getByLabel('タイトル').fill('b')
   await page.getByRole('button', { name: '保存する' }).click()
-  await expect(page.getByRole('heading', { name: 'b' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'b', exact: true })).toBeVisible()
 
   const after = (await (await request.get(`/api/records/${recordId}`, { headers })).json()) as { vals: Record<string, unknown> }
   expect(after.vals).toEqual({ [memo]: '残る' })

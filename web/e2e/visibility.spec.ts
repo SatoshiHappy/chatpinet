@@ -180,7 +180,7 @@ test('VS4 廃止したフィールドは詳細とフォームに出ず、保存�
   await expect(page.getByLabel('古い項目', exact)).toHaveCount(0)
   await page.getByLabel('タイトル').fill('b')
   await page.getByRole('button', { name: '保存する' }).click()
-  await expect(page.getByRole('heading', { name: 'b' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'b', exact: true })).toBeVisible()
   const after = await getRecord(request, id)
   expect(after.vals).toEqual({ [live]: '今', [old]: '残る値' })
   expect(after.notes).toEqual({ [old]: '残る補足' })

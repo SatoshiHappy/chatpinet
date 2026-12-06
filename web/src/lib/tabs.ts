@@ -2,6 +2,7 @@
 // 選んでいなければ、メニューの順(カテゴリごとのまとめ = lib/menu.ts)の先頭から上限の数
 import { TAB_MODULES_MAX } from '../../shared/module-looks'
 import { menuGroups } from './menu'
+import { listPath } from './saved-search'
 
 type TabModule = { id: number; label: string; category: string; sortOrder: number; archived: boolean }
 
@@ -26,4 +27,13 @@ export function tabChoices<M extends TabModule>(modules: readonly M[], hiddenIds
   const chosen = chosenOf(visible, tabIds)
   const inTabs = new Set(chosen.map((m) => m.id))
   return { chosen, rest: visible.filter((m) => !inTabs.has(m.id)) }
+}
+
+/**
+ * メニューの項目の aria-current(見た目.md の表 BT)。item = 項目のモジュールの id(ホームは null)、current = 開いている画面のモジュール(ホームは null)。
+ * そのモジュールの一覧を開いていれば page、そのモジュールのレコードを開いていれば true
+ */
+export function tabCurrent(item: number | null, current: number | null, pathname: string): 'page' | 'true' | undefined {
+  if (item !== current) return undefined
+  return item === null || pathname === listPath(item) ? 'page' : 'true'
 }
