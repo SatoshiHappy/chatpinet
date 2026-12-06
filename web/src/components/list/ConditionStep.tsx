@@ -6,6 +6,7 @@ import { canEditLeaf, draftOf, freshDraft, leafOf, OPS, pickableTags, STATE_LABE
 import { useTags } from '../../lib/queries'
 import { archivedLabel } from '../../lib/vals'
 import { InputField, SelectField, StepForm } from './StepForm'
+import { unreachable } from '../../../shared/must'
 
 type Props = { targets: readonly Target[]; editing: Leaf | undefined; onDone: (leaf: Leaf) => void; onBack: () => void }
 
@@ -81,6 +82,6 @@ function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draf
     case 'decimal':
       return <InputField label="値" type="text" enterKeyHint="done" value={d.text} onChange={set} />
     default:
-      return target.kind satisfies never
+      return unreachable(target.kind)
   }
 }

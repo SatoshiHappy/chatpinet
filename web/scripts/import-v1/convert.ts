@@ -189,17 +189,17 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const okDef = passes(lineShapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
     const type = isV1Type(row.type) ? row.type : null
     const okType = type !== null || fail(`${where}.type`, `型 ${row.type} は移せない`)
-    const okConfig = okType && passes(row.type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
-    const choices = (row.type === 'enum' && okConfig && v1EnumConfig.safeParse(row.config).data?.choices) || []
+    const okConfig = okType && passes(type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
+    const choices = (type === 'enum' && okConfig && v1EnumConfig.safeParse(row.config).data?.choices) || []
     const okChoices = choices.every((label, i) => passes(lineShapes.newOption, { label }, `${where}.config.choices[${i}]`))
     const archived = isoOrNull(row.archived_at, `${where}.archived_at`)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (type === null || moduleId === null || blockId === undefined || !okDef || !okConfig || !okChoices || archived === undefined || !created || !updated) continue
-    const config: FieldConfig = row.type === 'enum' ? { multiple: false } : {}
+    const config: FieldConfig = type === 'enum' ? { multiple: false } : {}
     const info: FieldInfo = { id: row.id, moduleId, name: row.name, label: row.label, type, config, choices }
     fields.set(key(moduleId, row.name), info)
-    if (row.type === 'enum') enumFields.push({ info, created, updated })
+    if (type === 'enum') enumFields.push({ info, created, updated })
     tables.field.push({
       id: row.id,
       module_id: moduleId,

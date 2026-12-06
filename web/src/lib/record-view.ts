@@ -4,6 +4,7 @@ import type { Res } from '../../shared/contracts'
 import { emptyFilter, filterPath, type Module } from './filter'
 import { rowCells } from './list-rows'
 import { archivedLabel, blockGroups, deletedTitle, displayValue, listColumns, type Field } from './vals'
+import { unreachable } from '../../shared/must'
 
 type Detail = Res<'GET /api/records/:recordId'>
 
@@ -48,7 +49,7 @@ export function fieldCell(field: Field, record: Pick<Detail, 'vals' | 'refs'>, m
       // 数・日付・三値・選択肢(複数は「・」でつなぎ 1 行)
       return { field, wide: Array.isArray(v), kind: 'text', text: displayValue(field, v, '・') }
     default:
-      return field.type satisfies never
+      return unreachable(field.type)
   }
 }
 

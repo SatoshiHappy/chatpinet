@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { MULTI_MAX, RATING_MAX, RATING_MIN, TRISTATE_VALUES } from '../../shared/field-types'
 import { useModule, useRecords } from '../lib/queries'
 import { archivedLabel, deletedTitle, isListInput, TRISTATE_LABELS, withTag, type Field, type FieldInput } from '../lib/vals'
+import { unreachable } from '../../shared/must'
 
 /** 選んである関連の指す先の題(開いたレコードの refs から。消した指す先は deleted = テーブル VS の VS8) */
 export type RefTitles = ReadonlyMap<number, { title: string; deleted: boolean }>
@@ -97,7 +98,7 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
     case 'relation': // 一覧で選ぶ(isListInput が先に分ける。ここには来ない)
       return <input {...common} onChange={(e) => onChange(e.target.value)} />
     default:
-      return field.type satisfies never
+      return unreachable(field.type)
   }
 }
 

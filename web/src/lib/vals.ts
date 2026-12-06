@@ -1,6 +1,7 @@
 // レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
 import { DECIMAL_DIGITS, isDecimal, isInteger, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
 import type { Res } from '../../shared/contracts'
+import { unreachable } from '../../shared/must'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
 export type Field = Module['fields'][number]
@@ -65,7 +66,7 @@ export function valOf(f: Pick<Field, 'type'>, input: FieldInput): unknown {
     case 'relation': // 配列で来る(上で返す)
       return input
     default:
-      return f.type satisfies never
+      return unreachable(f.type)
   }
 }
 
@@ -135,7 +136,7 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
     case 'relation': // vals に入らない(呼び手が refs で出す)
       return String(v)
     default:
-      return f.type satisfies never
+      return unreachable(f.type)
   }
 }
 

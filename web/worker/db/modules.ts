@@ -20,7 +20,7 @@ const fieldRow = z.strictObject({
   name: z.string(),
   label: z.string(),
   description: z.string(),
-  /** 型の表にある名前だけ(型の名前は足すだけ = データモデル §2 の 8。無い名前は読みで落とす = 型を足した後に前の Worker に戻すと読めない) */
+  /** 型の表にある名前だけ(型の名前は足すだけ = データモデル §2 の 8。無い名前は読みで落とす = 型を足した後に前の Worker へ切り替えると読めない) */
   type: z.enum(FIELD_TYPE_NAMES),
   /** JSON の文字列(DB の CHECK がオブジェクトを守る) */
   config: z.string(),

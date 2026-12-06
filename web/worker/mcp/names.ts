@@ -4,7 +4,7 @@ import type { Res } from '../../shared/contracts'
 import type { SnapshotLabels } from '../../shared/contracts/snapshot'
 import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
 import { tagName } from '../../shared/field-types'
-import { must } from '../../shared/must'
+import { must, unreachable } from '../../shared/must'
 import { normalizeText } from '../../shared/normalize'
 import { pathOf } from '../../shared/contracts/paths'
 import { isOk, refuse, type ApiError, type Call, type Reply } from './call'
@@ -193,7 +193,7 @@ export function toIds(defs: Defs, m: Mod, values: NamedValues, notes: NamedNotes
         out.vals[key] = v
         break
       default:
-        f.type satisfies never
+        unreachable(f.type)
     }
   }
   if (badOptions.length > 0) return { ok: false, error: 'invalid_value', detail: { fields: badOptions.map((f) => defs.invalidField(f)), tags: [] } }
@@ -260,7 +260,7 @@ function nameValue(f: Field, v: unknown, labels: SnapshotLabels | undefined): un
     case 'relation': // vals に入らない(refs から足す)
       return v
     default:
-      return f.type satisfies never
+      return unreachable(f.type)
   }
 }
 

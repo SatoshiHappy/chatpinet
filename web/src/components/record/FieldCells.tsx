@@ -3,6 +3,7 @@
 import { RATING_MAX } from '../../../shared/field-types'
 import { refLabel, type FieldCell, type RefChip } from '../../lib/record-view'
 import { ModuleMark } from '../app/ModuleMark'
+import { unreachable } from '../../../shared/must'
 
 const ALL = { label: '?', icon: null, color: null }
 
@@ -49,7 +50,7 @@ function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: OnPeek }) {
     case 'text':
       return <span className={c.wide ? 'whitespace-pre-line' : undefined}>{c.text}</span>
     default:
-      return c satisfies never
+      return unreachable(c)
   }
 }
 

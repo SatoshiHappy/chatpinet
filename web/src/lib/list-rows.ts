@@ -2,6 +2,7 @@
 // 行 = 題 / 短い値(型の表 FIELD_TYPES の short = 選択肢・はい/いいえ・評価・数・日付)を 3 つまで / テキストを 2 つまで。出す順は一覧の列の順(list_order)で、型で 2 行目と 3 行目に振り分ける
 import { isShortType } from '../../shared/field-types'
 import { columnValues, type Field } from './vals'
+import { unreachable } from '../../shared/must'
 
 /** 1 ページの行の数(2026-12-05 利用者「一覧に 10 レコード」) */
 const PAGE_SIZE = 10
@@ -29,7 +30,7 @@ function lookOf(f: Field, v: unknown): CellLook {
     case 'relation': // 一覧の列に出さない(listColumns が除く)
       return 'plain'
     default:
-      return f.type satisfies never
+      return unreachable(f.type)
   }
 }
 

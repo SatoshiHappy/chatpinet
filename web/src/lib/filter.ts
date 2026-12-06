@@ -6,6 +6,7 @@ import type { CONDITION_OPS, ConditionItem } from '../../shared/contracts/condit
 import { conditionTargetOf, isDay, isSortableType, type ConditionTarget } from '../../shared/field-types'
 import { decimalOf, displayValue, integerOf, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
+import { unreachable } from '../../shared/must'
 
 type QueryBody = Body<'POST /api/records/query'>
 type Node = QueryBody['condition']['children'][number]
@@ -30,7 +31,7 @@ export type Target = { key: string; label: string; kind: TargetKind; field?: Fie
 /** 題(どのモジュールにもある対象。対象の一覧の先頭。比べ方はテキストのフィールドと同じ) */
 export const TITLE_TARGET: Target = { key: 'title', label: '題', kind: 'text' }
 
-/** 選べる対象(モジュールを選んでいれば有効なフィールドも。横断は共通の項目だけ)。条件にできない型(関連 = OT8)と知らない型は出さない */
+/** 選べる対象(モジュールを選んでいれば有効なフィールドも。横断は共通の項目だけ)。条件にできない型(関連 = OT8)は出さない */
 export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
   const fields: Target[] = (module?.fields ?? [])
     .filter((f) => !f.archived)
@@ -152,7 +153,7 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
       return text === '' ? undefined : ({ op: d.op, field, value: exact } as Leaf)
     }
     default:
-      return target.kind satisfies never
+      return unreachable(target.kind)
   }
 }
 
@@ -198,7 +199,7 @@ function leafValueText(f: Field | undefined, v: string | number): string {
     case 'relation': // 条件にできない(ここには来ない)
       return valueText(v)
     default:
-      return f.type satisfies never
+      return unreachable(f.type)
   }
 }
 
