@@ -49,7 +49,8 @@ test('BT1 BT3 BT4 BT5 画面下部のメニュー: 選んだ順に出し、押�
   await expect(tabs.getByRole('link', { name: 'ホーム' })).not.toHaveAttribute('aria-current')
   await expect(tabs.getByRole('link', { name: `タブ二 ${suffix}` })).not.toHaveAttribute('aria-current')
 
-  for (const path of [`/admin/m/${first}`, '/settings']) {
+  // 起きない: 横断の一覧・管理・設定にはメニューを出さない(表 BT)
+  for (const path of ['/all', `/admin/m/${first}`, '/settings']) {
     await page.goto(path)
     await expect(page.getByRole('main')).toBeVisible()
     await expect(page.getByRole('navigation', { name: '画面下部のメニュー' })).toHaveCount(0)
