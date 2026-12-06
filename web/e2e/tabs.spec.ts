@@ -23,7 +23,7 @@ async function setTabs(request: APIRequestContext, moduleIds: number[]) {
 
 test.afterEach(async ({ request }) => setTabs(request, []))
 
-test('画面下部のメニュー: 選んだ順に出し、押すと一覧を開いて今のモジュールを示す・レコードと管理の画面には出さない', async ({ page, request }) => {
+test('BT1 BT3 BT4 BT5 画面下部のメニュー: 選んだ順に出し、押すと一覧を開いて今のモジュールを示す・レコードの画面はそのモジュールを true で示す・管理の画面には出さない', async ({ page, request }) => {
   const suffix = unique()
   const first = await addModule(request, `タブ一 ${suffix}`, { icon: 'coffee', color: 'teal' })
   const second = await addModule(request, `タブ二 ${suffix}`)
@@ -41,8 +41,15 @@ test('画面下部のメニュー: 選んだ順に出し、押すと一覧を開
   await expect(tabs.getByRole('link', { name: `タブ一 ${suffix}` })).toHaveAttribute('aria-current', 'page')
   await expect(tabs.getByRole('link', { name: `タブ二 ${suffix}` })).not.toHaveAttribute('aria-current')
 
+  // レコードの画面: メニューを出し、そのモジュールは true(今の画面はその一覧ではない)・ホームとほかは付けない
   const recordId = await post(request, `/api/modules/${first}/records`, { title: `タブの中 ${suffix}`, vals: {} })
-  for (const path of [`/r/${recordId}`, `/admin/m/${first}`, '/settings']) {
+  await page.goto(`/r/${recordId}`)
+  await expect(page.getByRole('heading', { name: `タブの中 ${suffix}` })).toBeVisible()
+  await expect(tabs.getByRole('link', { name: `タブ一 ${suffix}` })).toHaveAttribute('aria-current', 'true')
+  await expect(tabs.getByRole('link', { name: 'ホーム' })).not.toHaveAttribute('aria-current')
+  await expect(tabs.getByRole('link', { name: `タブ二 ${suffix}` })).not.toHaveAttribute('aria-current')
+
+  for (const path of [`/admin/m/${first}`, '/settings']) {
     await page.goto(path)
     await expect(page.getByRole('main')).toBeVisible()
     await expect(page.getByRole('navigation', { name: '画面下部のメニュー' })).toHaveCount(0)

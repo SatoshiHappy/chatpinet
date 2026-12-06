@@ -24,7 +24,7 @@ export function RecordPage() {
   const all = modules.data.modules
   const mod = all.find((m) => m.id === r.moduleId)
   return (
-    <Screen title={mod?.label ?? ''} back={`/m/${r.moduleId}`} tabs={{ module: r.moduleId, list: false }}>
+    <Screen title={mod?.label ?? ''} back={`/m/${r.moduleId}`} tabs={{ kind: 'record', module: r.moduleId }}>
       {/* 別のレコードへ移ったら(のぞき見の「開く」)、タブとのぞき見を始めから */}
       <RecordView key={r.id} record={r} module={mod} modules={all} />
     </Screen>

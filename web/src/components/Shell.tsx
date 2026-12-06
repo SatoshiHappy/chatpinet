@@ -16,8 +16,7 @@ import { BottomTabs } from './app/BottomTabs'
  * tabs を渡した画面(ホーム・モジュールの一覧・レコード = lib/tabs.ts の TabScreen)は画面下部のメニューを出す
  */
 export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: TabScreen; tone?: 'soft'; children: ReactNode }) {
-  const withTabs = tabs !== undefined
-  const hidden = useHideOnScroll(44) && withTabs && tone === 'soft'
+  const hidden = useHideOnScroll(44) && tabs !== undefined && tone === 'soft'
   const drawer = useRef<HTMLDialogElement>(null)
   // 開いている間だけ中身を出す(閉じたままなら、メニューの読み込みを画面ごとにしない)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -44,7 +43,7 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
       {/* ドロワーとポップオーバーは上のバーの外に置く(上のバーの字の大きさを受けない) */}
       <ModuleMenu ref={drawer} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <SettingsMenu />
-      <main data-tabs={withTabs || undefined}>{children}</main>
+      <main data-tabs={tabs !== undefined || undefined}>{children}</main>
       {tabs !== undefined && <BottomTabs screen={tabs} hidden={hidden} />}
     </>
   )

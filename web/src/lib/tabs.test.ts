@@ -39,9 +39,9 @@ describe('tabChoices', () => {
 })
 
 describe('表 BT tabCurrent', () => {
-  const home = { module: null, list: true }
-  const list = (module: number) => ({ module, list: true })
-  const record = (module: number) => ({ module, list: false })
+  const home = { kind: 'home' } as const
+  const list = (module: number) => ({ kind: 'list', module }) as const
+  const record = (module: number) => ({ kind: 'record', module }) as const
   it('BT1 BT2 ホームの項目は、ホームを開いているときだけ page', () => {
     expect(tabCurrent(null, home)).toBe('page')
     expect(tabCurrent(null, list(3))).toBeUndefined()
