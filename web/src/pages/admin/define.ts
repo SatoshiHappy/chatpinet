@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, errorText } from '../../lib/api'
-import { COMMON_ITEM_NAMES, isFieldType, MULTI_MAX, type FieldType } from '../../../shared/field-types'
+import { COMMON_ITEM_NAMES, MULTI_MAX } from '../../../shared/field-types'
 import type { Res } from '../../../shared/contracts'
 import { changed } from './changed'
 import { moved } from './order'
@@ -11,18 +11,6 @@ import { moved } from './order'
 export type ModuleDef = Res<'GET /api/modules'>['modules'][number]
 export type FieldDef = ModuleDef['fields'][number]
 
-/** 型の画面の名前 */
-export const TYPE_LABELS: Record<FieldType, string> = {
-  text: '文字',
-  integer: '整数',
-  rating: '評価(1〜5)',
-  decimal: '小数',
-  date: '日付',
-  tristate: 'あり・なし・不明',
-  enum: '選択(選択肢から選ぶ)',
-  relation: '関連(ほかのレコードを指す)',
-}
-export const typeLabel = (type: string) => (isFieldType(type) ? TYPE_LABELS[type] : type)
 
 /** run = API を呼ぶ関数。成功の後は定義の読み直しを待ってから、呼び手の onSuccess が走る(移った先の画面が古い定義を出さない) */
 export function useDefine<T = unknown>() {

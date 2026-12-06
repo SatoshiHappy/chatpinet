@@ -29,8 +29,9 @@ import type { Field } from './vals'
 const mod = (fields: Field[]) => ({ id: 3, fields }) as unknown as Module
 
 describe('targetsOf と sortTargetsOf', () => {
-  it('対象 = 題・有効なフィールド(関連と廃止を除く)・タグ・メモ・日付・語。横断は共通の項目だけ', () => {
-    const m = mod([field(1, 'text'), field(2, 'relation'), field(3, 'integer', { archived: true }), field(4, 'tristate')])
+  it('対象 = 題・有効なフィールド(関連・知らない型・廃止を除く)・タグ・メモ・日付・語。横断は共通の項目だけ', () => {
+    // 型の表で条件にできない型(関連)と、型の表に無い型の名前は出さない(サーバーが断る対象を出さない)
+    const m = mod([field(1, 'text'), field(2, 'relation'), field(3, 'integer', { archived: true }), field(4, 'tristate'), field(5, 'mystery')])
     expect(targetsOf(m).map((t) => `${t.key}:${t.kind}`)).toEqual(['title:text', '1:text', '4:tristate', 'tag:tag', 'body:body', 'updated_at:date', 'created_at:date', 'words:words'])
     expect(targetsOf(undefined).map((t) => t.key)).toEqual(['title', 'tag', 'body', 'updated_at', 'created_at', 'words'])
   })

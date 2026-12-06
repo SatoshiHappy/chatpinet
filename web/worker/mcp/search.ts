@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { COMPARE_OPS, CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, limitedTree, SORT_COMMON_ITEMS, TRISTATE_STATES, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
 import { pathOf } from '../../shared/contracts/paths'
+import { AI_VALUE_FORMS } from '../../shared/field-types'
 import { must } from '../../shared/must'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
 import { Defs, okBody, tagIdsOf, toNames, type Field, type Mod } from './names'
@@ -13,7 +14,7 @@ import { Defs, okBody, tagIdsOf, toNames, type Field, type Mod } from './names'
 
 const fieldName = z.string().describe('フィールドの name か title・body・created_at・updated_at')
 const namedLeaf = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe('文字・数・日付(YYYY-MM-DD)・enum は選択肢のラベル。フィールドの値はレコードの値と同じ範囲(rating は 1〜5 の整数・integer は整数・decimal は小数も)') }),
+  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe(`title・body は文字・created_at・updated_at は日付(YYYY-MM-DD)。フィールドの値はレコードの値と同じ形と範囲(${AI_VALUE_FORMS})。enum は multiple でも選択肢のラベル 1 つ(選んだ中にある)`) }),
   z.strictObject({ op: z.enum(['contains', 'not_contains']), field: fieldName, value: z.string().describe('含む語(空白で区切ると全部の語)') }),
   z.strictObject({ op: z.literal('state'), field: fieldName, states: z.array(z.enum(TRISTATE_STATES)).describe('tristate の値。blank = 未記入') }),
   z.strictObject({ op: z.enum(['tag', 'not_tag']), value: z.string().describe('タグの名前') }),

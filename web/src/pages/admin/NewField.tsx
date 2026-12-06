@@ -5,8 +5,8 @@ import { Loading, Screen } from '../../components/Shell'
 import { api } from '../../lib/api'
 import { useModule } from '../../lib/queries'
 import type { Body } from '../../../shared/contracts'
-import { FIELD_TYPE_NAMES, type FieldType } from '../../../shared/field-types'
-import { NAME_HINT, OPTIONS_HINT, RESERVED_NAMES_HINT, TYPE_LABELS, useDefine, type ModuleDef } from './define'
+import { FIELD_TYPE_NAMES, FIELD_TYPES, type FieldType } from '../../../shared/field-types'
+import { NAME_HINT, OPTIONS_HINT, RESERVED_NAMES_HINT, useDefine, type ModuleDef } from './define'
 import { BlockSelect, NameInput, Refusal, Section } from './parts'
 import './admin.css'
 
@@ -77,7 +77,7 @@ function NewFieldForm({ module: m, modules }: { module: ModuleDef; modules: read
             <select id="field-type" value={type} onChange={(e) => setType(e.target.value as FieldType)}>
               {FIELD_TYPE_NAMES.map((t) => (
                 <option key={t} value={t}>
-                  {TYPE_LABELS[t]}
+                  {FIELD_TYPES[t].label}
                 </option>
               ))}
             </select>

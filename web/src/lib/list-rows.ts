@@ -1,5 +1,5 @@
 // 一覧の行の中身とページ(見た目.md の「画面: 一覧とレコード」)。
-// 行 = 題 / 短い値(選択肢・はい/いいえ・評価・数)を 3 つまで / テキストを 2 つまで。出す順は一覧の列の順(list_order)で、型で 2 行目と 3 行目に振り分ける
+// 行 = 題 / 短い値(型の表 FIELD_TYPES の short = 選択肢・はい/いいえ・評価・数・日付)を 3 つまで / テキストを 2 つまで。出す順は一覧の列の順(list_order)で、型で 2 行目と 3 行目に振り分ける
 import { isShortType } from '../../shared/field-types'
 import { columnValues, type Field } from './vals'
 
@@ -13,7 +13,6 @@ const TEXT_MAX = 2
 /** 値の見せ方: 札(選択肢 = モジュールの色・はい・いいえ)・星・ただの字 */
 type CellLook = 'option' | 'yes' | 'no' | 'stars' | 'plain'
 export type Cell = { field: Field; text: string; look: CellLook }
-
 
 function lookOf(f: Field, v: unknown): CellLook {
   if (f.type === 'enum') return 'option'

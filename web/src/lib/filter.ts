@@ -29,12 +29,15 @@ export type Target = { key: string; label: string; kind: TargetKind; field?: Fie
 /** 題(どのモジュールにもある対象。対象の一覧の先頭。比べ方はテキストのフィールドと同じ) */
 export const TITLE_TARGET: Target = { key: 'title', label: '題', kind: 'text' }
 
-/** 選べる対象(モジュールを選んでいれば有効なフィールドも。横断は共通の項目だけ)。関連は条件にできない(OT8) */
+/** 選べる対象(モジュールを選んでいれば有効なフィールドも。横断は共通の項目だけ)。条件にできない型(関連 = OT8)と知らない型は出さない */
 export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
   const fields: Target[] = (module?.fields ?? [])
-    .filter((f) => !f.archived && f.type !== 'relation')
+    .filter((f) => !f.archived)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map((f) => ({ key: String(f.id), label: f.label, kind: kindOf(f), field: f }))
+    .flatMap((f) => {
+      const kind = conditionTargetOf(f.type) // 型の表 FIELD_TYPES の condition
+      return kind === null ? [] : [{ key: String(f.id), label: f.label, kind, field: f }]
+    })
   return [
     TITLE_TARGET,
     ...fields,
@@ -45,9 +48,6 @@ export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
     { key: 'words', label: 'どこかに語を含む', kind: 'words' },
   ]
 }
-
-/** フィールドの対象の種類(型の表 FIELD_TYPES の condition。条件にできない関連は targetsOf が除く) */
-const kindOf = (f: Field): TargetKind => conditionTargetOf(f.type) ?? 'text'
 
 /** 対象の種類ごとの比べ方(テーブル OT の ○ の所だけ) */
 type OpDef = { op: Leaf['op']; label: string }
