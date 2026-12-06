@@ -5,16 +5,26 @@ import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { COMPARE_OPS, CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, limitedTree, SORT_COMMON_ITEMS, TRISTATE_STATES, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
 import { pathOf } from '../../shared/contracts/paths'
-import { AI_VALUE_FORMS } from '../../shared/field-types'
+import { conditionTargetOf, FIELD_TYPE_NAMES, FIELD_TYPES, isSortableType } from '../../shared/field-types'
 import { must } from '../../shared/must'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
 import { Defs, okBody, tagIdsOf, toNames, type Field, type Mod } from './names'
 
 // ---- 名前の条件木(§2.14: field = フィールドの name か共通項目・enum の値 = ラベル・タグ = 名前) ----
 
+/** 比べる葉(eq・ne・gt・lt・gte・lte)の値の形。フィールドは型の表で比べられる型だけ(テーブル OT。tristate は state・relation は条件にできない) */
+const COMPARE_VALUE = [
+  'title は文字(eq・ne)・created_at・updated_at は日付(YYYY-MM-DD。gt・lt・gte・lte)',
+  ...FIELD_TYPE_NAMES.flatMap((t) => {
+    const target = conditionTargetOf(t)
+    if (target === 'enum') return [`${t} = 選択肢のラベル 1 つ(multiple でも。選んだ中にある)`]
+    return target === null || target === 'tristate' ? [] : [`${t} = ${FIELD_TYPES[t].ai}`]
+  }),
+].join('; ')
+
 const fieldName = z.string().describe('フィールドの name か title・body・created_at・updated_at')
 const namedLeaf = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe(`title・body は文字・created_at・updated_at は日付(YYYY-MM-DD)。フィールドの値はレコードの値と同じ形と範囲(${AI_VALUE_FORMS})。enum は multiple でも選択肢のラベル 1 つ(選んだ中にある)`) }),
+  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe(COMPARE_VALUE) }),
   z.strictObject({ op: z.enum(['contains', 'not_contains']), field: fieldName, value: z.string().describe('含む語(空白で区切ると全部の語)') }),
   z.strictObject({ op: z.literal('state'), field: fieldName, states: z.array(z.enum(TRISTATE_STATES)).describe('tristate の値。blank = 未記入') }),
   z.strictObject({ op: z.enum(['tag', 'not_tag']), value: z.string().describe('タグの名前') }),
@@ -36,7 +46,7 @@ const namedCondition = limitedTree(namedGroupShape).describe(
       'タグ { op: "tag"|"not_tag", value: タグの名前 }・全文 { op: "text", value }。否定(ne・not_contains・not_tag)は未記入にも当たる。created_at・updated_at は日本時間の日(YYYY-MM-DD)、date のフィールドはその日の文字で比べる',
   )
 
-const sortFieldArg = z.string().describe('並べるフィールドの name(text・integer・rating・decimal・date)か title・created_at・updated_at(既定 updated_at)')
+const sortFieldArg = z.string().describe(`並べるフィールドの name(${FIELD_TYPE_NAMES.filter(isSortableType).join('・')})か title・created_at・updated_at(既定 updated_at)`)
 const sortDirectionArg = z.enum(['asc', 'desc']).describe('既定 desc(未記入は向きによらず後ろ)')
 const SORT_COMMON: readonly string[] = SORT_COMMON_ITEMS
 

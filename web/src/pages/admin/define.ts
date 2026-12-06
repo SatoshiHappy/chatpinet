@@ -11,7 +11,6 @@ import { moved } from './order'
 export type ModuleDef = Res<'GET /api/modules'>['modules'][number]
 export type FieldDef = ModuleDef['fields'][number]
 
-
 /** run = API を呼ぶ関数。成功の後は定義の読み直しを待ってから、呼び手の onSuccess が走る(移った先の画面が古い定義を出さない) */
 export function useDefine<T = unknown>() {
   const client = useQueryClient()

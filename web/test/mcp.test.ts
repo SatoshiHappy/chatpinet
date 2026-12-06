@@ -59,6 +59,15 @@ describe('MCP の入口', () => {
     }
     for (const name of ['create_records', 'update_records']) expect(result.tools.find((t) => t.name === name)?.annotations, name).toMatchObject({ idempotentHint: true })
   })
+  it('search_records の比べる値の説明は、比べられる型と共通項目だけを型の表から出す(tristate・relation・body・enum の配列を言わない)', async () => {
+    const { result } = await (await rpc('tools/list', {})).json<{ result: { tools: { name: string; inputSchema: unknown }[] } }>()
+    const schema = JSON.stringify(result.tools.find((t) => t.name === 'search_records')?.inputSchema)
+    const compare = /"description":"(title は文字[^"]*)"/.exec(schema)?.[1] ?? ''
+    expect(compare).toContain('rating = 1〜5 の整数')
+    expect(compare).toContain('enum = 選択肢のラベル 1 つ')
+    for (const word of ['tristate', 'relation', 'body', '配列']) expect(compare, word).not.toContain(word)
+    expect(schema).toContain('並べるフィールドの name(text・integer・rating・decimal・date)')
+  })
   it('引数の形が合わなければ SDK が断る(知らない型・負の id)', async () => {
     expect((await callTool('get_record', { id: -1 })).isError).toBe(true)
     expect((await callTool('add_field', { module: 'x', name: 'a', label: 'a', type: 'datetime' })).isError).toBe(true)
