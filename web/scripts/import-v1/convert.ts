@@ -94,8 +94,8 @@ const email = z.string().regex(/^[^\s@]+@[^\s@]+$/).refine((e) => e === e.toLowe
 const v1EnumConfig = z.strictObject({ choices: z.array(z.string()).min(1) })
 const v1EmptyConfig = z.strictObject({})
 
-/** v1 の型(どれも新しい方の型の表にある。relation は v1 に無い) */
-const V1_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum'] satisfies FieldType[])
+/** 受ける型: v1 の型と、取り込む前の整理で直した型(decimal・date。値は同じ検査を通す = §4)。relation は移せない(v1 に無い) */
+const V1_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum', 'decimal', 'date'] satisfies FieldType[])
 const isV1Type = (t: string): t is FieldType => V1_TYPES.has(t)
 
 const recordBody = contracts['POST /api/modules/:moduleId/records'].body

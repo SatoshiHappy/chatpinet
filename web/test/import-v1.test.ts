@@ -37,6 +37,9 @@ function sample(): Record<keyof V1Files, object[]> {
       { id: 13, module: 'books', name: 'owned', label: '持っている', type: 'tristate', config: {}, block: '基本', sort_order: 4, list_order: null, archived_at: null, ...times },
       { id: 14, module: 'books', name: 'genre', label: 'ジャンル', type: 'enum', config: { choices: ['小説', '技術'] }, block: '基本', sort_order: 5, list_order: null, archived_at: null, ...times },
       { id: 15, module: 'books', name: 'memo_old', label: '旧メモ', type: 'text', config: {}, block: '基本', sort_order: 6, list_order: null, archived_at: T1, ...times },
+      // 取り込む前の整理で新しい方の型に直したフィールド(§4)
+      { id: 16, module: 'books', name: 'price', label: '価格', type: 'decimal', config: {}, block: '基本', sort_order: 7, list_order: null, archived_at: null, ...times },
+      { id: 17, module: 'books', name: 'read_on', label: '読んだ日', type: 'date', config: {}, block: '基本', sort_order: 8, list_order: null, archived_at: null, ...times },
       { id: 20, module: 'old_notes', name: 'kind', label: '種類', type: 'enum', config: { choices: ['A'] }, block: '基本', sort_order: 1, list_order: null, archived_at: null, ...times },
     ],
     tags: [
@@ -52,7 +55,7 @@ function sample(): Record<keyof V1Files, object[]> {
         title: '本その一',
         body: '北欧の話',
         tags: ['再読', '名作'],
-        values: { author: '著者 A', pages: 320, score: 5, owned: 'yes', genre: '小説', memo_old: '廃止したフィールドの値' },
+        values: { author: '著者 A', pages: 320, score: 5, owned: 'yes', genre: '小説', memo_old: '廃止したフィールドの値', price: 11.73, read_on: '2026-09-01' },
         notes: { score: '二回目の方が良い', pages: '' },
         version: 4,
         deleted_at: null,
@@ -160,7 +163,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       record_tag: await count('record_tag'),
       record_revision: await count('record_revision'),
       saved_search: await count('saved_search'),
-    }).toEqual({ module: 2, block: 2, field: 7, field_option: 5, tag: 3, record: 4, record_tag: 3, record_revision: 4, saved_search: 3 })
+    }).toEqual({ module: 2, block: 2, field: 9, field_option: 5, tag: 3, record: 4, record_tag: 3, record_revision: 4, saved_search: 3 })
   })
 
   it('モジュール・フィールド・選択肢: v1 の id を保ち、廃止を保ち、今の選択肢に無い値は廃止した選択肢になる', async () => {
@@ -179,6 +182,8 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
       [13, 'owned', 'tristate', false, 4],
       [14, 'genre', 'enum', false, 4],
       [15, 'memo_old', 'text', true, 4],
+      [16, 'price', 'decimal', false, 4],
+      [17, 'read_on', 'date', false, 4],
     ])
     const genre = books?.fields.find((f) => f.name === 'genre')
     expect(genre?.config).toEqual({ multiple: false })
@@ -251,7 +256,7 @@ describe('v1 の書き出しを取り込む(データモデル §4)', () => {
     const novel = optionId('小説')
     expect(novel).toBeDefined()
     expect(rec).toMatchObject({ id: 100, moduleId: 3, title: '本その一', body: '北欧の話', version: 1, createdAt: '2026-08-30T00:00:00.000Z', updatedAt: '2026-09-01T03:34:56.789Z' })
-    expect(rec.vals).toEqual({ '10': '著者 A', '11': 320, '12': 5, '13': 'yes', '14': novel, '15': '廃止したフィールドの値' })
+    expect(rec.vals).toEqual({ '10': '著者 A', '11': 320, '12': 5, '13': 'yes', '14': novel, '15': '廃止したフィールドの値', '16': 11.73, '17': '2026-09-01' })
     expect(rec.notes).toEqual({ '12': '二回目の方が良い' }) // 空の補足はキーを消す
     expect(rec.tags).toEqual([
       { id: 1, name: '名作' },
@@ -308,9 +313,9 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
     const s = sample()
     s.modules.push({ id: 8, name: 'Bad-Name', label: '', category: '', sort_order: 0, archived_at: null, created_at: T0, updated_at: T0 })
     s.tags.push({ id: 10, name: 'a,b', created_at: T0, updated_at: 'yesterday' })
-    s.fields.push({ id: 30, module: 'books', name: 'when', label: '日付', type: 'date', config: {}, block: '基本', sort_order: 9, list_order: null, archived_at: null, created_at: T0, updated_at: T0 })
+    s.fields.push({ id: 30, module: 'books', name: 'link', label: '関連', type: 'relation', config: {}, block: '基本', sort_order: 9, list_order: null, archived_at: null, created_at: T0, updated_at: T0 })
     s.records.push(
-      { id: 300, module: 'books', owner: 'x', title: ' 前後の空白 ', body: '', tags: ['無いタグ'], values: { score: 6, owned: 'maybe', genre: 3, nope: 1 }, notes: { author: 'x'.repeat(2001) }, version: 1, deleted_at: null, created_at: T0, updated_at: T0 },
+      { id: 300, module: 'books', owner: 'x', title: ' 前後の空白 ', body: '', tags: ['無いタグ'], values: { score: 6, owned: 'maybe', genre: 3, nope: 1, price: '11.73倍', read_on: '2026-02-30' }, notes: { author: 'x'.repeat(2001) }, version: 1, deleted_at: null, created_at: T0, updated_at: T0 },
       { id: 301, module: 'nothing', owner: 'x', title: 't', body: '', tags: [], values: {}, notes: {}, version: 1, deleted_at: null, created_at: T0, updated_at: T0 },
     )
     const files = filesOf(s)
@@ -319,7 +324,7 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
     expect(issues.map((i) => i.at)).toEqual([
       'modules.jsonl:3', // 名前の形・空のラベル
       'blocks.jsonl:3', // JSON でない
-      'fields.jsonl:8.type', // v1 に無い型
+      'fields.jsonl:10.type', // 移せない型(relation)
       'tags.jsonl:4.name',
       'tags.jsonl:4.updated_at',
       'records.jsonl:5', // 前後の空白のタイトル
@@ -327,6 +332,8 @@ describe('v1 の値が新しい方の検査に通らなければ、一覧を出�
       'records.jsonl:5.values.owned',
       'records.jsonl:5.values.genre', // enum の値は選択肢の文字だけ
       'records.jsonl:5.values.nope',
+      'records.jsonl:5.values.price', // 小数は数だけ
+      'records.jsonl:5.values.read_on', // 実在しない日
       'records.jsonl:5.notes.author',
       'records.jsonl:5.tags',
       'records.jsonl:6.module',

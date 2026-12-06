@@ -31,7 +31,7 @@ describe('宣言(データの宛先なので固める)', () => {
     expect(env.TEST_DECLARED.durable_objects).toEqual({ bindings: [{ name: 'STORE', class_name: 'ChatpinetStore' }], code_update_strategy: { mode: 'immediate' } })
     expect(env.TEST_DECLARED.migrations).toEqual([{ tag: 'v1', new_sqlite_classes: ['ChatpinetStore'] }])
     expect(env.TEST_DECLARED.crons).toEqual([CRON])
-    expect(CURRENT_STORE).toBe('main-3')
+    expect(CURRENT_STORE).toBe('main-4')
   })
 })
 
@@ -103,15 +103,15 @@ describe('書き出し → 次の番号の DO に取り込み(復元の試しの
     const snap = await latestOf(CURRENT_STORE)
     expect(snap.head.fingerprint).toBe(exported.fingerprint)
 
-    await env.OPS.put('imports/main-4.json', JSON.stringify(snap))
-    const again = await storeStub(env, 'main-4').exportNow()
+    await env.OPS.put('imports/main-6.json', JSON.stringify(snap))
+    const again = await storeStub(env, 'main-6').exportNow()
     expect(again.fingerprint).toBe(exported.fingerprint)
     const counts = async (name: string) =>
       Object.fromEntries(
         await Promise.all(['user', 'module', 'field', 'record', 'record_revision'].map(async (t) => [t, (await queryIn(name, `SELECT count(*) AS n FROM ${t}`))[0]?.n])),
       )
-    expect(await counts('main-4')).toEqual(await counts(CURRENT_STORE))
-    expect(await queryIn('main-4', `SELECT rowid FROM record_search WHERE record_search MATCH '"さうな北欧"'`)).toEqual([{ rowid: id }])
+    expect(await counts('main-6')).toEqual(await counts(CURRENT_STORE))
+    expect(await queryIn('main-6', `SELECT rowid FROM record_search WHERE record_search MATCH '"さうな北欧"'`)).toEqual([{ rowid: id }])
   })
 
   it('同じ中身なら履歴を足さない(latest.json だけ置き直す)', async () => {

@@ -1,7 +1,7 @@
 // DO の名前と移行の段取りの計算(基盤 §3)。DB に触れない
 
 /** 今の DO の名前(基盤 §3)。本番の要求はみなこの DO に届く。戻し・切り替えは、この 1 行を次の番号に替えて出す */
-export const CURRENT_STORE = 'main-3'
+export const CURRENT_STORE = 'main-4'
 
 /** DO の名前 = `main-<通し番号>`。形が違えば null */
 export function storeNumber(name: string): number | null {
