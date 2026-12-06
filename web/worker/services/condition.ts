@@ -2,7 +2,7 @@
 // 検査は DB に触れない(呼び手が定義とタグを読んで ConditionContext を渡す。v1 の保存条件の取り込みも同じ関数を通す = §4)
 import type { ConditionGroup, ConditionNode } from '../../shared/contracts/condition'
 import type { InvalidConditionDetail } from '../../shared/errors'
-import { isDay, utcDay, validValue as validFieldValue } from '../../shared/field-types'
+import { isDay, utcDay, validValue, type FieldType } from '../../shared/field-types'
 import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { fieldsOfModule, optionsOfModule } from '../db/modules'
 import {
@@ -49,8 +49,9 @@ const TARGET_OPS: Record<Target, readonly Op[]> = {
 /** 並べられる対象(§2.8 の sort_field) */
 const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number', 'decimal', 'day']
 
-const FIELD_TARGET: Record<string, Target> = { text: 'text', integer: 'number', rating: 'number', decimal: 'decimal', date: 'day', tristate: 'tristate', enum: 'enum' }
-const fieldTarget = (type: string): Target => FIELD_TARGET[type] ?? 'none'
+/** 型の表(FIELD_TYPES)の型ごとの対象(型を足すと型の検査がここに行を求める)。DB の知らない型の名前は none */
+const FIELD_TARGET: Record<FieldType, Target> = { text: 'text', integer: 'number', rating: 'number', decimal: 'decimal', date: 'day', tristate: 'tristate', enum: 'enum', relation: 'none' }
+const fieldTarget = (type: string): Target => (Object.hasOwn(FIELD_TARGET, type) ? FIELD_TARGET[type as FieldType] : 'none')
 
 /** 日本時間のその日(+ addDays 日)の 0 時を UTC の ISO 8601 で(§2.8 の日付の値) */
 export function jstDayStart(day: string, addDays = 0): string {
@@ -82,10 +83,9 @@ function targetOf(field: number | 'title' | 'body' | 'created_at' | 'updated_at'
  * 葉の値が対象に合うか(テーブル OT の値の列)。フィールドの葉は、レコードの値の検査(テーブル VL の型の表 FIELD_TYPES)と同じ関数で見る。
  * enum は multiple でも 1 つの id(「選んだ中にある」)なので、multiple の無い設定で見る
  */
-function leafValueOk(target: Target, field: ConditionField | undefined, value: string | number): boolean {
-  if (field !== undefined) return validFieldValue(field.type, {}, value, { optionIds: field.optionIds })
-  if (target === 'title' || target === 'body') return typeof value === 'string'
-  return target === 'date' && isDay(value)
+function leafValueOk(t: { target: Target; field?: ConditionField }, value: string | number): boolean {
+  if (t.field !== undefined) return validValue(t.field.type, {}, value, t.field)
+  return t.target === 'date' ? isDay(value) : typeof value === 'string' // 共通項目(created_at・updated_at = date、ほかは title・body)
 }
 
 /** 1 つの葉の断り(テーブル CD の優先順 = 指す先 → 演算子と型 → 値。1 つの葉に 1 つ) */
@@ -96,7 +96,7 @@ function leafIssue(leaf: Leaf, path: string, ctx: ConditionContext): ConditionIs
   if (!t) return { path: `${path}.field`, reason: 'unknown_field' }
   if (!TARGET_OPS[t.target].includes(leaf.op)) return { path: `${path}.op`, reason: 'op_not_allowed' }
   if (!('value' in leaf)) return null // state(states は形が見る)
-  return leafValueOk(t.target, t.field, leaf.value) ? null : { path: `${path}.value`, reason: 'invalid_value' }
+  return leafValueOk(t, leaf.value) ? null : { path: `${path}.value`, reason: 'invalid_value' }
 }
 
 /**
