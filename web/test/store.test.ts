@@ -10,7 +10,7 @@ import { queryIn } from './db'
 
 beforeEach(() => serveTestCerts())
 
-/** 今の DO より大きい番号の DO の名前(Cron が起こせる = isWakeable。切り替えで今の番号が替わっても使える) */
+/** 今の DO より大きい番号の DO の名前(Cron が起こせる = isWakeable。切り替えで今の番号が替わっても使える)。テストごとに ahead を変え、別のテストの DO と名前を重ねない */
 const laterStore = (ahead: number) => `main-${must(storeNumber(CURRENT_STORE), '今の DO の名前は main-<番号>') + ahead}`
 
 const latestOf = async (name: string) => {

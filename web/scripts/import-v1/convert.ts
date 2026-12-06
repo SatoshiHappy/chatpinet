@@ -19,7 +19,7 @@ import { contracts, lineShapes } from '../../shared/contracts'
 import { nameOf } from '../../worker/db/users'
 import { conditionIssues, type ConditionField } from '../../worker/services/condition'
 import { revisionSnapshot, snapshotLabels } from '../../shared/contracts/snapshot'
-import { NOTE_MAX, TAG_NAME_MAX, TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
+import { FIELD_TYPE_NAMES, NOTE_MAX, TAG_NAME_MAX, TAGS_MAX, tagName, validNote, validValue, type FieldConfig, type FieldType } from '../../shared/field-types'
 
 export const V1_FILES = ['modules', 'blocks', 'fields', 'tags', 'records', 'saved_searches'] as const
 export type V1FileName = (typeof V1_FILES)[number]
@@ -94,8 +94,8 @@ const email = z.string().regex(/^[^\s@]+@[^\s@]+$/).refine((e) => e === e.toLowe
 const v1EnumConfig = z.strictObject({ choices: z.array(z.string()).min(1) })
 const v1EmptyConfig = z.strictObject({})
 
-/** 受ける型: v1 の型と、取り込む前の整理で直した型(decimal・date。値は同じ検査を通す = §4)。relation は移せない(v1 に無い) */
-const IMPORTABLE_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum', 'decimal', 'date'] satisfies FieldType[])
+/** 受ける型: 型の表の relation のほか全部(v1 の型と、取り込む前の整理で直した型 = decimal・date。値は同じ検査を通す = §4)。relation は移せない(v1 に無い) */
+const IMPORTABLE_TYPES = new Set<string>(FIELD_TYPE_NAMES.filter((t) => t !== 'relation'))
 const isImportableType = (t: string): t is FieldType => IMPORTABLE_TYPES.has(t)
 
 const recordBody = contracts['POST /api/modules/:moduleId/records'].body
