@@ -6,6 +6,10 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="ChatPinet" />
+    <!-- PWA のアイコン(scripts/make-icons.mjs が作る)。manifest は Access の後ろにあるので、証明の cookie を付けて読む -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <title>ChatPinet</title>
   </head>
   <body>
