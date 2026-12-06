@@ -80,6 +80,8 @@ describe('表 FA 絞り込みを当てる・表 FL の ?f=', () => {
     // 葉の形でないもの(キーの足りない三値・OR のグループ)
     expect(readFilter('{"l":[{"op":"state","field":5}],"s":null,"d":"desc"}', 3)).toBeUndefined()
     expect(readFilter('{"l":[{"op":"or","children":[]}],"s":null,"d":"desc"}', 3)).toBeUndefined()
+    // 三値の状態でない名前(Object の持つ名前 constructor も)
+    expect(readFilter('{"l":[{"op":"state","field":5,"states":["constructor"]}],"s":null,"d":"desc"}', 3)).toBeUndefined()
     expect(readFilter('{"l":[{"op":"state","field":5,"states":["yes"]},{"op":"tag","tagId":2}],"s":null,"d":"desc"}', 3)?.leaves).toHaveLength(2)
   })
   it('FA3 FA4 保存条件は根が and で子が葉だけのときだけ条件を読む(OR・入れ子は条件の無い形から。並びは読む)', () => {

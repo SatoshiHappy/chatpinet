@@ -101,6 +101,7 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
     await addField(moduleId, { name: 'constructor', type: 'relation', config: { targetModuleId: target, multiple: true } })
     const { id } = await ok<Created>('create_record', { module: 'mcp_proto', title: '指す', values: { constructor: [t1, t2] } })
     expect((await ok<Record_>('get_record', { id })).values).toEqual({ constructor: [t1, t2] })
+    expect((await ok<{ revisions: { values: unknown }[] }>('list_revisions', { id })).revisions[0]?.values).toEqual({ constructor: [t1, t2] })
   })
 
   it('型に合わない値は API の断りを名前で返す(フィールドの id を見せない)', async () => {

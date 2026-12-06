@@ -216,7 +216,7 @@ const COMPARE = new Set(['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'not_
 /** 葉の形か(画面が読むキーがそろっているか。グループ = OR・入れ子は葉でない)。値が使えるかの検査はサーバー */
 function isLeaf(x: unknown): x is Leaf {
   if (!isObject(x) || 'children' in x || typeof x.op !== 'string') return false
-  if (x.op === 'state') return (typeof x.field === 'number' || typeof x.field === 'string') && Array.isArray(x.states) && x.states.every((s) => s in STATE_LABELS)
+  if (x.op === 'state') return (typeof x.field === 'number' || typeof x.field === 'string') && Array.isArray(x.states) && x.states.every((s) => typeof s === 'string' && Object.hasOwn(STATE_LABELS, s))
   if (x.op === 'tag' || x.op === 'not_tag') return typeof x.tagId === 'number'
   if (x.op === 'text') return typeof x.value === 'string'
   return COMPARE.has(x.op) && (typeof x.field === 'number' || typeof x.field === 'string') && (typeof x.value === 'string' || typeof x.value === 'number')
