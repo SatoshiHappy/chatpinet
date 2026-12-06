@@ -13,7 +13,7 @@ import { Defs, okBody, tagIdsOf, toNames, type Field, type Mod } from './names'
 
 const fieldName = z.string().describe('フィールドの name か title・body・created_at・updated_at')
 const namedLeaf = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe('文字・数(integer・rating は整数、decimal は小数も)・日付(YYYY-MM-DD)・enum は選択肢のラベル') }),
+  z.strictObject({ op: z.enum(COMPARE_OPS), field: fieldName, value: z.union([z.string(), z.number()]).describe('文字・数(integer は整数・rating は 1〜5 の整数・decimal は小数も)・日付(YYYY-MM-DD)・enum は選択肢のラベル') }),
   z.strictObject({ op: z.enum(['contains', 'not_contains']), field: fieldName, value: z.string().describe('含む語(空白で区切ると全部の語)') }),
   z.strictObject({ op: z.literal('state'), field: fieldName, states: z.array(z.enum(TRISTATE_STATES)).describe('tristate の値。blank = 未記入') }),
   z.strictObject({ op: z.enum(['tag', 'not_tag']), value: z.string().describe('タグの名前') }),

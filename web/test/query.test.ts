@@ -313,7 +313,7 @@ describe('テーブル CD', () => {
     expect(await reasonOf({ moduleId: fx.moduleId, condition: and({ op: 'eq', field: fx.f.tri, value: 'yes' }) })).toEqual(['op_not_allowed'])
   })
 
-  it('CD4 値が合わない(ほかのフィールドの選択肢・無い選択肢・日付の形・文字と数の取り違え) → 400 invalid_condition', async () => {
+  it('CD4 値が合わない(ほかのフィールドの選択肢・無い選択肢・日付の形・文字と数の取り違え・評価の範囲の外) → 400 invalid_condition', async () => {
     const fx = await fixture('cd4')
     const bad = [
       { op: 'eq', field: fx.f.kind, value: fx.o.x },

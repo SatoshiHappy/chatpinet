@@ -2,7 +2,7 @@
 // 検査は DB に触れない(呼び手が定義とタグを読んで ConditionContext を渡す。v1 の保存条件の取り込みも同じ関数を通す = §4)
 import type { ConditionGroup, ConditionNode } from '../../shared/contracts/condition'
 import type { InvalidConditionDetail } from '../../shared/errors'
-import { FIELD_TYPES, isDay, isFieldType, utcDay } from '../../shared/field-types'
+import { isDay, utcDay, validValue as validFieldValue } from '../../shared/field-types'
 import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { fieldsOfModule, optionsOfModule } from '../db/modules'
 import {
@@ -82,8 +82,8 @@ function targetOf(field: number | 'title' | 'body' | 'created_at' | 'updated_at'
  * 葉の値が対象に合うか(テーブル OT の値の列)。フィールドの葉は、レコードの値の検査(テーブル VL の型の表 FIELD_TYPES)と同じ関数で見る。
  * enum は multiple でも 1 つの id(「選んだ中にある」)なので、multiple の無い設定で見る
  */
-function validValue(target: Target, field: ConditionField | undefined, value: string | number): boolean {
-  if (field !== undefined) return isFieldType(field.type) && FIELD_TYPES[field.type].valid(value, {}, { optionIds: field.optionIds })
+function leafValueOk(target: Target, field: ConditionField | undefined, value: string | number): boolean {
+  if (field !== undefined) return validFieldValue(field.type, {}, value, { optionIds: field.optionIds })
   if (target === 'title' || target === 'body') return typeof value === 'string'
   return target === 'date' && isDay(value)
 }
@@ -96,7 +96,7 @@ function leafIssue(leaf: Leaf, path: string, ctx: ConditionContext): ConditionIs
   if (!t) return { path: `${path}.field`, reason: 'unknown_field' }
   if (!TARGET_OPS[t.target].includes(leaf.op)) return { path: `${path}.op`, reason: 'op_not_allowed' }
   if (!('value' in leaf)) return null // state(states は形が見る)
-  return validValue(t.target, t.field, leaf.value) ? null : { path: `${path}.value`, reason: 'invalid_value' }
+  return leafValueOk(t.target, t.field, leaf.value) ? null : { path: `${path}.value`, reason: 'invalid_value' }
 }
 
 /**
