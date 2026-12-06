@@ -225,7 +225,8 @@ export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonl
     const f = defs.fieldById(r.fieldId)
     if (!shown(f)) continue
     const n = labelName(f, opts.labels)
-    out[n] = f.config.multiple === true ? [...((out[n] as number[] | undefined) ?? []), r.recordId] : r.recordId
+    // 自分のキーだけを読む(name が constructor などでも Object の持つものを読まない)
+    out[n] = f.config.multiple === true ? [...(Object.hasOwn(out, n) ? (out[n] as number[]) : []), r.recordId] : r.recordId
   }
   return out
 }

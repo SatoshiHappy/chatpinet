@@ -93,6 +93,16 @@ describe('レコードの値(型ごとの JSON・名前で受けて名前で返�
     expect(await query('SELECT via, client FROM record_revision WHERE record_id = ?', id)).toEqual([{ via: 'mcp', client: null }])
   })
 
+  it('フィールドの name が Object の持つ名前(constructor)でも、複数の関連を名前で読める', async () => {
+    const { moduleId: target } = await addModule('mcp_proto_target')
+    const t1 = (await ok<Created>('create_record', { module: 'mcp_proto_target', title: '先1' })).id
+    const t2 = (await ok<Created>('create_record', { module: 'mcp_proto_target', title: '先2' })).id
+    const { moduleId } = await addModule('mcp_proto')
+    await addField(moduleId, { name: 'constructor', type: 'relation', config: { targetModuleId: target, multiple: true } })
+    const { id } = await ok<Created>('create_record', { module: 'mcp_proto', title: '指す', values: { constructor: [t1, t2] } })
+    expect((await ok<Record_>('get_record', { id })).values).toEqual({ constructor: [t1, t2] })
+  })
+
   it('型に合わない値は API の断りを名前で返す(フィールドの id を見せない)', async () => {
     const { moduleId } = await addModule('mcp_badval')
     await addField(moduleId, { name: 'score', type: 'rating' })
