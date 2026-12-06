@@ -5,7 +5,7 @@
 ## 検査のコマンド(完了の前に全部走らせる)
 - `npm test` = 依存の向きと画面の lint の見本(`scripts/check-lint-boundaries.mjs`)→ 表の行の検査(`scripts/check-table-rows.mjs`。データモデルの表の行は結合テストか E2E、見た目.md の画面の表の行は画面の単体テスト(DOM の要る表 LP・LM・RX・PK は E2E)の題に番号が出るか)→ 見た目のずれの検査(`scripts/check-look.mjs`。色の直書き・字と角の段・波の数・操作の決まりの外の言葉)→ Worker の結合テスト(`test/`)→ 画面の単体テスト(`src/**/*.test.ts`)→ スクリプトのテスト(`scripts/**/*.test.ts`。Node で走らせる)
 - `npm run typecheck`(`tsc -b`)・`npm run lint`(`oxlint --deny-warnings`)
-- `npm run e2e`(Playwright の WebKit・390px。初回は `npm run dev:setup`。開発サーバーが動いていれば使う。別のポートは `DEV_PORT=5183`)。WebKit が無ければ `npx playwright install webkit`(取得先 `cdn.playwright.dev` を環境のネットワークで許す)
+- `npm run e2e`(Playwright の WebKit・390px。初回は `npm run dev:setup`。開発サーバーが動いていれば使う。別のポートは `DEV_PORT=5193` など。ほかのアプリの開発サーバーが 5173・5183 を使っていることがあり、そのポートで流すとそのアプリを叩いて全部落ちるので、`ss -ltn` で空きを見てから)。WebKit が無ければ `npx playwright install webkit`(取得先 `cdn.playwright.dev` を環境のネットワークで許す)
 
 ## どの誤りをどこで止めるか(intra-deliver-portfolio の「規則 → 止める検査」を写した)
 | 誤り | 止める所 |

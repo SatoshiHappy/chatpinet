@@ -1,5 +1,5 @@
 // フィールドの型の表(データモデル §2 の 6・7 と テーブル VL。値の検査の 1 か所)。レコードを書く処理は全部(画面・MCP・取り込み)ここを通す。
-// 型を足すときはこの表に行を足す(DB は型の名前を縛らない)。画面も読むので zod を持たない(config の形の zod は shared/contracts)
+// 型を足すときはこの表に行を足す(値の検査・条件の対象・並べられるか・一覧の短い値・AI に見せる値の形。DB は型の名前を縛らない)。画面も読むので zod を持たない(config の形の zod は shared/contracts)
 
 export const TEXT_MAX = 10_000
 export const NOTE_MAX = 2_000
@@ -43,29 +43,62 @@ export type ValueContext = { optionIds: ReadonlySet<number> }
 
 const isIdList = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => Number.isSafeInteger(x) && (x as number) > 0) && new Set(v).size === v.length
 
+/** 条件の対象の種類(データモデルのテーブル OT の行。フィールドの型が当たるもの) */
+export type ConditionTarget = 'text' | 'number' | 'decimal' | 'day' | 'tristate' | 'enum'
+
 type TypeSpec = {
+  /** 値の検査(テーブル VL) */
   valid: (v: unknown, config: FieldConfig, ctx: ValueContext) => boolean
+  /** 条件の対象の種類(テーブル OT。null = 条件にできない = OT8) */
+  condition: ConditionTarget | null
+  /** 並べられるか(§2.8 の sort_field) */
+  sortable: boolean
+  /** 一覧の行の 2 行目(短い値)に出すか(false = 3 行目。見た目.md の表 LV) */
+  short: boolean
+  /** AI(MCP)に見せる値の形 */
+  ai: string
 }
 
 export const FIELD_TYPES = {
-  text: { valid: (v) => typeof v === 'string' && v.length <= TEXT_MAX }, // VL1・VL2
-  integer: { valid: isInteger }, // VL3・VL4
-  rating: { valid: (v) => Number.isInteger(v) && (v as number) >= RATING_MIN && (v as number) <= RATING_MAX }, // VL5・VL6
-  decimal: { valid: isDecimal }, // VL22・VL23
-  date: { valid: isDay }, // VL24・VL25
-  tristate: { valid: (v) => (TRISTATE_VALUES as readonly unknown[]).includes(v) }, // VL7・VL8
+  text: { valid: (v) => typeof v === 'string' && v.length <= TEXT_MAX, condition: 'text', sortable: true, short: false, ai: '文字' }, // VL1・VL2・OT4
+  integer: { valid: isInteger, condition: 'number', sortable: true, short: true, ai: '整数' }, // VL3・VL4・OT5
+  rating: {
+    valid: (v) => Number.isInteger(v) && (v as number) >= RATING_MIN && (v as number) <= RATING_MAX,
+    condition: 'number',
+    sortable: true,
+    short: true,
+    ai: `${RATING_MIN}〜${RATING_MAX} の整数`,
+  }, // VL5・VL6・OT5
+  decimal: { valid: isDecimal, condition: 'decimal', sortable: true, short: true, ai: '小数' }, // VL22・VL23・OT9
+  date: { valid: isDay, condition: 'day', sortable: true, short: true, ai: 'YYYY-MM-DD の文字' }, // VL24・VL25・OT10
+  tristate: { valid: (v) => (TRISTATE_VALUES as readonly unknown[]).includes(v), condition: 'tristate', sortable: false, short: true, ai: TRISTATE_VALUES.map((v) => `"${v}"`).join('・') }, // VL7・VL8・OT6
   enum: {
     // VL9〜VL12。複数の空の配列は呼び手がキーを消す(isEmptyValue)
     valid: (v, config, ctx) =>
       config.multiple === true ? isIdList(v) && v.length <= MULTI_MAX && v.every((x) => ctx.optionIds.has(x)) : typeof v === 'number' && ctx.optionIds.has(v),
-  },
-  relation: { valid: () => false }, // VL13(値は refs で受ける)
+    condition: 'enum',
+    sortable: false,
+    short: true,
+    ai: '選択肢のラベル(multiple は配列)',
+  }, // OT7
+  relation: { valid: () => false, condition: null, sortable: false, short: false, ai: '指す先のレコードの id(multiple は配列)' }, // VL13(値は refs で受ける)・OT8
 } as const satisfies Record<string, TypeSpec>
 
 export type FieldType = keyof typeof FIELD_TYPES
 export const FIELD_TYPE_NAMES = Object.keys(FIELD_TYPES) as FieldType[]
 
 export const isFieldType = (t: string): t is FieldType => Object.hasOwn(FIELD_TYPES, t)
+
+/** その型の規則(知らない型の名前 = DB は型の名前を縛らない、は null) */
+const specOf = (type: string): TypeSpec | null => (isFieldType(type) ? FIELD_TYPES[type] : null)
+/** 条件の対象の種類(null = 条件にできない・知らない型) */
+export const conditionTargetOf = (type: string): ConditionTarget | null => specOf(type)?.condition ?? null
+/** 並べられる型か */
+export const isSortableType = (type: string): boolean => specOf(type)?.sortable ?? false
+/** 一覧の短い値に出す型か */
+export const isShortType = (type: string): boolean => specOf(type)?.short ?? false
+/** AI(MCP)に見せる、型ごとの値の形(text = 文字・…) */
+export const AI_VALUE_FORMS = FIELD_TYPE_NAMES.map((t) => `${t} = ${FIELD_TYPES[t].ai}`).join('・')
 
 /**
  * 未記入として扱う値(キーを消す = §2 の 6・テーブル VL)。null はどの型でも、空白だけの文字(空の文字を含む)は text、空の配列は複数の enum。

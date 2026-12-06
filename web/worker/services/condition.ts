@@ -2,7 +2,7 @@
 // 検査は DB に触れない(呼び手が定義とタグを読んで ConditionContext を渡す。v1 の保存条件の取り込みも同じ関数を通す = §4)
 import type { ConditionGroup, ConditionNode } from '../../shared/contracts/condition'
 import type { InvalidConditionDetail } from '../../shared/errors'
-import { isDay, utcDay, validValue, type FieldType } from '../../shared/field-types'
+import { conditionTargetOf, isDay, isSortableType, utcDay, validValue } from '../../shared/field-types'
 import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { fieldsOfModule, optionsOfModule } from '../db/modules'
 import {
@@ -46,12 +46,8 @@ const TARGET_OPS: Record<Target, readonly Op[]> = {
   decimal: COMPARE, // OT9
   day: COMPARE, // OT10
 }
-/** 並べられる対象(§2.8 の sort_field) */
-const SORTABLE: readonly Target[] = ['title', 'date', 'text', 'number', 'decimal', 'day']
-
-/** 型の表(FIELD_TYPES)の型ごとの対象(型を足すと型の検査がここに行を求める)。DB の知らない型の名前は none */
-const FIELD_TARGET: Record<FieldType, Target> = { text: 'text', integer: 'number', rating: 'number', decimal: 'decimal', date: 'day', tristate: 'tristate', enum: 'enum', relation: 'none' }
-const fieldTarget = (type: string): Target => (Object.hasOwn(FIELD_TARGET, type) ? FIELD_TARGET[type as FieldType] : 'none')
+/** フィールドの対象(型の表 FIELD_TYPES の condition。条件にできない型・知らない型は none) */
+const fieldTarget = (type: string): Target => conditionTargetOf(type) ?? 'none'
 
 /** 日本時間のその日(+ addDays 日)の 0 時を UTC の ISO 8601 で(§2.8 の日付の値) */
 export function jstDayStart(day: string, addDays = 0): string {
@@ -116,7 +112,7 @@ export function conditionIssues(root: ConditionGroup, sortField: string | null |
   if (sortField !== null && sortField !== undefined && sortField !== 'title' && sortField !== 'created_at' && sortField !== 'updated_at') {
     const f = ctx.fields.get(Number(sortField))
     if (!f) issues.push({ path: 'sortField', reason: 'unknown_field' })
-    else if (!SORTABLE.includes(fieldTarget(f.type))) issues.push({ path: 'sortField', reason: 'op_not_allowed' })
+    else if (!isSortableType(f.type)) issues.push({ path: 'sortField', reason: 'op_not_allowed' })
   }
   return issues
 }

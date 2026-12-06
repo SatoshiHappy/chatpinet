@@ -2,7 +2,7 @@
 // 当てた絞り込みは URL の ?f= に置く(戻る・開き直しで残る)。条件の形と、どの対象にどの演算子を使えるかの正本は データモデル §2.8・テーブル OT(検査はサーバー)。
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
-import { isDay } from '../../shared/field-types'
+import { conditionTargetOf, isDay, isSortableType } from '../../shared/field-types'
 import { decimalOf, displayValue, integerOf, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 
@@ -46,13 +46,8 @@ export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
   ]
 }
 
-function kindOf(f: Field): TargetKind {
-  if (f.type === 'integer' || f.type === 'rating') return 'number'
-  if (f.type === 'decimal') return 'decimal'
-  if (f.type === 'date') return 'day'
-  if (f.type === 'tristate' || f.type === 'enum') return f.type
-  return 'text'
-}
+/** フィールドの対象の種類(型の表 FIELD_TYPES の condition。条件にできない関連は targetsOf が除く) */
+const kindOf = (f: Field): TargetKind => conditionTargetOf(f.type) ?? 'text'
 
 /** 対象の種類ごとの比べ方(テーブル OT の ○ の所だけ) */
 type OpDef = { op: Leaf['op']; label: string }
@@ -181,12 +176,9 @@ export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly 
   }
 }
 
-/** 並べられるフィールドの型(データモデル §2.8) */
-const SORTABLE_TYPES: ReadonlySet<string> = new Set(['text', 'integer', 'rating', 'decimal', 'date'])
-
-/** 並べられる対象(共通項目と、SORTABLE_TYPES のフィールド = データモデル §2.8) */
+/** 並べられる対象(共通項目と、並べられる型のフィールド = データモデル §2.8・型の表 FIELD_TYPES の sortable) */
 export function sortTargetsOf(module: Module | undefined): { key: string | null; label: string }[] {
-  const fields = (module?.fields ?? []).filter((f) => !f.archived && SORTABLE_TYPES.has(f.type))
+  const fields = (module?.fields ?? []).filter((f) => !f.archived && isSortableType(f.type))
   return [{ key: null, label: '直した日' }, { key: 'created_at', label: '作った日' }, { key: 'title', label: '題' }, ...fields.map((f) => ({ key: String(f.id), label: f.label }))]
 }
 

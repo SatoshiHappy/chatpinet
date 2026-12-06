@@ -1,6 +1,6 @@
 // 一覧の行の中身とページ(見た目.md の「画面: 一覧とレコード」)。
 // 行 = 題 / 短い値(選択肢・はい/いいえ・評価・数)を 3 つまで / テキストを 2 つまで。出す順は一覧の列の順(list_order)で、型で 2 行目と 3 行目に振り分ける
-import type { FieldType } from '../../shared/field-types'
+import { isShortType } from '../../shared/field-types'
 import { columnValues, type Field } from './vals'
 
 /** 1 ページの行の数(2026-12-05 利用者「一覧に 10 レコード」) */
@@ -14,8 +14,6 @@ const TEXT_MAX = 2
 type CellLook = 'option' | 'yes' | 'no' | 'stars' | 'plain'
 export type Cell = { field: Field; text: string; look: CellLook }
 
-/** 2 行目(短い値)に出す型。テキストは 3 行目 */
-const SHORT_TYPES: ReadonlySet<FieldType> = new Set(['enum', 'tristate', 'rating', 'integer', 'decimal', 'date'])
 
 function lookOf(f: Field, v: unknown): CellLook {
   if (f.type === 'enum') return 'option'
@@ -29,7 +27,7 @@ export function rowCells(columns: readonly Field[], vals: Readonly<Record<string
   const short: Cell[] = []
   const text: Cell[] = []
   for (const { field: f, text: shown } of columnValues(columns, vals)) {
-    const to = SHORT_TYPES.has(f.type as FieldType) ? short : text
+    const to = isShortType(f.type) ? short : text
     const max = to === short ? SHORT_MAX : TEXT_MAX
     if (to.length < max) to.push({ field: f, text: shown, look: lookOf(f, vals[String(f.id)]) })
   }
