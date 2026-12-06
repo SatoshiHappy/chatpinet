@@ -90,13 +90,13 @@ const v1Rows = {
 const V1_FIELD_OPS = new Set(['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'not_contains', 'state'])
 /** 新しい方のメール(user の CHECK と同じく小文字) */
 const email = z.string().regex(/^[^\s@]+@[^\s@]+$/).refine((e) => e === e.toLowerCase(), '小文字で書く')
-/** v1 の config(v1 の field_types.py: enum = { choices }・ほかは空) */
+/** v1 の config(v1 の field_types.py: enum = { choices }・ほかは空。整理で直した decimal・date も空) */
 const v1EnumConfig = z.strictObject({ choices: z.array(z.string()).min(1) })
 const v1EmptyConfig = z.strictObject({})
 
 /** 受ける型: v1 の型と、取り込む前の整理で直した型(decimal・date。値は同じ検査を通す = §4)。relation は移せない(v1 に無い) */
-const V1_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum', 'decimal', 'date'] satisfies FieldType[])
-const isV1Type = (t: string): t is FieldType => V1_TYPES.has(t)
+const IMPORTABLE_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum', 'decimal', 'date'] satisfies FieldType[])
+const isImportableType = (t: string): t is FieldType => IMPORTABLE_TYPES.has(t)
 
 const recordBody = contracts['POST /api/modules/:moduleId/records'].body
 
@@ -187,7 +187,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const blockId = moduleId === null ? undefined : blockIds.get(key(moduleId, row.block))
     if (moduleId !== null && blockId === undefined) fail(`${where}.block`, `ブロック ${row.block} が blocks.jsonl に無い(か通らなかった)`)
     const okDef = passes(lineShapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
-    const type = isV1Type(row.type) ? row.type : null
+    const type = isImportableType(row.type) ? row.type : null
     const okType = type !== null || fail(`${where}.type`, `型 ${row.type} は移せない`)
     const okConfig = okType && passes(type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
     const choices = (type === 'enum' && okConfig && v1EnumConfig.safeParse(row.config).data?.choices) || []
