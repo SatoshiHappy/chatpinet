@@ -2,7 +2,7 @@
 // 検査は DB に触れない(呼び手が定義とタグを読んで ConditionContext を渡す。v1 の保存条件の取り込みも同じ関数を通す = §4)
 import type { ConditionGroup, ConditionNode } from '../../shared/contracts/condition'
 import type { InvalidConditionDetail } from '../../shared/errors'
-import { isDay, isDecimal, utcDay } from '../../shared/field-types'
+import { FIELD_TYPES, isDay, isFieldType, utcDay } from '../../shared/field-types'
 import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { fieldsOfModule, optionsOfModule } from '../db/modules'
 import {
@@ -78,24 +78,14 @@ function targetOf(field: number | 'title' | 'body' | 'created_at' | 'updated_at'
   return f ? { target: fieldTarget(f.type), field: f } : null
 }
 
+/**
+ * 葉の値が対象に合うか(テーブル OT の値の列)。フィールドの葉は、レコードの値の検査(テーブル VL の型の表 FIELD_TYPES)と同じ関数で見る。
+ * enum は multiple でも 1 つの id(「選んだ中にある」)なので、multiple の無い設定で見る
+ */
 function validValue(target: Target, field: ConditionField | undefined, value: string | number): boolean {
-  switch (target) {
-    case 'title':
-    case 'body':
-    case 'text':
-      return typeof value === 'string'
-    case 'date':
-    case 'day':
-      return isDay(value)
-    case 'number':
-      return Number.isSafeInteger(value)
-    case 'decimal':
-      return isDecimal(value)
-    case 'enum':
-      return typeof value === 'number' && field !== undefined && field.optionIds.has(value)
-    default:
-      return false
-  }
+  if (field !== undefined) return isFieldType(field.type) && FIELD_TYPES[field.type].valid(value, {}, { optionIds: field.optionIds })
+  if (target === 'title' || target === 'body') return typeof value === 'string'
+  return target === 'date' && isDay(value)
 }
 
 /** 1 つの葉の断り(テーブル CD の優先順 = 指す先 → 演算子と型 → 値。1 つの葉に 1 つ) */

@@ -328,6 +328,10 @@ describe('テーブル CD', () => {
       { op: 'eq', field: 'title', value: 1.5 },
       { op: 'eq', field: fx.f.memo, value: 10 },
       { op: 'eq', field: 'title', value: 10 },
+      // 評価は VL5 の 1〜5(レコードの値の検査と同じ = テーブル OT の OT5)。境界の外側
+      { op: 'gte', field: fx.f.star, value: 0 },
+      { op: 'lte', field: fx.f.star, value: 6 },
+      { op: 'eq', field: fx.f.star, value: 2.5 },
     ]
     for (const l of bad) expect(await issues({ moduleId: fx.moduleId, condition: and(l) }), JSON.stringify(l)).toEqual([{ path: 'condition.children.0.value', reason: 'invalid_value' }])
   })
@@ -337,6 +341,9 @@ describe('テーブル CD', () => {
     expect((await request(`/api/options/${fx.o.a}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect((await request(`/api/fields/${fx.f.memo}`, json('PATCH', { archived: true }))).status).toBe(200)
     expect(sorted(await hits({ moduleId: fx.moduleId, condition: and({ op: 'eq', field: fx.f.kind, value: fx.o.a }) }))).toEqual([fx.r.r1])
+    // 評価の境界(1・5)は通す(VL5 = OT5)
+    expect(sorted(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gte', field: fx.f.star, value: 1 }) }))).toEqual(sorted([fx.r.r1, fx.r.r2]))
+    expect(sorted(await hits({ moduleId: fx.moduleId, condition: and({ op: 'eq', field: fx.f.star, value: 5 }) }))).toEqual([fx.r.r2])
     expect(sorted(await hits({ moduleId: fx.moduleId, condition: and({ op: 'eq', field: fx.f.memo, value: 'abc' }) }))).toEqual([fx.r.r2])
     // 書ける日の両端(9999-12-31 の次の日の 0 時は日本時間なので 9999-12-31T15:00Z = 4 桁の年の文字のまま比べられる)
     expect(await hits({ moduleId: fx.moduleId, condition: and({ op: 'gt', field: 'created_at', value: '9999-12-31' }) })).toEqual([])
