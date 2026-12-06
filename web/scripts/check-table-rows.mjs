@@ -1,9 +1,9 @@
 // デシジョン表の行の検査(npm test の 2 つ目のステップ): 表の行の番号(EN1・RW3・LV2 など)が、テストの題に少なくとも 1 回出るかを見る。表の各行をテストで少なくとも 1 回通すため。
-// 表と、行を数えるテストの置き場(kakeibo の check-table-rows と同じ分け方):
+// 表と、行を数えるテストの置き場:
 // - docs/設計/データモデル.md(業務の規則)= Worker の結合テスト(test/)と E2E(e2e/)
 // - docs/仕様/見た目.md(画面の規則)= 画面の単体テスト(src/**/*.test.ts)。DOM を通さないと確かめられない表(E2E_TABLES)だけ E2E
-// 共通の段が表を足し、線がまだ作っていない行は scripts/pending-rows.txt に置き、テストのファイルには it の todo か test の fixme で置く
-// (落とさず、残りを数えて出す。線はテストを書いたら一覧から消す = docs/進め方.md §1.1。一覧の差分はレビューが見る)。
+// 表に足したがまだテストの無い行は scripts/pending-rows.txt に置き、テストのファイルには it の todo か test の fixme で置く
+// (落とさず、残りを数えて出す。テストを書いたら一覧から消す。一覧の差分はレビューが見る)。
 // 飛ばしたテスト(todo・fixme・skip)の題は、一覧にある行のほかはテストに数えない
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

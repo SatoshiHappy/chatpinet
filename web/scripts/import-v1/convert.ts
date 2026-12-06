@@ -9,13 +9,13 @@
 // - 時刻は toISOString の形(新しい方はミリ秒まで持つので、v1 のマイクロ秒は切る)
 // - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空・モジュールのマーク(icon・color)は null(v1 に無い)
 // - 履歴: レコードごとに version 1・import の 1 行(時刻は取り込みの時刻)。id はレコードの id の順に 1 から。レコードの version は 1 にする
-// - 保存条件: 条件木と sort_field の名前を id に直し(enum の値は選択肢の id・タグは id)、API と同じ形(lineShapes.newSavedSearch)とテーブル CD
+// - 保存条件: 条件木と sort_field の名前を id に直し(enum の値は選択肢の id・タグは id)、API と同じ形(shapes.newSavedSearch)とテーブル CD
 //   (worker/services/condition.ts の conditionIssues)を通す。日付の葉と home_count 51 以上は止める(§4)。持ち主は v1 のユーザー名 → メール
 //   (owners。スクリプトの --owner)で user の行を作って付ける(メールはリポジトリに書かない)
 // - 捨てるもの: レコードの持ち主(§3)
 // レコードは id の順に見る(振る選択肢と履歴の id が records.jsonl の行の並びによらない)
 import { z } from 'zod'
-import { contracts, lineShapes } from '../../shared/contracts'
+import { contracts, shapes } from '../../shared/contracts'
 import { nameOf } from '../../worker/db/users'
 import { conditionIssues, type ConditionField } from '../../worker/services/condition'
 import { revisionSnapshot, snapshotLabels } from '../../shared/contracts/snapshot'
@@ -155,7 +155,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
   // ---- モジュール ----
   const moduleIds = new Map<string, number>()
   for (const { where, row } of lines('modules', v1Rows.modules)) {
-    const okDef = passes(lineShapes.updateModule, { name: row.name, label: row.label, category: row.category, sortOrder: row.sort_order }, where)
+    const okDef = passes(shapes.updateModule, { name: row.name, label: row.label, category: row.category, sortOrder: row.sort_order }, where)
     const archived = isoOrNull(row.archived_at, `${where}.archived_at`)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
@@ -171,7 +171,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
   const blockIds = new Map<string, number>()
   for (const { where, row } of lines('blocks', v1Rows.blocks)) {
     const moduleId = moduleOf(row.module, `${where}.module`)
-    const okDef = passes(lineShapes.updateBlock, { name: row.name, sortOrder: row.sort_order }, where)
+    const okDef = passes(shapes.updateBlock, { name: row.name, sortOrder: row.sort_order }, where)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (moduleId === null || !okDef || !created || !updated) continue
@@ -186,12 +186,12 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const moduleId = moduleOf(row.module, `${where}.module`)
     const blockId = moduleId === null ? undefined : blockIds.get(key(moduleId, row.block))
     if (moduleId !== null && blockId === undefined) fail(`${where}.block`, `ブロック ${row.block} が blocks.jsonl に無い(か通らなかった)`)
-    const okDef = passes(lineShapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
+    const okDef = passes(shapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
     const type = isImportableType(row.type) ? row.type : null
     const okType = type !== null || fail(`${where}.type`, `型 ${row.type} は移せない`)
     const okConfig = okType && passes(type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
     const choices = (type === 'enum' && okConfig && v1EnumConfig.safeParse(row.config).data?.choices) || []
-    const okChoices = choices.every((label, i) => passes(lineShapes.newOption, { label }, `${where}.config.choices[${i}]`))
+    const okChoices = choices.every((label, i) => passes(shapes.newOption, { label }, `${where}.config.choices[${i}]`))
     const archived = isoOrNull(row.archived_at, `${where}.archived_at`)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
@@ -265,7 +265,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     labels.forEach(({ label, archived }, i) => {
       // 同じラベルは 1 つのフィールドに 2 つ置けない(テーブル DF の DF3)。一覧に出して止める
       if (byLabel.has(label)) return void fail(`fields.jsonl(フィールド ${info.id})`, `選択肢「${label}」が重なっている`)
-      if (archived && !passes(lineShapes.newOption, { label }, `records.jsonl の値(フィールド ${info.id} の今の選択肢に無い値)`)) return
+      if (archived && !passes(shapes.newOption, { label }, `records.jsonl の値(フィールド ${info.id} の今の選択肢に無い値)`)) return
       byLabel.set(label, nextOption)
       tables.field_option.push({ id: nextOption, field_id: info.id, label, sort_order: i + 1, archived_at: archived ? now : null, created_at: created, updated_at: updated })
       nextOption++
@@ -355,8 +355,8 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (condition === null || sortField === null || !okOwner || ownerEmail === undefined || !created || !updated) continue
     const body = { name: row.name, moduleId, condition, sortField, sortDirection: row.sort_direction, showOnHome: row.show_on_home, homeCount: row.home_count, sortOrder: row.sort_order }
-    if (!passes(lineShapes.newSavedSearch, body, where)) continue
-    const parsed = lineShapes.newSavedSearch.parse(body) // 上の passes で通った形(値は変わらない)
+    if (!passes(shapes.newSavedSearch, body, where)) continue
+    const parsed = shapes.newSavedSearch.parse(body) // 上の passes で通った形(値は変わらない)
     const fieldsOfModule = new Map([...fieldsById].filter(([, f]) => f.moduleId === moduleId))
     const cd = conditionIssues(parsed.condition, sortField, { fields: fieldsOfModule, tagIds: allTagIds })
     if (cd.length > 0) {

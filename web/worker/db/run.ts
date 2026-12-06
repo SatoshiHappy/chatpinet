@@ -1,4 +1,4 @@
-// 層の文を流す所(基盤 §3 のトランザクションの規則。kakeibo の web/worker/db/run.ts と同じ)。層の関数は文・束ねる値・結果の行の schema のただのデータ(Query)を返し、
+// 層の文を流す所(基盤 §3 のトランザクションの規則)。層の関数は文・束ねる値・結果の行の schema のただのデータ(Query)を返し、
 // 流すのは tx の包み(transact・transactOk)のハンドルだけ。読む文の結果の行は schema に通す
 import type { z } from 'zod'
 
@@ -110,7 +110,7 @@ export function transact<T, E extends string>(db: Db, fn: (t: Tx) => TxResult<T,
 }
 
 /**
- * 断らない tx(読むだけの API・断りの無い書き込み・まだ移していない呼び手が services を呼ぶ)。callback の値をそのまま返す。
+ * 断らない tx(読むだけの API・断りの無い書き込み)。callback の値をそのまま返す。
  * 中で t.refuse を作ると transact と同じく投げて戻す(断るなら transact を使う)
  */
 export function transactOk<T>(db: Db, fn: (t: Tx) => T extends PromiseLike<unknown> ? never : T): T {

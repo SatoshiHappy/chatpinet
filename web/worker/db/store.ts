@@ -1,4 +1,4 @@
-// DO の SQLite の器(基盤 §3 の移行と取り込み・§8 の書き出しの形。kakeibo の web/worker/db/store.ts を元にした)。版の表・移行の当て方・書き出し・取り込み。
+// DO の SQLite の器(基盤 §3 の移行と取り込み・§8 の書き出しの形)。版の表・移行の当て方・書き出し・取り込み。
 // どれも tx の callback の中で呼ぶ(ハンドルは run.ts の tx が渡す = R1)。器の文は全部の表に同じ仕事をするので、層(read・write)を通さず直に流す
 import { z } from 'zod'
 import type { MigrationFile } from './migration-files'
@@ -89,7 +89,7 @@ export function isBlank(db: TxDb): boolean {
   return userObjects(db).length === 0
 }
 
-/** 当てた移行の名前(当てた順)。器の表が無ければ空 */
+/** 当てた移行の名前(名前の順 = 当てた順)。器の表が無ければ空 */
 export function appliedMigrations(db: TxDb): string[] {
   if (!hasInternal(db)) return []
   return db.query('SELECT name FROM _chatpinet_migrations ORDER BY name').map((r) => String(r.name))
@@ -186,7 +186,7 @@ export async function fingerprintOf(body: SnapshotBody): Promise<string> {
 }
 
 /**
- * まっさらな DO に取り込みファイルを入れ、残りの移行を当てる(1 つの tx の中で呼ぶ。kakeibo の表 IM の IM4)。
+ * まっさらな DO に取り込みファイルを入れ、残りの移行を当てる(1 つの tx の中で呼ぶ。基盤 §3)。
  * 順: defer_foreign_keys → 表 → 行 → sqlite_sequence(行が入れた値以上を確かめて頭の値に置き換える)→ 版の行と出どころ
  * → 索引・トリガー・VIEW → 作った物の名前と文がファイルの schema と同じ → 読み戻した行と sqlite_sequence がファイルと同じ → 残りの移行
  * → foreign_key_check

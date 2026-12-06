@@ -1,5 +1,5 @@
 // 条件木の形(データモデル §2.8)。保存条件・条件で探す・MCP の search_records(名前を id に直した後)が同じ形を使う。
-// ここは形(テーブル CD の CD1)だけを見る。指す先・演算子と型・値の検査(CD2〜CD4。演算子と型の正本 = テーブル OT)は線 2A が Worker に置く。
+// ここは形(テーブル CD の CD1)だけを見る。指す先・演算子と型・値の検査(CD2〜CD4。演算子と型の正本 = テーブル OT)は Worker の services/condition.ts が行う。
 // 保存した条件木は書き換えないので、形を変えるときは足すだけにする(新しい対象は field の union を広げず、新しい op かキーの葉で足す)
 import { z } from 'zod'
 import type { ConditionTarget } from '../field-types'

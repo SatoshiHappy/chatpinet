@@ -316,7 +316,7 @@ button,
   border: 0;
   white-space: nowrap;
 }
-/* レコードのフォームと詳細の部品(線 1B) */
+/* レコードのフォームと詳細の部品 */
 select {
   font: inherit;
   font-size: max(1rem, 1em);
@@ -437,7 +437,7 @@ section > h2 {
   font-size: var(--size-label);
   font-weight: 500;
 }
-/* 上のバーのメニュー(線 2B。v1 のヘッダー = ハンバーガーのドロワーと歯車のメニュー) */
+/* 上のバーのメニュー(v1 のヘッダー = ハンバーガーのドロワーと歯車のメニュー) */
 /* 上のバーの丸いアイコンボタン(押す所は 44 のまま、見える丸は 40) */
 .topbar button.icon,
 .drawer button.icon {

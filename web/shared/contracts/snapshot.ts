@@ -1,4 +1,4 @@
-// 履歴の snapshot の形(データモデル §2 の 10)。書く(finishWrite)・戻す(線 1C)・v1 の取り込み(線 4A)・履歴の一覧が同じ形を使う。
+// 履歴の snapshot の形(データモデル §2 の 10)。書く(finishWrite)・戻す・v1 の取り込み・履歴の一覧が同じ形を使う。
 // 保存した履歴は書き換えないので、形を変えるときは足すだけにする(読む側が古い形も読める)
 import { z } from 'zod'
 
@@ -13,7 +13,7 @@ export const revisionSnapshot = z.strictObject({
   /** タグの id(名前は変わりうるので id で持つ = §2 の 4) */
   tagIds: z.array(id),
   refs: z.array(z.strictObject({ fieldId: id, targetRecordId: id })),
-  /** その時点の名前(2026-12-05 に足した。それより前の履歴には無く、今の名前で読む)。キー = id(10 進の文字) */
+  /** その時点の名前(古い履歴には無く、無ければ今の名前で読む)。キー = id(10 進の文字) */
   labels: z
     .strictObject({
       fields: z.record(z.string(), z.strictObject({ name: z.string(), label: z.string(), type: z.string() })),

@@ -7,5 +7,5 @@ export const STORE_USER_HEADER = 'x-chatpinet-user'
 /** 書き込みの入口。MCP が中から API を呼ぶときだけ付ける(Worker は外から来た同じヘッダーを消す) */
 export const VIA_HEADER = 'x-chatpinet-via'
 
-/** 書き込みの入口(MCP の中の呼び出しは via = mcp。AI の名前はまだ取れない = null。スライス 0 で確かめる) */
+/** 書き込みの入口(MCP の中の呼び出しは via = mcp。AI の名前は取っていない = いつも null) */
 export const actorOf = (c: Context<AppEnv>): Actor => ({ userId: c.get('user').id, via: c.get('via'), client: null })

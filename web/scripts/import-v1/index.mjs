@@ -1,10 +1,10 @@
-// v1 の書き出し → 新しい方の取り込みファイル(データモデル §4・基盤 §3・§8)。切り替え(線 4C。docs/進め方.md §3)で走らせる。
+// v1 の書き出し → 新しい方の取り込みファイル(データモデル §4・基盤 §3・§8)。切り替え(docs/進め方.md §3)で走らせる。
 //
 // 走らせ方(web/ で):
 //   npm run import:v1 -- <v1 の書き出しのフォルダー> <取り込ませる DO の名前(main-<番号>)> [--owner <v1 のユーザー名>=<メール>]...
 //   - v1 の書き出しのフォルダー = v1 の `manage.py chatpinet_export` が書いた 6 つの JSONL(modules・blocks・fields・tags・records・saved_searches)。
 //     相対のパスは、コマンドを打ったフォルダーから読む(node で直に走らせたときは今のフォルダーから)
-//   - 書く先は決まった置き場の `<DO の名前>.json`(IMPORT_DIR = 絶対のパスか、既定の ~/backups/chatpinet/imports = リポジトリに入れない。kakeibo の backup の置き場と同じ形)。
+//   - 書く先は決まった置き場の `<DO の名前>.json`(IMPORT_DIR = 絶対のパスか、既定の ~/backups/chatpinet/imports = リポジトリに入れない)。
 //     運用のバケットの `imports/<DO の名前>.json` に置くのは切り替えの手順。前からある同じ名前のファイルは新しいファイルに置き換える(リンクならリンクを置き換え、先は書かない)
 //   - 値が新しい方の検査に通らなければ、一覧を出してファイルを書かずに終わる(終了の番号 1)。直し方を決めて、v1 を直してから書き出し直す
 //   - --owner = 保存条件の持ち主(v1 のユーザー名)を新しい方のメール(Access でログインするメール・小文字)に対応させる。保存条件の持ち主の全員に要る(無ければ一覧に出して止める)。
@@ -16,7 +16,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runnerImport } from 'vite'
 
-// 家族の記録の取り込みファイルを、この機械のほかの利用者に読ませない(kakeibo の backup と同じ)
+// 家族の記録の取り込みファイルを、この機械のほかの利用者に読ませない
 process.umask(0o077)
 
 const root = fileURLToPath(new URL('../..', import.meta.url))

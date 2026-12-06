@@ -84,7 +84,7 @@ export const insertOption = write(
   (fieldId: number, label: string, now: string) => [fieldId, label, now],
 )
 
-// ---- 定義を直す・ブロックと選択肢を足す(テーブル DF。線 1A)。直すは呼び手が行を読んで変える列を重ね、全部の列を書く ----
+// ---- 定義を直す・ブロックと選択肢を足す(テーブル DF)。直すは呼び手が行を読んで変える列を重ね、全部の列を書く ----
 
 export const updateModule = write(
   'UPDATE module SET name = ?, label = ?, description = ?, category = ?, icon = ?, color = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',

@@ -16,7 +16,7 @@ const recordRow = z.strictObject({
 const listRow = z.strictObject({ id: z.number(), module_id: z.number(), title: z.string(), vals: z.string(), updated_at: z.string() })
 
 export const recordById = read('SELECT id, module_id, title, body, vals, notes, version, deleted_at, created_at, updated_at FROM record WHERE id = ?', recordRow, (id: number) => [id])
-/** 一覧(消したレコードを除く・更新の新しい順)。絞り込みと並び替えはスライス 2 */
+/** 一覧(消したレコードを除く・更新の新しい順)。絞り込みと並び替えは POST /api/records/query */
 export const recordsOfModule = read(
   'SELECT id, module_id, title, vals, updated_at FROM record WHERE module_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC',
   listRow,

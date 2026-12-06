@@ -1,4 +1,4 @@
-// 見た目のずれの検査(docs/仕様/見た目.md の「ずれの検知」と「操作の決まり」の「検査」の列。kakeibo の scripts/check-look.mjs と同じ形):
+// 見た目のずれの検査(docs/仕様/見た目.md の「ずれの検知」と「操作の決まり」の「検査」の列):
 // 承認したモックが正で、ずれた画面は不正。機械で止められるものを npm test の始めに落とす。
 // 1. 色の直書き: src/styles.css の始めの :root(トークンの置き場)の外と、画面の部品(src/**/*.tsx)に #…・rgb(・hsl( を書かない(トークンの名前だけを使う)
 // 2. 字の大きさは段のトークン(--size-*)だけ(入力欄の 16 = max(1rem, 1em) は別)。画面の部品に Tailwind の字の大きさの直書き(text-[13px] など)を書かない
@@ -69,7 +69,7 @@ const withoutComments = (src) =>
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[\s;,)}\]])\/\/.*$/gm, '$1')
 const linesWith = (plain, re) => plain.split('\n').filter((l) => re.test(l))
-/** 決まりの外の言葉(「印」は「マーク」。「矢印」は別の言葉・画面の下の並びは「画面下部のメニュー」= 2026-12-05 利用者) */
+/** 決まりの外の言葉(「印」は「マーク」。「矢印」は別の言葉・画面の下の並びは「画面下部のメニュー」) */
 const offWords = (plain) => linesWith(plain, /(?<!矢)印|下のタブ|フッター/)
 /** 画面の部品の色・字の大きさの直書き(Tailwind の [..] の値を含む) */
 const tsxLiterals = (plain) => linesWith(plain, new RegExp(`${COLOR.source}|\\btext-\\[\\d`))

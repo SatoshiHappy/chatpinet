@@ -1,6 +1,6 @@
 // PWA のアイコンを作る(`node scripts/make-icons.mjs`。出したファイルはコミットする。ビルドでは走らせない)。
 // 形はアプリのロゴ(src/components/app/Logo.tsx)を大きく描き、胴の下に暗い色をずらして厚みを付ける(AiSee・家計簿のアイコンと同じ描き方)。
-// 地は白で、上に薄い緑の波の帯(見た目.md の「PWA のアイコン」= 2026-12-06 利用者が選んだ)。iPhone はアイコンの角を自分で丸めるので、角の無い正方形で描く(透明を残さない)。
+// 地は白で、上に薄い緑の波の帯(見た目.md の「PWA のアイコン」)。iPhone はアイコンの角を自分で丸めるので、角の無い正方形で描く(透明を残さない)。
 // 出すもの(家計簿と同じ一式): public/favicon.svg(タブ。角を丸める)・apple-touch-icon.png(180)・icon-192.png・icon-512.png・icon-512-maskable.png(Android。ロボットを安全領域 = 中心から半径 4 割の円に収める)
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

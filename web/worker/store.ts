@@ -1,4 +1,4 @@
-// SQLite の DO(基盤 §1・§3・§8。kakeibo の web/worker/household-store.ts を DO 1 つの形にした)。起きる時に取り込みと移行を当て、
+// SQLite の DO(基盤 §1・§3・§8)。起きる時に取り込みと移行を当て、
 // 検索用の文字列の版をそろえ、書き出しを運用のバケットに置く。
 // ctx.storage に触れてよいのはこのファイルと db/run.ts の tx だけ、運用のバケット(env.OPS)はこのファイルと worker/cron.ts だけ(lint)
 import { DurableObject } from 'cloudflare:workers'

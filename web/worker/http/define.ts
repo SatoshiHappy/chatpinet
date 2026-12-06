@@ -1,4 +1,4 @@
-// API の定義の助け手(基盤 §10。kakeibo の計画の S3・S4)。契約の鍵からメソッドとパスを作り(鍵を 1 回だけ書く)、
+// API の定義の助け手(基盤 §10)。契約の鍵からメソッドとパスを作り(鍵を 1 回だけ書く)、
 // パスの値・問い合わせ・体を契約の schema で読み、ハンドラーの結果を応答に写す(誤りの状態の番号は shared/errors.ts の目録だけが決める)
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
@@ -24,8 +24,7 @@ export const route = <K extends JsonKey>(key: K, handler: Handler<K>): RouteDef 
 
 export const refuse = (error: ErrorCode, detail?: unknown): Refusal => ({ ok: false, error, detail })
 
-/** 誤りの応答(受け付け・束ねの中の断りもこれで返す) */
-/** 誤りの応答。detail が undefined なら JSON に出ない */
+/** 誤りの応答(受け付け・束ねの中の断りもこれで返す)。detail が undefined なら JSON に出ない */
 export const errorResponse = (c: Context, error: ErrorCode, detail?: unknown) => c.json({ error, detail }, ERROR_STATUS[error] as 400)
 
 const isJson = (contentType: string | undefined) => contentType !== undefined && /^application\/json\s*(;|$)/i.test(contentType)

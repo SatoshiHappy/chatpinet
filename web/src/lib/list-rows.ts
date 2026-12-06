@@ -4,7 +4,7 @@ import { isShortType } from '../../shared/field-types'
 import { columnValues, type Field } from './vals'
 import { unreachable } from '../../shared/must'
 
-/** 1 ページの行の数(2026-12-05 利用者「一覧に 10 レコード」) */
+/** 1 ページの行の数 */
 const PAGE_SIZE = 10
 /** 行の高さの下限(px)。小さい画面は 10 行が入らず少しスクロールする */
 const ROW_MIN = 64

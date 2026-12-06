@@ -1,6 +1,6 @@
 // 手元の SQLite(node:sqlite)の上で、DO と同じ器の関数(worker/db/store.ts)を流す。型紙(移行を全部当てた空の DB の書き出し)を作り、
 // 組んだ取り込みファイルを DO と同じ取り込み(importSnapshot。残りの移行と外部キーの確かめを含む)で手元に入れて、本番の DO が受けることを置く前に確かめる。
-// kakeibo の web/scripts/lib/local-store.ts の inTx を元にした。.mjs からは Vite の runnerImport で読む(import.meta.glob をそのまま通すため)
+// .mjs からは Vite の runnerImport で読む(import.meta.glob をそのまま通すため)
 import { DatabaseSync } from 'node:sqlite'
 import { MIGRATIONS } from '../../worker/db/migration-files'
 import { checkBind, isThenable, type SqlRow, type SqlValue, type TxDb } from '../../worker/db/run'

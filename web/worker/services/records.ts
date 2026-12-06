@@ -1,5 +1,5 @@
 // レコードを書く(作る・直す。データモデル §2 の 6・7・10・12・13 と テーブル RW・VL)。呼び手の tx の中で呼ぶ同期の関数。
-// 消す(テーブル DL = 線 1B)と戻す(テーブル RS = 線 1C)も、書いた後の仕事は finishWrite を通す(履歴と検索用の文字列を 1 か所に保つ)
+// 消す(テーブル DL)と戻す(テーブル RS)も、書いた後の仕事は finishWrite を通す(履歴と検索用の文字列を 1 か所に保つ)
 import { canonicalJson } from '../../shared/canonical-json'
 import { must } from '../../shared/must'
 import { revisionSnapshot, snapshotLabels, type SnapshotDefs } from '../../shared/contracts/snapshot'
