@@ -46,8 +46,10 @@ function Value({ cell: c, onPeek }: { cell: FieldCell; onPeek: OnPeek }) {
           ))}
         </span>
       )
-    default:
+    case 'text':
       return <span className={c.wide ? 'whitespace-pre-line' : undefined}>{c.text}</span>
+    default:
+      return c satisfies never
   }
 }
 

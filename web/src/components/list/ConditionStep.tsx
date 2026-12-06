@@ -74,7 +74,13 @@ function Value({ target, d, setD, tags, tagsLoading }: { target: Target; d: Draf
     case 'date':
     case 'day':
       return <InputField label="日付" type="date" value={d.text} onChange={set} />
+    case 'words':
+      return <InputField label="語" type="text" enterKeyHint="done" value={d.text} onChange={set} />
+    case 'text':
+    case 'body':
+    case 'decimal':
+      return <InputField label="値" type="text" enterKeyHint="done" value={d.text} onChange={set} />
     default:
-      return <InputField label={target.kind === 'words' ? '語' : '値'} type="text" enterKeyHint="done" value={d.text} onChange={set} />
+      return target.kind satisfies never
   }
 }

@@ -15,10 +15,22 @@ type CellLook = 'option' | 'yes' | 'no' | 'stars' | 'plain'
 export type Cell = { field: Field; text: string; look: CellLook }
 
 function lookOf(f: Field, v: unknown): CellLook {
-  if (f.type === 'enum') return 'option'
-  if (f.type === 'rating') return 'stars'
-  if (f.type === 'tristate') return v === 'yes' ? 'yes' : v === 'no' ? 'no' : 'plain'
-  return 'plain'
+  switch (f.type) {
+    case 'enum':
+      return 'option'
+    case 'rating':
+      return 'stars'
+    case 'tristate':
+      return v === 'yes' ? 'yes' : v === 'no' ? 'no' : 'plain'
+    case 'text':
+    case 'integer':
+    case 'decimal':
+    case 'date':
+    case 'relation': // 一覧の列に出さない(listColumns が除く)
+      return 'plain'
+    default:
+      return f.type satisfies never
+  }
 }
 
 /** 行の 2 行目と 3 行目の値(columns = listColumns の結果。値の無い列は飛ばし、型ごとの数で打ち切る) */

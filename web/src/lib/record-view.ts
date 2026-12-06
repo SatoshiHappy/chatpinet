@@ -40,9 +40,15 @@ export function fieldCell(field: Field, record: Pick<Detail, 'vals' | 'refs'>, m
     }
     case 'rating':
       return { field, wide: false, kind: 'stars', value: Number(v) }
-    default:
-      // 数・三値・選択肢(複数は「・」でつなぎ 1 行)
+    case 'integer':
+    case 'decimal':
+    case 'date':
+    case 'tristate':
+    case 'enum':
+      // 数・日付・三値・選択肢(複数は「・」でつなぎ 1 行)
       return { field, wide: Array.isArray(v), kind: 'text', text: displayValue(field, v, '・') }
+    default:
+      return field.type satisfies never
   }
 }
 

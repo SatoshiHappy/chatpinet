@@ -2,6 +2,7 @@
 // ここは形(テーブル CD の CD1)だけを見る。指す先・演算子と型・値の検査(CD2〜CD4。演算子と型の正本 = テーブル OT)は線 2A が Worker に置く。
 // 保存した条件木は書き換えないので、形を変えるときは足すだけにする(新しい対象は field の union を広げず、新しい op かキーの葉で足す)
 import { z } from 'zod'
+import type { ConditionTarget } from '../field-types'
 import { splitTerms, TERMS_MAX } from '../normalize'
 
 export const CONDITION_DEPTH_MAX = 10
@@ -45,6 +46,23 @@ const leaf = z.discriminatedUnion('op', [
 ])
 
 type Leaf = z.output<typeof leaf>
+type LeafOp = Leaf['op']
+
+/** 葉が指す対象の種類: フィールドの型の対象(型の表 FIELD_TYPES の condition)と共通項目(title・body・created_at と updated_at = date) */
+export type ConditionItem = ConditionTarget | 'title' | 'body' | 'date'
+/** 対象ごとに使える演算子(データモデルのテーブル OT の ○。Worker の検査が正本として使い、画面はこの一部に絞ってラベルを付ける) */
+export const CONDITION_OPS = {
+  title: ['eq', 'ne', 'contains', 'not_contains'], // OT1
+  body: ['contains', 'not_contains'], // OT2
+  date: ['gt', 'lt', 'gte', 'lte'], // OT3
+  text: ['eq', 'ne', 'contains', 'not_contains'], // OT4
+  number: COMPARE_OPS, // OT5
+  tristate: ['state'], // OT6
+  enum: ['eq', 'ne'], // OT7
+  decimal: COMPARE_OPS, // OT9
+  day: COMPARE_OPS, // OT10
+} as const satisfies Record<ConditionItem, readonly LeafOp[]>
+
 export type ConditionGroup = { op: 'and' | 'or'; children: ConditionNode[] }
 export type ConditionNode = ConditionGroup | Leaf
 

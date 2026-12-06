@@ -89,35 +89,33 @@ export const FIELD_TYPES = {
 } as const satisfies Record<string, TypeSpec>
 
 export type FieldType = keyof typeof FIELD_TYPES
-export const FIELD_TYPE_NAMES = Object.keys(FIELD_TYPES) as FieldType[]
+/** 型の名前の一覧(zod の enum に渡せる形。型の表の行の順) */
+export const FIELD_TYPE_NAMES = Object.keys(FIELD_TYPES) as [FieldType, ...FieldType[]]
 
-export const isFieldType = (t: string): t is FieldType => Object.hasOwn(FIELD_TYPES, t)
-
-/** その型の規則(知らない型の名前 = DB は型の名前を縛らない、は null) */
-const specOf = (type: string): TypeSpec | null => (isFieldType(type) ? FIELD_TYPES[type] : null)
-/** 条件の対象の種類(null = 条件にできない・知らない型) */
-export const conditionTargetOf = (type: string): ConditionTarget | null => specOf(type)?.condition ?? null
+// 型の名前は DB の読み(worker/db/modules.ts)と契約が型の表の名前に絞る(データモデル §2 の 8)。下は型の表にある名前だけを受ける
+/** 条件の対象の種類(null = 条件にできない = OT8) */
+export const conditionTargetOf = (type: FieldType): ConditionTarget | null => FIELD_TYPES[type].condition
 /** 並べられる型か */
-export const isSortableType = (type: string): boolean => specOf(type)?.sortable ?? false
+export const isSortableType = (type: FieldType): boolean => FIELD_TYPES[type].sortable
 /** 一覧の短い値に出す型か */
-export const isShortType = (type: string): boolean => specOf(type)?.short ?? false
-/** 型の画面の名前(知らない型の名前はそのまま) */
-export const typeLabel = (type: string): string => specOf(type)?.label ?? type
-/** AI(MCP)に見せる、型の意味(text = 文字; integer = 整数; …) */
-export const AI_TYPE_LABELS = FIELD_TYPE_NAMES.map((t) => `${t} = ${FIELD_TYPES[t].label}`).join('; ')
-/** AI(MCP)に見せる、型ごとの値の形(text = 文字; integer = 整数; …。型の間は「; 」= 値の形の中の「・」と分ける) */
+export const isShortType = (type: FieldType): boolean => FIELD_TYPES[type].short
+/** 型の画面の名前 */
+export const typeLabel = (type: FieldType): string => FIELD_TYPES[type].label
+/** AI(MCP)に見せる、型ごとの意味と値の形(text = 文字(値: 文字); …。型の間は「; 」= 値の形の中の「・」と分ける) */
+export const AI_TYPES = FIELD_TYPE_NAMES.map((t) => `${t} = ${FIELD_TYPES[t].label}(値: ${FIELD_TYPES[t].ai})`).join('; ')
+/** AI(MCP)に見せる、型ごとの値の形(text = 文字; integer = 整数; …) */
 export const AI_VALUE_FORMS = FIELD_TYPE_NAMES.map((t) => `${t} = ${FIELD_TYPES[t].ai}`).join('; ')
 
 /**
  * 未記入として扱う値(キーを消す = §2 の 6・テーブル VL)。null はどの型でも、空白だけの文字(空の文字を含む)は text、空の配列は複数の enum。
  * 画面も同じ規則で空の入力欄を未記入にする。relation は vals に置けないので呼び手が先に断る
  */
-export const isEmptyValue = (type: string, config: FieldConfig, v: unknown) =>
+export const isEmptyValue = (type: FieldType, config: FieldConfig, v: unknown) =>
   v === null || (type === 'text' && typeof v === 'string' && v.trim() === '') || (type === 'enum' && config.multiple === true && Array.isArray(v) && v.length === 0)
 
 /** 値が型に合うか(テーブル VL)。未記入(isEmptyValue)は呼び手が先に除く */
-export function validValue(type: string, config: FieldConfig, value: unknown, ctx: ValueContext): boolean {
-  return isFieldType(type) && FIELD_TYPES[type].valid(value, config, ctx)
+export function validValue(type: FieldType, config: FieldConfig, value: unknown, ctx: ValueContext): boolean {
+  return FIELD_TYPES[type].valid(value, config, ctx)
 }
 
 /** 関連の指す先の個数と形(VL14〜VL16 のうち、DB を読まずに決まる分) */

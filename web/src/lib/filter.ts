@@ -2,7 +2,8 @@
 // 当てた絞り込みは URL の ?f= に置く(戻る・開き直しで残る)。条件の形と、どの対象にどの演算子を使えるかの正本は データモデル §2.8・テーブル OT(検査はサーバー)。
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
-import { conditionTargetOf, isDay, isSortableType } from '../../shared/field-types'
+import type { CONDITION_OPS, ConditionItem } from '../../shared/contracts/condition'
+import { conditionTargetOf, isDay, isSortableType, type ConditionTarget } from '../../shared/field-types'
 import { decimalOf, displayValue, integerOf, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 
@@ -23,7 +24,7 @@ export const emptyFilter = (moduleId: number | null): Filter => ({ moduleId, lea
 export const withModule = (f: Filter, moduleId: number | null): Filter => (moduleId === f.moduleId ? f : emptyFilter(moduleId))
 
 /** 条件の対象の種類(テーブル OT の行ごと)。tag と words は対象を持たない葉 */
-type TargetKind = 'body' | 'date' | 'text' | 'number' | 'decimal' | 'day' | 'tristate' | 'enum' | 'tag' | 'words'
+type TargetKind = ConditionTarget | 'body' | 'date' | 'tag' | 'words'
 export type Target = { key: string; label: string; kind: TargetKind; field?: Field }
 
 /** 題(どのモジュールにもある対象。対象の一覧の先頭。比べ方はテキストのフィールドと同じ) */
@@ -49,22 +50,24 @@ export function targetsOf(module: Module | undefined): [Target, ...Target[]] {
   ]
 }
 
-/** 対象の種類ごとの比べ方(テーブル OT の ○ の所だけ) */
-type OpDef = { op: Leaf['op']; label: string }
-const CONTAINS: readonly [OpDef, OpDef] = [
+/** 対象の種類ごとに出せる演算子 = 共通の表 CONDITION_OPS(テーブル OT)の一部(タグと語は対象を持たない葉) */
+type AllowedOp<K extends TargetKind> = K extends ConditionItem ? (typeof CONDITION_OPS)[K][number] : K extends 'tag' ? 'tag' | 'not_tag' : 'text'
+type OpDef<O extends Leaf['op'] = Leaf['op']> = { op: O; label: string }
+const CONTAINS = [
   { op: 'contains', label: 'を含む' },
   { op: 'not_contains', label: 'を含まない' },
-]
-const EQ_NE: readonly OpDef[] = [
+] as const
+const EQ_NE = [
   { op: 'eq', label: 'と同じ' },
   { op: 'ne', label: 'と違う' },
-]
-const NUMBER_OPS: readonly [OpDef, ...OpDef[]] = [{ op: 'gte', label: '以上' }, { op: 'lte', label: '以下' }, ...EQ_NE]
-const DATE_OPS: readonly [OpDef, OpDef] = [
+] as const
+const NUMBER_OPS = [{ op: 'gte', label: '以上' }, { op: 'lte', label: '以下' }, ...EQ_NE] as const
+const DATE_OPS = [
   { op: 'gte', label: '以後' },
   { op: 'lte', label: '以前' },
-]
-export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = {
+] as const
+/** 対象の種類ごとの比べ方。CONDITION_OPS に無い演算子を書くと型の検査が落ちる(画面は gt・lt を出さない = FV9) */
+const OPS_BY_KIND = {
   // 題とテキストのフィールド
   text: [...CONTAINS, ...EQ_NE],
   body: CONTAINS,
@@ -82,7 +85,8 @@ export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = {
     { op: 'not_tag', label: 'が付いていない' },
   ],
   words: [{ op: 'text', label: '' }],
-}
+} as const satisfies { [K in TargetKind]: readonly [OpDef<AllowedOp<K>>, ...OpDef<AllowedOp<K>>[]] }
+export const OPS: Record<TargetKind, readonly [OpDef, ...OpDef[]]> = OPS_BY_KIND
 
 /** 三値の葉で選べる状態(blank = 未記入) */
 export const STATE_LABELS = { ...TRISTATE_LABELS, blank: '未記入' } as const
@@ -142,10 +146,13 @@ export function leafOf(d: Draft, target: Target): Leaf | undefined {
       const field = target.kind === 'day' ? Number(target.key) : target.key
       return isDay(text) ? ({ op: d.op, field, value: text } as Leaf) : undefined
     }
-    default: {
+    case 'text':
+    case 'body': {
       const field = target.field === undefined ? target.key : target.field.id
       return text === '' ? undefined : ({ op: d.op, field, value: exact } as Leaf)
     }
+    default:
+      return target.kind satisfies never
   }
 }
 
@@ -169,10 +176,29 @@ export function leafText(leaf: Leaf, targets: readonly Target[], tags: readonly 
     case 'state':
       return `${name} が ${leaf.states.map((s) => STATE_LABELS[s]).join('・')}`
     default: {
-      const f = target?.field
-      const value = f?.type === 'enum' ? displayValue(f, leaf.value) : f?.type === 'rating' ? `★${leaf.value}` : valueText(leaf.value)
+      const value = leafValueText(target?.field, leaf.value)
       return target !== undefined && SPACED.has(target.kind) ? `${name} ${op ?? ''} ${value}` : `${name} が「${value}」${op ?? ''}`
     }
+  }
+}
+
+/** 条件の値の見せ方(フィールドの型ごと。共通項目の値は字のまま) */
+function leafValueText(f: Field | undefined, v: string | number): string {
+  if (f === undefined) return valueText(v)
+  switch (f.type) {
+    case 'enum':
+      return displayValue(f, v)
+    case 'rating':
+      return `★${v}`
+    case 'text':
+    case 'integer':
+    case 'decimal':
+    case 'date':
+    case 'tristate': // state の葉(ここには来ない)
+    case 'relation': // 条件にできない(ここには来ない)
+      return valueText(v)
+    default:
+      return f.type satisfies never
   }
 }
 

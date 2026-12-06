@@ -3,7 +3,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
-import { COMPARE_OPS, CONDITION_COMMON_ITEMS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, limitedTree, SORT_COMMON_ITEMS, TRISTATE_STATES, type ConditionGroup, type ConditionNode } from '../../shared/contracts/condition'
+import { COMPARE_OPS, CONDITION_COMMON_ITEMS, CONDITION_OPS, CONDITION_DEPTH_MAX, CONDITION_NODES_MAX, limitedTree, SORT_COMMON_ITEMS, TRISTATE_STATES, type ConditionGroup, type ConditionItem, type ConditionNode } from '../../shared/contracts/condition'
 import { pathOf } from '../../shared/contracts/paths'
 import { conditionTargetOf, FIELD_TYPE_NAMES, FIELD_TYPES, isSortableType } from '../../shared/field-types'
 import { must } from '../../shared/must'
@@ -12,13 +12,18 @@ import { Defs, okBody, tagIdsOf, toNames, type Field, type Mod } from './names'
 
 // ---- 名前の条件木(§2.14: field = フィールドの name か共通項目・enum の値 = ラベル・タグ = 名前) ----
 
-/** 比べる葉(eq・ne・gt・lt・gte・lte)の値の形。フィールドは型の表で比べられる型だけ(テーブル OT。tristate は state・relation は条件にできない) */
+/** 比べる葉の、対象ごとの演算子(共通の表 CONDITION_OPS = テーブル OT のうち比べる演算子)と値の形。比べる演算子の無い対象(body・tristate・relation)は出さない */
+const compareLine = (name: string, item: ConditionItem, form: string): string[] => {
+  const ops = CONDITION_OPS[item].filter((op) => (COMPARE_OPS as readonly string[]).includes(op))
+  return ops.length === 0 ? [] : [`${name}(${ops.join('・')}) = ${form}`]
+}
 const COMPARE_VALUE = [
-  'title は文字(eq・ne)・created_at・updated_at は日付(YYYY-MM-DD。gt・lt・gte・lte)',
+  ...compareLine('title', 'title', '文字'),
+  ...compareLine('created_at・updated_at', 'date', '日付(YYYY-MM-DD)'),
   ...FIELD_TYPE_NAMES.flatMap((t) => {
-    const target = conditionTargetOf(t)
-    if (target === 'enum') return [`${t} = 選択肢のラベル 1 つ(multiple でも。選んだ中にある)`]
-    return target === null || target === 'tristate' ? [] : [`${t} = ${FIELD_TYPES[t].ai}`]
+    const item = conditionTargetOf(t)
+    // 値の形はレコードの値と同じ。enum だけはテーブル OT7 の値の列のとおり multiple でも 1 つ(選んだ中にある)
+    return item === null ? [] : compareLine(t, item, item === 'enum' ? '選択肢のラベル 1 つ(multiple でも。選んだ中にある)' : FIELD_TYPES[t].ai)
   }),
 ].join('; ')
 

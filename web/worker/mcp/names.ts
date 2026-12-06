@@ -174,12 +174,27 @@ export function toIds(defs: Defs, m: Mod, values: NamedValues, notes: NamedNotes
   for (const [name, v] of Object.entries(values)) {
     const f = active.get(name) as Field
     const key = String(f.id)
-    if (f.type === 'relation') out.refs[key] = v === null ? [] : Array.isArray(v) ? v : [v]
-    else if (f.type === 'enum' && v !== null) {
-      const ids = enumIds(f, v)
-      if (ids === null) badOptions.push(f)
-      else out.vals[key] = ids
-    } else out.vals[key] = v
+    switch (f.type) {
+      case 'relation':
+        out.refs[key] = v === null ? [] : Array.isArray(v) ? v : [v]
+        break
+      case 'enum': {
+        const ids = v === null ? null : enumIds(f, v)
+        if (v !== null && ids === null) badOptions.push(f)
+        else out.vals[key] = v === null ? null : ids
+        break
+      }
+      case 'text':
+      case 'integer':
+      case 'rating':
+      case 'decimal':
+      case 'date':
+      case 'tristate':
+        out.vals[key] = v
+        break
+      default:
+        f.type satisfies never
+    }
   }
   if (badOptions.length > 0) return { ok: false, error: 'invalid_value', detail: { fields: badOptions.map((f) => defs.invalidField(f)), tags: [] } }
   for (const [name, v] of Object.entries(notes)) out.notes[String((active.get(name) as Field).id)] = v
@@ -219,7 +234,7 @@ export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonl
   for (const [k, v] of Object.entries(vals)) {
     const f = defs.fieldById(k)
     if (!shown(f)) continue
-    out[labelName(f, opts.labels)] = f.type === 'enum' ? optionLabels(f, v, opts.labels) : v
+    out[labelName(f, opts.labels)] = nameValue(f, v, opts.labels)
   }
   for (const r of refs) {
     const f = defs.fieldById(r.fieldId)
@@ -229,6 +244,24 @@ export function toNames(defs: Defs, vals: Record<string, unknown>, refs: readonl
     out[n] = f.config.multiple === true ? [...(Object.hasOwn(out, n) ? (out[n] as number[]) : []), r.recordId] : r.recordId
   }
   return out
+}
+
+/** 読むツールに出す値(enum は選択肢の id をラベルに。ほかはそのまま) */
+function nameValue(f: Field, v: unknown, labels: SnapshotLabels | undefined): unknown {
+  switch (f.type) {
+    case 'enum':
+      return optionLabels(f, v, labels)
+    case 'text':
+    case 'integer':
+    case 'rating':
+    case 'decimal':
+    case 'date':
+    case 'tristate':
+    case 'relation': // vals に入らない(refs から足す)
+      return v
+    default:
+      return f.type satisfies never
+  }
 }
 
 const optionLabels = (f: Field, v: unknown, labels: SnapshotLabels | undefined) => {

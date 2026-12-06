@@ -1,8 +1,8 @@
 // 条件木の検査(テーブル CD の CD2〜CD4。演算子と型の正本 = テーブル OT)と、条件で探す処理(テーブル QS。データモデル §2.8〜§2.11)。
 // 検査は DB に触れない(呼び手が定義とタグを読んで ConditionContext を渡す。v1 の保存条件の取り込みも同じ関数を通す = §4)
-import type { ConditionGroup, ConditionNode } from '../../shared/contracts/condition'
+import { CONDITION_OPS, type ConditionGroup, type ConditionItem, type ConditionNode } from '../../shared/contracts/condition'
 import type { InvalidConditionDetail } from '../../shared/errors'
-import { conditionTargetOf, isDay, isSortableType, utcDay, validValue } from '../../shared/field-types'
+import { conditionTargetOf, isDay, isSortableType, utcDay, validValue, type FieldType } from '../../shared/field-types'
 import { normalizeText, splitTerms, TRIGRAM_MIN } from '../../shared/normalize'
 import { fieldsOfModule, optionsOfModule } from '../db/modules'
 import {
@@ -22,32 +22,18 @@ import type { Tx } from '../db/run'
 
 export type ConditionIssue = InvalidConditionDetail['issues'][number]
 /** 検査に要るフィールド(廃止を含む = §2 の 9)。optionIds = enum の選択肢(廃止を含む) */
-export type ConditionField = { type: string; optionIds: ReadonlySet<number> }
+export type ConditionField = { type: FieldType; optionIds: ReadonlySet<number> }
 /** fields = 対象のモジュールのフィールド(横断なら空 = どのフィールドの id も CD2)。tagIds = 木の中のタグの id のうち、あるもの */
 export type ConditionContext = { fields: ReadonlyMap<number, ConditionField>; tagIds: ReadonlySet<number> }
 
 type Leaf = Exclude<ConditionNode, ConditionGroup>
 type Op = Leaf['op']
-/** テーブル OT の対象の種類 */
-type Target = 'title' | 'body' | 'date' | 'text' | 'number' | 'decimal' | 'day' | 'tristate' | 'enum' | 'none'
+/** テーブル OT の対象の種類(none = 条件にできない = OT8 の relation) */
+type Target = ConditionItem | 'none'
+const TARGET_OPS: Record<Target, readonly Op[]> = { ...CONDITION_OPS, none: [] }
 
-/** 大小を比べる対象の比べ方 */
-const COMPARE: readonly Op[] = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte']
-/** テーブル OT(○ の演算子) */
-const TARGET_OPS: Record<Target, readonly Op[]> = {
-  title: ['eq', 'ne', 'contains', 'not_contains'], // OT1
-  body: ['contains', 'not_contains'], // OT2
-  date: ['gt', 'lt', 'gte', 'lte'], // OT3
-  text: ['eq', 'ne', 'contains', 'not_contains'], // OT4
-  number: COMPARE, // OT5
-  tristate: ['state'], // OT6
-  enum: ['eq', 'ne'], // OT7
-  none: [], // OT8(relation)と知らない型
-  decimal: COMPARE, // OT9
-  day: COMPARE, // OT10
-}
-/** フィールドの対象(型の表 FIELD_TYPES の condition。条件にできない型・知らない型は none) */
-const fieldTarget = (type: string): Target => conditionTargetOf(type) ?? 'none'
+/** フィールドの対象(型の表 FIELD_TYPES の condition。条件にできない型は none) */
+const fieldTarget = (type: FieldType): Target => conditionTargetOf(type) ?? 'none'
 
 /** 日本時間のその日(+ addDays 日)の 0 時を UTC の ISO 8601 で(§2.8 の日付の値) */
 export function jstDayStart(day: string, addDays = 0): string {
@@ -119,7 +105,7 @@ export function conditionIssues(root: ConditionGroup, sortField: string | null |
 
 /** 検査に要る定義とタグを読む(moduleId = null は横断 = フィールドは空) */
 export function loadContext(t: Tx, moduleId: number | null, root: ConditionGroup): ConditionContext {
-  const fields = new Map<number, { type: string; optionIds: Set<number> }>()
+  const fields = new Map<number, { type: FieldType; optionIds: Set<number> }>()
   if (moduleId !== null) {
     for (const f of t.all(fieldsOfModule(moduleId))) fields.set(f.id, { type: f.type, optionIds: new Set() })
     for (const o of t.all(optionsOfModule(moduleId))) fields.get(o.field_id)?.optionIds.add(o.id)

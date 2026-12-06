@@ -96,10 +96,11 @@ const v1EmptyConfig = z.strictObject({})
 
 /** v1 の型(どれも新しい方の型の表にある。relation は v1 に無い) */
 const V1_TYPES = new Set<string>(['text', 'integer', 'rating', 'tristate', 'enum'] satisfies FieldType[])
+const isV1Type = (t: string): t is FieldType => V1_TYPES.has(t)
 
 const recordBody = contracts['POST /api/modules/:moduleId/records'].body
 
-type FieldInfo = { id: number; moduleId: number; name: string; label: string; type: string; config: FieldConfig; choices: string[] }
+type FieldInfo = { id: number; moduleId: number; name: string; label: string; type: FieldType; config: FieldConfig; choices: string[] }
 
 export function convertV1(files: V1Files, now: string, owners: Owners = {}): Converted {
   const issues: Issue[] = []
@@ -186,16 +187,17 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const blockId = moduleId === null ? undefined : blockIds.get(key(moduleId, row.block))
     if (moduleId !== null && blockId === undefined) fail(`${where}.block`, `ブロック ${row.block} が blocks.jsonl に無い(か通らなかった)`)
     const okDef = passes(lineShapes.updateField, { name: row.name, label: row.label, sortOrder: row.sort_order, listOrder: row.list_order }, where)
-    const okType = V1_TYPES.has(row.type) || fail(`${where}.type`, `型 ${row.type} は移せない`)
+    const type = isV1Type(row.type) ? row.type : null
+    const okType = type !== null || fail(`${where}.type`, `型 ${row.type} は移せない`)
     const okConfig = okType && passes(row.type === 'enum' ? v1EnumConfig : v1EmptyConfig, row.config, `${where}.config`)
     const choices = (row.type === 'enum' && okConfig && v1EnumConfig.safeParse(row.config).data?.choices) || []
     const okChoices = choices.every((label, i) => passes(lineShapes.newOption, { label }, `${where}.config.choices[${i}]`))
     const archived = isoOrNull(row.archived_at, `${where}.archived_at`)
     const created = iso(row.created_at, `${where}.created_at`)
     const updated = iso(row.updated_at, `${where}.updated_at`)
-    if (moduleId === null || blockId === undefined || !okDef || !okConfig || !okChoices || archived === undefined || !created || !updated) continue
+    if (type === null || moduleId === null || blockId === undefined || !okDef || !okConfig || !okChoices || archived === undefined || !created || !updated) continue
     const config: FieldConfig = row.type === 'enum' ? { multiple: false } : {}
-    const info: FieldInfo = { id: row.id, moduleId, name: row.name, label: row.label, type: row.type, config, choices }
+    const info: FieldInfo = { id: row.id, moduleId, name: row.name, label: row.label, type, config, choices }
     fields.set(key(moduleId, row.name), info)
     if (row.type === 'enum') enumFields.push({ info, created, updated })
     tables.field.push({

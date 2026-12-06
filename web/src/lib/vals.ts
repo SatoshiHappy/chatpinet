@@ -59,8 +59,13 @@ export function valOf(f: Pick<Field, 'type'>, input: FieldInput): unknown {
     case 'rating':
     case 'enum':
       return Number(input)
-    default:
+    case 'text':
+    case 'date':
+    case 'tristate':
+    case 'relation': // 配列で来る(上で返す)
       return input
+    default:
+      return f.type satisfies never
   }
 }
 
@@ -125,8 +130,12 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
           return o === undefined ? String(id) : archivedLabel(o)
         })
         .join(sep)
-    default:
+    case 'text':
+    case 'integer':
+    case 'relation': // vals に入らない(呼び手が refs で出す)
       return String(v)
+    default:
+      return f.type satisfies never
   }
 }
 

@@ -1,8 +1,9 @@
 // 画面の単体テストのフィールドとモジュール(既定 = ブロックの外・一覧の列でない・廃止していない。違う所だけ more で渡す)
+import type { FieldType } from '../../shared/field-types'
 import type { Module } from './filter'
 import type { Field } from './vals'
 
-export const field = (id: number, type: string, more: Partial<Field> = {}): Field => ({
+export const field = (id: number, type: FieldType, more: Partial<Field> = {}): Field => ({
   id,
   name: `f${id}`,
   label: `F${id}`,

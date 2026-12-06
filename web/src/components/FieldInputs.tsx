@@ -93,8 +93,11 @@ function SingleInput({ field, value, initial, onChange, invalid }: InputProps) {
           </option>
         )),
       )
-    default:
+    case 'text':
+    case 'relation': // 一覧で選ぶ(isListInput が先に分ける。ここには来ない)
       return <input {...common} onChange={(e) => onChange(e.target.value)} />
+    default:
+      return field.type satisfies never
   }
 }
 

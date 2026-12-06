@@ -59,14 +59,26 @@ describe('MCP の入口', () => {
     }
     for (const name of ['create_records', 'update_records']) expect(result.tools.find((t) => t.name === name)?.annotations, name).toMatchObject({ idempotentHint: true })
   })
-  it('search_records の比べる値の説明は、比べられる型と共通項目だけを型の表から出す(tristate・relation・body・enum の配列を言わない)', async () => {
+  it('search_records の比べる値の説明は、比べる演算子のある対象だけを、演算子と値の形を付けて共通の表から出す(tristate・relation・body・enum の配列を言わない)', async () => {
     const { result } = await (await rpc('tools/list', {})).json<{ result: { tools: { name: string; inputSchema: unknown }[] } }>()
-    const schema = JSON.stringify(result.tools.find((t) => t.name === 'search_records')?.inputSchema)
-    const compare = /"description":"(title は文字[^"]*)"/.exec(schema)?.[1] ?? ''
-    expect(compare).toContain('rating = 1〜5 の整数')
-    expect(compare).toContain('enum = 選択肢のラベル 1 つ')
+    // 説明の文を全部集める(JSON の文字の中の引用符で切れないように、値をたどって読む)
+    const descriptions: string[] = []
+    const walk = (x: unknown): void => {
+      if (Array.isArray(x)) x.forEach(walk)
+      else if (typeof x === 'object' && x !== null)
+        for (const [k, v] of Object.entries(x)) {
+          if (k === 'description' && typeof v === 'string') descriptions.push(v)
+          else walk(v)
+        }
+    }
+    walk(result.tools.find((t) => t.name === 'search_records')?.inputSchema)
+    const compare = descriptions.find((d) => d.startsWith('title(')) ?? ''
+    expect(compare).toContain('title(eq・ne) = 文字')
+    expect(compare).toContain('text(eq・ne) = 文字')
+    expect(compare).toContain('rating(eq・ne・gt・lt・gte・lte) = 1〜5 の整数')
+    expect(compare).toContain('enum(eq・ne) = 選択肢のラベル 1 つ')
     for (const word of ['tristate', 'relation', 'body', '配列']) expect(compare, word).not.toContain(word)
-    expect(schema).toContain('並べるフィールドの name(text・integer・rating・decimal・date)')
+    expect(descriptions.some((d) => d.startsWith('並べるフィールドの name(text・integer・rating・decimal・date)'))).toBe(true)
   })
   it('引数の形が合わなければ SDK が断る(知らない型・負の id)', async () => {
     expect((await callTool('get_record', { id: -1 })).isError).toBe(true)
