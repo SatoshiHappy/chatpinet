@@ -179,9 +179,13 @@ export function toIds(defs: Defs, m: Mod, values: NamedValues, notes: NamedNotes
         out.refs[key] = v === null ? [] : Array.isArray(v) ? v : [v]
         break
       case 'enum': {
-        const ids = v === null ? null : enumIds(f, v)
-        if (v !== null && ids === null) badOptions.push(f)
-        else out.vals[key] = v === null ? null : ids
+        if (v === null) {
+          out.vals[key] = null
+          break
+        }
+        const ids = enumIds(f, v)
+        if (ids === null) badOptions.push(f)
+        else out.vals[key] = ids
         break
       }
       case 'text':

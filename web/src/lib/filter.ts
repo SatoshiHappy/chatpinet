@@ -3,7 +3,7 @@
 // OR と入れ子は作らない(利用者「OR の出し方は作らない」)。保存条件がそれを持つときは、絞り込みに読み込まず、条件の無い形から始める
 import type { Body, Res } from '../../shared/contracts'
 import type { CONDITION_OPS, ConditionItem } from '../../shared/contracts/condition'
-import { conditionTargetOf, isDay, isSortableType, type ConditionTarget } from '../../shared/field-types'
+import { conditionTargetOf, isDay, isSortableType } from '../../shared/field-types'
 import { decimalOf, displayValue, integerOf, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 import { unreachable } from '../../shared/must'
@@ -25,7 +25,7 @@ export const emptyFilter = (moduleId: number | null): Filter => ({ moduleId, lea
 export const withModule = (f: Filter, moduleId: number | null): Filter => (moduleId === f.moduleId ? f : emptyFilter(moduleId))
 
 /** 条件の対象の種類(テーブル OT の行ごと)。tag と words は対象を持たない葉 */
-type TargetKind = ConditionTarget | 'body' | 'date' | 'tag' | 'words'
+type TargetKind = Exclude<ConditionItem, 'title'> | 'tag' | 'words'
 export type Target = { key: string; label: string; kind: TargetKind; field?: Field }
 
 /** 題(どのモジュールにもある対象。対象の一覧の先頭。比べ方はテキストのフィールドと同じ) */

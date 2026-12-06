@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { read, write } from './run'
-import { FIELD_TYPE_NAMES } from '../../shared/field-types'
+import { FIELD_TYPE_NAMES, type FieldType } from '../../shared/field-types'
 
 const moduleRow = z.strictObject({
   id: z.number(),
@@ -67,7 +67,7 @@ export const insertModule = write(
 )
 export const insertField = write(
   'INSERT INTO field (module_id, block_id, name, label, description, type, config, sort_order, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM field WHERE module_id = ?1), ?8, ?8)',
-  (moduleId: number, v: { blockId: number | null; name: string; label: string; description: string; type: string; config: string }, now: string) => [
+  (moduleId: number, v: { blockId: number | null; name: string; label: string; description: string; type: FieldType; config: string }, now: string) => [
     moduleId,
     v.blockId,
     v.name,

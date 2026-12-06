@@ -1,7 +1,9 @@
 // 契約(基盤 §10): 全部の鍵の成功の応答が契約の schema に通る(request が通す)。版は契約の形の hash(上げ忘れを落とす)
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import { CONTRACT_VERSION } from '../shared/contract-version'
+import type { Body } from '../shared/contracts'
+import type { FieldType } from '../shared/field-types'
 import { contracts, type ContractKey } from '../shared/contracts'
 import { addModule, calledContracts, json, request, serveTestCerts } from './helpers'
 
@@ -36,6 +38,9 @@ function contractShape() {
 }
 
 describe('契約', () => {
+  it('フィールドを作る体の型の一覧は型の表の型の一覧と同じ(型の表に行を足したら作る形も足す。型の検査 = tsc -b で落ちる)', () => {
+    expectTypeOf<Body<'POST /api/modules/:moduleId/fields'>['type']>().toEqualTypeOf<FieldType>()
+  })
   it('CONTRACT_VERSION は契約の形の hash(違えば、出した値を shared/contract-version.ts に入れる)', async () => {
     expect(CONTRACT_VERSION, '契約の形が変わった。CONTRACT_VERSION をこの値にする').toBe(await hash12(contractShape()))
   })

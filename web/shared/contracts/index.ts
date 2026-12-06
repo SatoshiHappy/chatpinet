@@ -1,7 +1,7 @@
 // API と画面の契約の対応表(基盤 §10)。鍵は「メソッド + パス」(パスの中の値は :名前 で、どれも正の整数の id)。
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
-import { COMMON_ITEM_NAMES, FIELD_TYPE_NAMES, MULTI_MAX, tagName, type FieldType } from '../field-types'
+import { COMMON_ITEM_NAMES, FIELD_TYPE_NAMES, MULTI_MAX, tagName } from '../field-types'
 import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
 import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
@@ -63,10 +63,6 @@ const newField = z.discriminatedUnion('type', [
   z.strictObject({ ...fieldCommon, type: z.literal('enum'), config: z.strictObject({ multiple: z.boolean() }), options: z.array(label).max(MULTI_MAX).optional() }),
   z.strictObject({ ...fieldCommon, type: z.literal('relation'), config: z.strictObject({ targetModuleId: id, multiple: z.boolean() }) }),
 ])
-/** 作る体の型の一覧と型の表の型の一覧が同じか(型の表に行を足したら、ここに作る形を足すまで型の検査が落ちる) */
-type NewFieldType = z.infer<typeof newField>['type']
-const sameFieldTypes: [NewFieldType] extends [FieldType] ? ([FieldType] extends [NewFieldType] ? true : false) : false = true
-void sameFieldTypes
 
 const optionRow = z.strictObject({ id, label: z.string(), sortOrder: z.number().int(), archived: z.boolean() })
 const fieldRow = z.strictObject({

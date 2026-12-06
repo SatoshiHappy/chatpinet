@@ -28,12 +28,8 @@ export type ConditionContext = { fields: ReadonlyMap<number, ConditionField>; ta
 
 type Leaf = Exclude<ConditionNode, ConditionGroup>
 type Op = Leaf['op']
-/** テーブル OT の対象の種類(none = 条件にできない = OT8 の relation) */
-type Target = ConditionItem | 'none'
-const TARGET_OPS: Record<Target, readonly Op[]> = { ...CONDITION_OPS, none: [] }
-
-/** フィールドの対象(型の表 FIELD_TYPES の condition。条件にできない型は none) */
-const fieldTarget = (type: FieldType): Target => conditionTargetOf(type) ?? 'none'
+/** テーブル OT の対象の種類(null = 条件にできない = OT8 の relation。型の表 FIELD_TYPES の condition) */
+type Target = ConditionItem | null
 
 /** 日本時間のその日(+ addDays 日)の 0 時を UTC の ISO 8601 で(§2.8 の日付の値) */
 export function jstDayStart(day: string, addDays = 0): string {
@@ -58,7 +54,7 @@ function targetOf(field: number | 'title' | 'body' | 'created_at' | 'updated_at'
   if (field === 'title' || field === 'body') return { target: field }
   if (field === 'created_at' || field === 'updated_at') return { target: 'date' }
   const f = ctx.fields.get(field)
-  return f ? { target: fieldTarget(f.type), field: f } : null
+  return f ? { target: conditionTargetOf(f.type), field: f } : null
 }
 
 /**
@@ -76,7 +72,7 @@ function leafIssue(leaf: Leaf, path: string, ctx: ConditionContext): ConditionIs
   if (!('field' in leaf)) return null // 検索語(対象を持たない)
   const t = targetOf(leaf.field, ctx)
   if (!t) return { path: `${path}.field`, reason: 'unknown_field' }
-  if (!TARGET_OPS[t.target].includes(leaf.op)) return { path: `${path}.op`, reason: 'op_not_allowed' }
+  if (t.target === null || !(CONDITION_OPS[t.target] as readonly Op[]).includes(leaf.op)) return { path: `${path}.op`, reason: 'op_not_allowed' }
   if (!('value' in leaf)) return null // state(states は形が見る)
   return leafValueOk(t, leaf.value) ? null : { path: `${path}.value`, reason: 'invalid_value' }
 }
