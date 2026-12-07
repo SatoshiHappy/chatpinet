@@ -251,6 +251,12 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     expect(html).toBe(`<!doctype html>${FRAME_PRELUDE}<p>view</p>`)
     expect(withPrelude(' <!-- x --><!DOCTYPE html><p>a</p>')).toBe(` <!-- x --><!DOCTYPE html>${FRAME_PRELUDE}<p>a</p>`)
     expect(withPrelude('<p>a</p>')).toBe(`${FRAME_PRELUDE}<p>a</p>`)
+    expect(withPrelude('<!--><!---><!doctype html><p>a</p>')).toBe(`<!--><!---><!doctype html>${FRAME_PRELUDE}<p>a</p>`)
+    // 注記がたくさんあって doctype が無くても時間が掛からない(正規表現の戻りを使わない)
+    const many = '<!---->'.repeat(5_000) + '<p>a</p>'
+    const start = Date.now()
+    expect(withPrelude(many)).toBe(FRAME_PRELUDE + many)
+    expect(Date.now() - start).toBeLessThan(200)
     const def = (await (await request(`/api/views/${v.id}/bridge/definition?version=1`)).json()) as { fields: { alias: string; multiple: boolean; options: { label: string }[] }[] }
     expect(def.fields.map((f) => [f.alias, f.multiple])).toEqual([['stage', false]])
     expect(def.fields[0]?.options.map((o) => o.label)).toEqual(['a', 'b'])

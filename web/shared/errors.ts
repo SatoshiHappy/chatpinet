@@ -23,7 +23,7 @@ export type ErrorCode = keyof typeof ERROR_STATUS
  * MCP のツールだけが返す断りのコード(HTTP の状態の番号を持たない。ツールの応答の isError で返す)。
  * 名前を id に直すときの断り(データモデル テーブル MN)と、引数の組み合わせの断り(テーブル SR・ツールの型に合わない引数)
  */
-export type McpOnlyErrorCode = 'unknown_module' | 'unknown_option' | 'unknown_tag' | 'unknown_saved_search' | 'invalid_arguments'
+export type McpOnlyErrorCode = 'unknown_module' | 'unknown_option' | 'unknown_tag' | 'unknown_saved_search' | 'unknown_view' | 'invalid_arguments'
 export type ErrorBody = { error: ErrorCode; detail?: unknown }
 
 /** unknown_field の detail(テーブル RW の RW4)。fields = そのモジュールのフィールドの全部(GET /api/modules と同じ形。廃止を含む) */
