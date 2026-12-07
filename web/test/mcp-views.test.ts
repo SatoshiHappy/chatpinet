@@ -48,8 +48,10 @@ describe('ビューのツール', () => {
     expect(list.views.map((x) => [x.module, x.name])).toEqual([['mcpv_read', 'board']])
   })
   it('直した後のブリッジのバージョン: HTML を書き直すと今の BRIDGE_VERSION、送らなければ今のビューのまま(古いビューを名前の変更で今のブリッジに合うと扱わない)', () => {
-    expect(bridgeVersionAfter(undefined, 7)).toBe(7)
-    expect(bridgeVersionAfter('<p>x</p>', 7)).toBe(BRIDGE_VERSION)
+    // 今と違うバージョンのビューは BRIDGE_VERSION が 2 になるまで API で作れない(VW1)ので、決め方の関数を直に確かめる
+    const other = BRIDGE_VERSION + 1
+    expect(bridgeVersionAfter(undefined, other)).toBe(other)
+    expect(bridgeVersionAfter('<p>x</p>', other)).toBe(BRIDGE_VERSION)
   })
   it('使う項目に無いフィールドの名前が複数あれば、全部まとめて unknown_field', async () => {
     await addModule('mcpv_unknown', ['memo'])

@@ -106,7 +106,7 @@ export const VIEW_TOKEN_NAMES = ['accent', 'accent-fg', 'soft', 'chip', 'fg', 'm
  * ブリッジの約束を壊す変更をしたら BRIDGE_VERSION を上げ、ここも直す
  */
 export const BRIDGE_GUIDE = [
-  `ビューは 1 つの HTML(<!doctype html> から)。inline の <script> と <style> だけを使う(外のファイル・URL の画像・Web フォント・fetch・新しいウィンドウは枠が断る。画像は data: か SVG)。横 390px の iPhone で縦にスクロールして読む形にし、押す所は 44px 以上。`,
+  `ビューは 1 つの HTML(doctype は枠が頭に足すので書かなくてよい。<head> と <body> から書く)。inline の <script> と <style> だけを使う(外のファイル・URL の画像・Web フォント・fetch・新しいウィンドウは枠が断る。画像は data: か SVG)。横 390px の iPhone で縦にスクロールして読む形にし、押す所は 44px 以上。`,
   `開くと親が window に message を 1 回送る: event.data = { type: 'chatpinet-bridge', bridgeVersion: ${BRIDGE_VERSION}, tokens: { ${VIEW_TOKEN_NAMES.map((n) => `'${n}'`).join(', ')}: 色の値 } }、event.ports[0] = ポート。色は tokens を CSS の変数(--accent など)にして使う。`,
   `要求は port.postMessage({ id: 番号, op, args })。応答は port の message の event.data = { id, ok: true, result } か { id, ok: false, error }(error = 'version_conflict' はビューが直された(開き直す)・'view_outdated' は作り直しが要る・'invalid_condition' は条件の指す先や値の誤り・'invalid_body' は条件の形の誤り(深さ 10・節 100 まで)・'not_found' はレコードが無いか消された)。`,
   `op = 'definition'(args なし)→ { module: { label }, fields: [{ alias, label, type, multiple, options: [{ label, archived }] }], archivedAliases }。`,

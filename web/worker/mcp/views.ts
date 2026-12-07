@@ -12,7 +12,7 @@ import { Defs, okBody, type Mod } from './names'
 type Summary = Res<'GET /api/views'>['views'][number]
 
 const moduleArg = z.string().describe('モジュールの name(廃止したものも受ける)')
-const viewArg = z.string().describe('ビューの今の名前(そのモジュールの中。list_views)')
+const viewArg = z.string().trim().describe('ビューの今の名前(そのモジュールの中。list_views)')
 const usesArg = z
   .record(z.string(), z.string())
   .describe('使う項目 = { 別名: フィールドの name }。別名は JS の名前の形(英字か _ で始まる・__ で始まらない・title・body・created_at・updated_at・id・tags は使えない)。関連(relation)は使えない')
@@ -33,9 +33,10 @@ export function registerViewTools(server: McpServer, call: Call) {
   }
   /** 別名 → フィールドの name を、別名 → フィールドの id に直す(MN4 = 廃止を含む。無い名前は全部まとめて断る) */
   const usesToIds = (defs: Defs, m: Mod, uses: Record<string, string>) => {
-    const unknown = Object.values(uses).filter((name) => !m.fields.some((f) => f.name === name))
-    if (unknown.length > 0) refuse('unknown_field', { unknown, fields: m.fields.map((f) => defs.describeField(f)) })
-    return Object.fromEntries(Object.entries(uses).map(([alias, name]) => [alias, defs.definedField(m, name).id]))
+    const byName = new Map(m.fields.map((f) => [f.name, f.id]))
+    const unknown = [...new Set(Object.values(uses).filter((name) => !byName.has(name)))]
+    if (unknown.length > 0) refuse('unknown_field', { unknown, fields: m.fields.map((f) => defs.describeField(f)) }, 'fields の name から選び直す(関連は使えない)')
+    return Object.fromEntries(Object.entries(uses).map(([alias, name]) => [alias, must(byName.get(name), '上で確かめた名前')]))
   }
   /** 別名 → フィールドの id を名前に直す(uses はそのモジュールのフィールドだけ = テーブル VW の VW5 なので、定義に必ずある) */
   const usesToNames = (defs: Defs, uses: Record<string, number>) =>
