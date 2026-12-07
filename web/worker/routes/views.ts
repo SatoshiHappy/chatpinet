@@ -90,9 +90,9 @@ type Target = { id: number; optionIds: ReadonlyMap<string, number> | null }
 /** 条件木と並びの別名を id に、選択肢のラベルを id に直す。宣言に無い別名・廃止したフィールドの別名・無いラベルは issues に挙げる(BR5) */
 function translate(root: unknown, sortField: string | undefined, resolve: (alias: string) => Target | undefined) {
   const issues: ConditionIssue[] = []
+  // 節(オブジェクト)と、その children の配列だけをたどる(配列の中の配列はたどらず、形の検査 = BR1 に落とす。深さは withinConditionLimits が先に見る)
   const walk = (n: unknown, path: string): unknown => {
-    if (typeof n !== 'object' || n === null) return n
-    if (Array.isArray(n)) return n.map((c, i) => walk(c, `${path}.${i}`))
+    if (typeof n !== 'object' || n === null || Array.isArray(n)) return n
     const out: Record<string, unknown> = {}
     let target: Target | undefined
     for (const [k, v] of Object.entries(n)) {
@@ -101,7 +101,7 @@ function translate(root: unknown, sortField: string | undefined, resolve: (alias
         target = typeof v === 'string' ? resolve(v) : undefined
         if (target === undefined) issues.push({ path: `${path}.field`, reason: 'unknown_field' })
         out[k] = target?.id ?? 1
-      } else out[k] = k === 'children' ? walk(v, `${path}.children`) : v
+      } else out[k] = k === 'children' && Array.isArray(v) ? v.map((c, i) => walk(c, `${path}.children.${i}`)) : v
     }
     // 選択肢の値はラベルで受ける(読みと同じ形で往復する)
     if (target?.optionIds && 'value' in out) {

@@ -1,7 +1,7 @@
 // ビュー(データモデル §2 の 18・テーブル VW・BR と、テーブル VS のビューの列。基盤 §13)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { BRIDGE_SHAPE, BRIDGE_VERSION, FRAME_CSP } from '../shared/contracts/bridge'
+import { BRIDGE_SHAPE, BRIDGE_VERSION, FRAME_CSP, FRAME_PRELUDE, withPrelude } from '../shared/contracts/bridge'
 import { contracts } from '../shared/contracts'
 import { addModule, json, request, serveTestCerts } from './helpers'
 import { query as dbAll } from './db'
@@ -23,7 +23,7 @@ async function setup(name: string) {
   const b = (await (await request(`/api/fields/${stage.id}/options`, json('POST', { label: 'b' }))).json()) as { id: number }
   const link = (await (await request(`/api/modules/${moduleId}/fields`, json('POST', { name: 'link', label: '関連', type: 'relation', config: { targetModuleId: moduleId, multiple: false } }))).json()) as { id: number }
   const rec = (await (
-    await request(`/api/modules/${moduleId}/records`, json('POST', { title: 'レコード', body: '本文', vals: { [String(fieldIds.memo)]: 'メモ', [String(stage.id)]: a.id }, tags: ['t1'] }))
+    await request(`/api/modules/${moduleId}/records`, json('POST', { title: 'レコード', body: '本文', vals: { [String(fieldIds.memo)]: 'メモ', [String(stage.id)]: a.id }, tags: ['t2', 't1'] }))
   ).json()) as { id: number }
   return { moduleId, memo: fieldIds.memo as number, stage: stage.id, optionA: a.id, optionB: b.id, link: link.id, recordId: rec.id }
 }
@@ -160,7 +160,17 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     const v = (await (await newView(s.moduleId, { uses: { memo: s.memo } })).json()) as { id: number }
     let deep: unknown = { op: 'and', children: [] }
     for (let i = 0; i < 20; i += 1) deep = { op: 'and', children: [deep] }
-    for (const body of [{ condition: { op: 'xor', children: [] } }, { condition: { op: 'and', children: [{ op: 'eq', field: 'memo' }] } }, { limit: 0 }, { version: undefined }, { condition: deep }]) {
+    // 配列の中の配列の深い入れ子(深さの上限の検査が節として数えない形。たどらずに形の検査で断る)
+    let arrays: unknown = []
+    for (let i = 0; i < 50_000; i += 1) arrays = [arrays]
+    for (const body of [
+      { condition: { op: 'xor', children: [] } },
+      { condition: { op: 'and', children: [{ op: 'eq', field: 'memo' }] } },
+      { limit: 0 },
+      { version: undefined },
+      { condition: deep },
+      { condition: { op: 'and', children: [arrays] } },
+    ]) {
       const res = await query(v.id, body)
       expect(res.status, JSON.stringify(body)).toBe(400)
       expect(await errorOf(res)).toBe('invalid_body')
@@ -190,7 +200,7 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
   it('BR4 ビューの bridge_version が今と違えば 409 view_outdated(廃止したビューでも同じ。一覧は outdated。管理の読みは読める)', async () => {
     const s = await setup('br4')
     const v = (await (await newView(s.moduleId, {})).json()) as { id: number }
-    // 今の BRIDGE_VERSION より新しい値は API が断る(VW1)ので、表を直に書いて古い・違うバージョンのビューを作る
+    // 今と違う bridge_version は API で作れない(VW1 が今より新しい値を断り、今は 1 より古い値が無い)ので、表を直に書いて今より新しいバージョンのビューを作る
     await dbAll('UPDATE saved_view_revision SET bridge_version = ? WHERE view_id = ?', BRIDGE_VERSION + 1, v.id)
     for (const p of paths(v.id, s.recordId)) {
       const res = await request(p)
@@ -237,9 +247,10 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     expect(frame.headers.get('content-type')).toContain('text/html')
     expect(frame.headers.get('content-security-policy')).toBe(FRAME_CSP)
     const html = await frame.text()
-    // 前置きは doctype の後(quirks モードにしない)
-    expect(html.startsWith('<!doctype html><script>')).toBe(true)
-    expect(html.endsWith('<p>view</p>')).toBe(true)
+    // 前置きは doctype の後(quirks モードにしない。doctype の前の空白と注記は飛ばす・doctype が無ければ頭)
+    expect(html).toBe(`<!doctype html>${FRAME_PRELUDE}<p>view</p>`)
+    expect(withPrelude(' <!-- x --><!DOCTYPE html><p>a</p>')).toBe(` <!-- x --><!DOCTYPE html>${FRAME_PRELUDE}<p>a</p>`)
+    expect(withPrelude('<p>a</p>')).toBe(`${FRAME_PRELUDE}<p>a</p>`)
     const def = (await (await request(`/api/views/${v.id}/bridge/definition?version=1`)).json()) as { fields: { alias: string; multiple: boolean; options: { label: string }[] }[] }
     expect(def.fields.map((f) => [f.alias, f.multiple])).toEqual([['stage', false]])
     expect(def.fields[0]?.options.map((o) => o.label)).toEqual(['a', 'b'])
@@ -249,7 +260,7 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     }
     expect(found.total).toBe(1)
     expect(found.records[0]?.values).toEqual({ stage: 'a' })
-    expect(found.records[0]?.tags).toEqual(['t1'])
+    expect(found.records[0]?.tags).toEqual(['t1', 't2'])
     const one = (await (await request(`/api/views/${v.id}/bridge/records/${s.recordId}?version=1`)).json()) as { body: string; values: Record<string, unknown> }
     expect(one).toMatchObject({ body: '本文', values: { stage: 'a' } })
     // 宣言に無い memo は返さない
