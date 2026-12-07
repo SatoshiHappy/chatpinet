@@ -13,6 +13,7 @@ export const ERROR_STATUS = {
   version_conflict: 409, // 読んだ後にほかの人が書いた(データモデル §2 の 12)
   duplicate_request: 409, // 同じリクエスト ID で違う体を送った(テーブル BK の BK3)
   duplicate_name: 409, // 同じ親の中で名前・ラベルが重なる(モジュール・ブロック・フィールド・選択肢。廃止したものを含む = §2 の 5・テーブル DF3)
+  view_outdated: 409, // ビューを保存したときのブリッジのバージョンが今と違う(テーブル BR の BR3。作り直しが要る)
   internal: 500,
 } as const
 

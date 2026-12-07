@@ -6,6 +6,7 @@ import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
 import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
 import { revisionSnapshot } from './snapshot'
+import { bridgeDefinition, bridgeQuery, bridgeQueryBody, bridgeQueryResponse, bridgeRecord, bridgeVersionOf, uses, VIEW_HTML_MAX, VIEW_INTENT_MAX, viewName } from './bridge'
 
 const id = z.number().int().positive()
 const iso = z.string()
@@ -269,13 +270,53 @@ export const shapes = {
   mergeTags: z.strictObject({ intoTagId: id }),
   /** 定義を作る・直すの成功の応答 */
   defined: z.strictObject({ id }),
+  /** テーブル VW。ビューを作る体(モジュールはパス)・直す体(全部を置き換える) */
+  newView: z.strictObject({ name: viewName, intent: z.string().max(VIEW_INTENT_MAX), html: z.string().min(1).max(VIEW_HTML_MAX), uses, bridgeVersion: bridgeVersionOf }),
+  replaceView: z.strictObject({
+    name: viewName,
+    intent: z.string().max(VIEW_INTENT_MAX),
+    html: z.string().min(1).max(VIEW_HTML_MAX),
+    uses,
+    bridgeVersion: bridgeVersionOf,
+    archived: z.boolean(),
+    baseVersion: version,
+  }),
+  /**
+   * ビューの一覧の 1 件。outdated = 保存したときのブリッジのバージョンが今と違う(描かない = BR3)。archivedAliases = 宣言したが廃止したフィールドの別名。
+   * undeclaredFieldCount = そのモジュールの有効なフィールドのうち宣言に無いもの(親の枠が「このビューに渡していない項目」を出す。ビューが実際に描いた項目ではない)
+   */
+  viewSummary: z.strictObject({
+    id,
+    moduleId: id,
+    name: z.string(),
+    archived: z.boolean(),
+    version: z.number().int(),
+    bridgeVersion: z.number().int(),
+    outdated: z.boolean(),
+    archivedAliases: z.array(z.string()),
+    undeclaredFieldCount: z.number().int(),
+    updatedAt: iso,
+  }),
 }
 
 /** 成功の応答の種類。json = 体を schema に通す / jsonRpc = 形は MCP の SDK が決める */
-type ResponseSpec = { kind: 'json'; schema: z.ZodType; status: 200 | 201 } | { kind: 'jsonRpc' }
+type ResponseSpec = { kind: 'json'; schema: z.ZodType; status: 200 | 201 } | { kind: 'html' } | { kind: 'jsonRpc' }
 type Contract = { query?: z.ZodType; body?: z.ZodType; response: ResponseSpec }
 
 const json = <S extends z.ZodType>(schema: S, status: 200 | 201 = 200) => ({ kind: 'json', schema, status }) as const
+const viewDetail = shapes.viewSummary.extend({ intent: z.string(), html: z.string(), uses })
+/** ビューの履歴の 1 行(その時点の全体。戻すはこの内容で PUT する = データモデル §2 の 18) */
+const viewRevision = z.strictObject({
+  version: z.number().int(),
+  name: z.string(),
+  archived: z.boolean(),
+  intent: z.string(),
+  html: z.string(),
+  uses,
+  bridgeVersion: z.number().int(),
+  via: z.enum(['screen', 'mcp']),
+  createdAt: iso,
+})
 
 export const contracts = {
   'GET /api/me': {
@@ -334,6 +375,16 @@ export const contracts = {
   'POST /api/records/bulk-update': { body: shapes.bulkUpdate.body, response: json(shapes.bulkUpdate.response) },
   // 消したレコードを探す(データモデル §2.14)。MCP の list_deleted_records が呼ぶ
   'GET /api/deleted-records': { query: shapes.deletedRecords.query, response: json(shapes.deletedRecords.response) },
+  // テーブル VW・BR(ビュー = 基盤 §13)。枠は HTML を枠の CSP つきで返す(shared/contracts/bridge.ts の FRAME_CSP)
+  'GET /api/views': { response: json(z.strictObject({ views: z.array(shapes.viewSummary) })) },
+  'GET /api/views/:viewId': { response: json(viewDetail) },
+  'POST /api/modules/:moduleId/views': { body: shapes.newView, response: json(written, 201) },
+  'PUT /api/views/:viewId': { body: shapes.replaceView, response: json(written) },
+  'GET /api/views/:viewId/revisions': { response: json(z.strictObject({ revisions: z.array(viewRevision) })) },
+  'GET /api/views/:viewId/frame': { query: bridgeQuery, response: { kind: 'html' } },
+  'GET /api/views/:viewId/bridge/definition': { query: bridgeQuery, response: json(bridgeDefinition) },
+  'POST /api/views/:viewId/bridge/query': { body: bridgeQueryBody, response: json(bridgeQueryResponse) },
+  'GET /api/views/:viewId/bridge/records/:recordId': { query: bridgeQuery, response: json(bridgeRecord) },
   'POST /mcp': { response: { kind: 'jsonRpc' } },
 } as const satisfies Record<string, Contract>
 

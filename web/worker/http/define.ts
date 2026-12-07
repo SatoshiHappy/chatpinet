@@ -3,24 +3,27 @@
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import { contracts, type ContractKey, type Res } from '../../shared/contracts'
+import { FRAME_CSP } from '../../shared/contracts/bridge'
 import { splitKey, type Params } from '../../shared/contracts/paths'
 import { ERROR_STATUS, type ErrorCode } from '../../shared/errors'
 import type { AppEnv } from '../types'
 
 type C = typeof contracts
 type JsonKey = { [K in ContractKey]: C[K]['response'] extends { kind: 'json' } ? K : never }[ContractKey]
+/** HTML を返す鍵(ビューの枠だけ。応答に枠の CSP を付ける = 基盤 §13) */
+type HtmlKey = { [K in ContractKey]: C[K]['response'] extends { kind: 'html' } ? K : never }[ContractKey]
 type BodyOut<K extends ContractKey> = C[K] extends { body: infer S extends z.ZodType } ? z.output<S> : undefined
 type QueryOut<K extends ContractKey> = C[K] extends { query: infer S extends z.ZodType } ? z.output<S> : undefined
 
 export type Input<K extends ContractKey> = { params: Params<K>; query: QueryOut<K>; body: BodyOut<K> }
 export type Refusal = { ok: false; error: ErrorCode; detail?: unknown }
-export type Out<K extends ContractKey> = { ok: true; value: Res<K> } | Refusal
+export type Out<K extends ContractKey> = { ok: true; value: K extends HtmlKey ? string : Res<K> } | Refusal
 type Handler<K extends ContractKey> = (c: Context<AppEnv>, input: Input<K>) => Out<K> | Promise<Out<K>>
 
-export type RouteDef = { key: JsonKey; handler: (c: Context<AppEnv>, input: never) => Out<never> | Promise<Out<never>> }
+export type RouteDef = { key: JsonKey | HtmlKey; handler: (c: Context<AppEnv>, input: never) => Out<never> | Promise<Out<never>> }
 
 /** 1 つの API を定義する(ルーターのファイルは、これの並びを export する。束ねるのは worker/app.ts だけ) */
-export const route = <K extends JsonKey>(key: K, handler: Handler<K>): RouteDef => ({ key, handler: handler as RouteDef['handler'] })
+export const route = <K extends JsonKey | HtmlKey>(key: K, handler: Handler<K>): RouteDef => ({ key, handler: handler as RouteDef['handler'] })
 
 export const refuse = (error: ErrorCode, detail?: unknown): Refusal => ({ ok: false, error, detail })
 
@@ -30,7 +33,7 @@ export const errorResponse = (c: Context, error: ErrorCode, detail?: unknown) =>
 const isJson = (contentType: string | undefined) => contentType !== undefined && /^application\/json\s*(;|$)/i.test(contentType)
 const issuesOf = (e: z.ZodError) => e.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
 
-async function readInput(c: Context<AppEnv>, key: JsonKey): Promise<{ ok: true; input: Input<ContractKey> } | Refusal> {
+async function readInput(c: Context<AppEnv>, key: JsonKey | HtmlKey): Promise<{ ok: true; input: Input<ContractKey> } | Refusal> {
   const spec = contracts[key] as { query?: z.ZodType; body?: z.ZodType }
   const params: Record<string, number> = {}
   for (const [name, raw] of Object.entries(c.req.param() as Record<string, string>)) {
@@ -63,13 +66,14 @@ async function readInput(c: Context<AppEnv>, key: JsonKey): Promise<{ ok: true; 
 export function mount(app: Hono<AppEnv>, defs: readonly RouteDef[]) {
   for (const def of defs) {
     const { method, path } = splitKey(def.key)
-    const status = contracts[def.key].response.status
+    const spec = contracts[def.key].response
     app.on(method, path, async (c) => {
       const read = await readInput(c, def.key)
       if (!read.ok) return errorResponse(c, read.error, read.detail)
       const out = await def.handler(c, read.input as never)
       if (!out.ok) return errorResponse(c, out.error, out.detail)
-      return c.json(out.value, status)
+      if (spec.kind === 'html') return c.body(out.value as string, 200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': FRAME_CSP })
+      return c.json(out.value, spec.status)
     })
   }
 }
