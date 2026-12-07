@@ -93,26 +93,10 @@ export const FRAME_PRELUDE =
   "<script>for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCDataChannel']) { try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }) } catch (e) {} } for (const k of ['contentWindow', 'contentDocument']) { try { Object.defineProperty(HTMLIFrameElement.prototype, k, { get() { return null }, configurable: false }) } catch (e) {} }</script>"
 
 /**
- * 前置きを置く: doctype があればその後(前に置くと doctype が効かず quirks モードで描かれる)。doctype の前の空白と注記(短い <!--> と <!---> を含む)は飛ばす。
- * 正規表現の戻りで時間が掛からないよう、注記は 1 つずつ indexOf で飛ばす
+ * 枠の HTML = doctype + 前置き + ビューの HTML。前置きはいつも頭に置く(ビューの HTML を読み解いて差し込む所を探すと、コメントの閉じ方などで前置きより先に
+ * ビューの script を動かせる抜け道が残る)。頭の doctype で標準モードになり、ビューの HTML の中の doctype は読み飛ばされる
  */
-export function withPrelude(html: string): string {
-  let i = 0
-  for (;;) {
-    while (i < html.length && /\s/.test(html.charAt(i))) i += 1
-    if (!html.startsWith('<!--', i)) break
-    if (html.startsWith('<!-->', i)) i += 5
-    else if (html.startsWith('<!--->', i)) i += 6
-    else {
-      const end = html.indexOf('-->', i + 4)
-      if (end < 0) break
-      i = end + 3
-    }
-  }
-  const doctype = /<!doctype[^>]*>/iy
-  doctype.lastIndex = i
-  return doctype.test(html) ? html.slice(0, doctype.lastIndex) + FRAME_PRELUDE + html.slice(doctype.lastIndex) : FRAME_PRELUDE + html
-}
+export const withPrelude = (html: string): string => `<!doctype html>${FRAME_PRELUDE}${html}`
 
 /** 親が枠に渡す色の値(画面のトークンの名前。値は親が画面の CSS から読んで渡す = コピーを持たない) */
 export const VIEW_TOKEN_NAMES = ['accent', 'accent-fg', 'soft', 'chip', 'fg', 'muted', 'bg', 'line', 'edge'] as const
@@ -122,7 +106,7 @@ export const VIEW_TOKEN_NAMES = ['accent', 'accent-fg', 'soft', 'chip', 'fg', 'm
  * ブリッジの約束を壊す変更をしたら BRIDGE_VERSION を上げ、ここも直す
  */
 export const BRIDGE_GUIDE = [
-  `ビューは 1 つの HTML(<!doctype html> から)。inline の <script> と <style> だけを使う(外のファイル・URL の画像・Web フォント・fetch・新しい窓は枠が断る。画像は data: か SVG)。横 390px の iPhone で縦にスクロールして読む形にし、押す所は 44px 以上。`,
+  `ビューは 1 つの HTML(<!doctype html> から)。inline の <script> と <style> だけを使う(外のファイル・URL の画像・Web フォント・fetch・新しいウィンドウは枠が断る。画像は data: か SVG)。横 390px の iPhone で縦にスクロールして読む形にし、押す所は 44px 以上。`,
   `開くと親が window に message を 1 回送る: event.data = { type: 'chatpinet-bridge', bridgeVersion: ${BRIDGE_VERSION}, tokens: { ${VIEW_TOKEN_NAMES.map((n) => `'${n}'`).join(', ')}: 色の値 } }、event.ports[0] = ポート。色は tokens を CSS の変数(--accent など)にして使う。`,
   `要求は port.postMessage({ id: 番号, op, args })。応答は port の message の event.data = { id, ok: true, result } か { id, ok: false, error }(error = 'version_conflict' はビューが直された(開き直す)・'view_outdated' は作り直しが要る・'invalid_condition' は条件の指す先や値の誤り・'invalid_body' は条件の形の誤り(深さ 10・節 100 まで)・'not_found' はレコードが無いか消された)。`,
   `op = 'definition'(args なし)→ { module: { label }, fields: [{ alias, label, type, multiple, options: [{ label, archived }] }], archivedAliases }。`,

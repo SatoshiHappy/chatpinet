@@ -4,6 +4,7 @@ import { BRIDGE_VERSION } from '../shared/contracts/bridge'
 import { addModule, json, request, serveTestCerts } from './helpers'
 import { query as dbAll } from './db'
 import { ok, refused } from './mcp-helpers'
+import { bridgeVersionAfter } from '../worker/mcp/views'
 
 beforeEach(() => serveTestCerts())
 
@@ -45,6 +46,20 @@ describe('ビューのツール', () => {
     expect(v).toMatchObject({ name: 'board', version: 1, bridgeVersion: BRIDGE_VERSION, html: HTML, uses: { m: 'memo' } })
     const list = await ok<{ views: { module: string; name: string }[] }>('list_views', { module: 'mcpv_read' })
     expect(list.views.map((x) => [x.module, x.name])).toEqual([['mcpv_read', 'board']])
+  })
+  it('直した後のブリッジのバージョン: HTML を書き直すと今の BRIDGE_VERSION、送らなければ今のビューのまま(古いビューを名前の変更で今のブリッジに合うと扱わない)', () => {
+    expect(bridgeVersionAfter(undefined, 7)).toBe(7)
+    expect(bridgeVersionAfter('<p>x</p>', 7)).toBe(BRIDGE_VERSION)
+  })
+  it('使う項目に無いフィールドの名前が複数あれば、全部まとめて unknown_field', async () => {
+    await addModule('mcpv_unknown', ['memo'])
+    const r = await refused('create_view', { module: 'mcpv_unknown', name: 'v', intent: '', html: HTML, uses: { a: 'nothing1', b: 'nothing2' } })
+    expect((r.detail as { unknown: string[] }).unknown).toEqual(['nothing1', 'nothing2'])
+  })
+  it('名前の前後の空白を除いて保存し、除いた名前を返す', async () => {
+    await addModule('mcpv_trim')
+    expect(await ok('create_view', { module: 'mcpv_trim', name: ' board ', intent: '', html: HTML, uses: {} })).toEqual({ view: 'board', version: 1 })
+    expect((await ok<View>('get_view', { module: 'mcpv_trim', view: 'board' })).name).toBe('board')
   })
   it('直す: 名前だけを変えると今のビューのブリッジのバージョンを保ち、HTML を書き直すと今のブリッジにする。今と違うブリッジのビューは outdated', async () => {
     await addModule('mcpv_bridge')

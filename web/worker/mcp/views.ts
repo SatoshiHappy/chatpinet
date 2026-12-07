@@ -3,9 +3,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
-import { BRIDGE_GUIDE, BRIDGE_VERSION, VIEW_HTML_MAX, VIEW_INTENT_MAX } from '../../shared/contracts/bridge'
+import { BRIDGE_GUIDE, BRIDGE_VERSION, VIEW_HTML_MAX, VIEW_INTENT_MAX, viewName } from '../../shared/contracts/bridge'
 import { pathOf } from '../../shared/contracts/paths'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
+import { must } from '../../shared/must'
 import { Defs, okBody, type Mod } from './names'
 
 type Summary = Res<'GET /api/views'>['views'][number]
@@ -15,6 +16,9 @@ const viewArg = z.string().describe('ビューの今の名前(そのモジュー
 const usesArg = z
   .record(z.string(), z.string())
   .describe('使う項目 = { 別名: フィールドの name }。別名は JS の名前の形(英字か _ で始まる・__ で始まらない・title・body・created_at・updated_at・id・tags は使えない)。関連(relation)は使えない')
+
+/** 直した後のブリッジのバージョン: HTML を書き直したら今のブリッジ。そうでなければ今のビューのまま(名前を変えるだけで古い HTML を今のブリッジに合うと扱わない = データモデル §2 の 18) */
+export const bridgeVersionAfter = (html: string | undefined, current: number) => (html === undefined ? current : BRIDGE_VERSION)
 
 export function registerViewTools(server: McpServer, call: Call) {
   async function views(defs: Defs) {
@@ -27,9 +31,15 @@ export function registerViewTools(server: McpServer, call: Call) {
     if (v) return v
     refuse('unknown_view', { views: inModule.map((x) => x.name) }, 'views の name から選び直す(list_views)')
   }
-  /** 別名 → フィールドの name を、別名 → フィールドの id に直す(MN4 = 廃止を含む) */
-  const usesToIds = (defs: Defs, m: Mod, uses: Record<string, string>) => Object.fromEntries(Object.entries(uses).map(([alias, name]) => [alias, defs.definedField(m, name).id]))
-  const usesToNames = (defs: Defs, uses: Record<string, number>) => Object.fromEntries(Object.entries(uses).map(([alias, id]) => [alias, defs.fieldById(id)?.name ?? id]))
+  /** 別名 → フィールドの name を、別名 → フィールドの id に直す(MN4 = 廃止を含む。無い名前は全部まとめて断る) */
+  const usesToIds = (defs: Defs, m: Mod, uses: Record<string, string>) => {
+    const unknown = Object.values(uses).filter((name) => !m.fields.some((f) => f.name === name))
+    if (unknown.length > 0) refuse('unknown_field', { unknown, fields: m.fields.map((f) => defs.describeField(f)) })
+    return Object.fromEntries(Object.entries(uses).map(([alias, name]) => [alias, defs.definedField(m, name).id]))
+  }
+  /** 別名 → フィールドの id を名前に直す(uses はそのモジュールのフィールドだけ = テーブル VW の VW5 なので、定義に必ずある) */
+  const usesToNames = (defs: Defs, uses: Record<string, number>) =>
+    Object.fromEntries(Object.entries(uses).map(([alias, id]) => [alias, must(defs.fieldById(id), 'uses はそのモジュールのフィールド').name]))
 
   server.registerTool(
     'list_views',
@@ -89,9 +99,9 @@ export function registerViewTools(server: McpServer, call: Call) {
         `HTML の書き方(ブリッジ ${BRIDGE_VERSION}):\n${BRIDGE_GUIDE}`,
       inputSchema: {
         module: moduleArg,
-        name: z.string().describe('ビューの名前(そのモジュールの中で重ならない。廃止したものを含む)'),
+        name: viewName.describe('ビューの名前(そのモジュールの中で重ならない。廃止したものを含む)'),
         intent: z.string().max(VIEW_INTENT_MAX).describe('何のための画面か'),
-        html: z.string().max(VIEW_HTML_MAX).describe('ビューの HTML の全体'),
+        html: z.string().min(1).max(VIEW_HTML_MAX).describe('ビューの HTML の全体'),
         uses: usesArg,
       },
       annotations: ADD,
@@ -112,14 +122,14 @@ export function registerViewTools(server: McpServer, call: Call) {
     'update_view',
     {
       description:
-        'ビューを直す・廃止する(archived)・前のバージョンに戻す(restoreVersion)。送らなかったものは今のまま。html を送ると、今のブリッジの書き方(create_view の説明)で書いたものとして扱う(古いビューの作り直し)。restoreVersion はその履歴の全体(ブリッジのバージョンを含む)で書き直し、ほかの引数と一緒に使えない。baseVersion = get_view か list_views で読んだ version(違えば version_conflict)。',
+        'ビューを直す・廃止する(archived)・履歴のバージョンに戻す(restoreVersion)。送らなかったものは今のまま。html を送ると、今のブリッジの書き方(create_view の説明)で書いたものとして扱う(古いビューの作り直し)。restoreVersion はその履歴の全体(ブリッジのバージョンを含む)で書き直し、ほかの引数と一緒に使えない。baseVersion = get_view か list_views で読んだ version(違えば version_conflict)。',
       inputSchema: {
         module: moduleArg,
         view: viewArg,
         baseVersion: z.number().int().positive(),
-        name: z.string().optional().describe('新しい名前'),
+        name: viewName.optional().describe('新しい名前'),
         intent: z.string().max(VIEW_INTENT_MAX).optional(),
-        html: z.string().max(VIEW_HTML_MAX).optional(),
+        html: z.string().min(1).max(VIEW_HTML_MAX).optional(),
         uses: usesArg.optional(),
         archived: z.boolean().optional().describe('true = 廃止(アプリの選ぶ所に出さない)・false = 廃止をやめる'),
         restoreVersion: z.number().int().positive().optional().describe('戻す先の履歴のバージョン'),
@@ -147,8 +157,7 @@ export function registerViewTools(server: McpServer, call: Call) {
           intent: change.intent ?? d.intent,
           html: change.html ?? d.html,
           uses: change.uses === undefined ? d.uses : usesToIds(defs, m, change.uses), // MN4
-          // HTML を書き直したら今のブリッジ。そうでなければ今のビューのまま(名前を変えるだけで古い HTML を今のブリッジに合うと扱わない = データモデル §2 の 18)
-          bridgeVersion: change.html === undefined ? d.bridgeVersion : BRIDGE_VERSION,
+          bridgeVersion: bridgeVersionAfter(change.html, d.bridgeVersion),
           archived: change.archived ?? d.archived,
         }
       }
