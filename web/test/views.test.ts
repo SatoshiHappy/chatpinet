@@ -122,15 +122,16 @@ describe('テーブル VW ビューを書く', () => {
     expect(again.version).toBe(3)
     const list = (await (await request('/api/views')).json()) as { views: { id: number; archived: boolean }[] }
     expect(list.views.find((v) => v.id === made.id)?.archived).toBe(true)
-    const revs = (await (await request(`/api/views/${made.id}/revisions`)).json()) as { revisions: { version: number; archived: boolean; html: string; bridgeVersion: number }[] }
+    const revs = (await (await request(`/api/views/${made.id}/revisions`)).json()) as { revisions: { version: number; archived: boolean }[] }
     expect(revs.revisions.map((r) => [r.version, r.archived])).toEqual([
       [1, false],
       [2, true],
       [3, true],
     ])
-    // 戻す = 履歴の内容(bridgeVersion を含む)で直す
-    const first = revs.revisions[0]
-    const restored = (await (await putView(made.id, { html: first?.html, bridgeVersion: first?.bridgeVersion, archived: false, baseVersion: 3 })).json()) as { version: number }
+    // 戻す = 履歴の 1 つの内容(bridgeVersion を含む)で直す
+    const first = (await (await request(`/api/views/${made.id}/revisions/1`)).json()) as { html: string; bridgeVersion: number }
+    expect((await request(`/api/views/${made.id}/revisions/9`)).status).toBe(404)
+    const restored = (await (await putView(made.id, { html: first.html, bridgeVersion: first.bridgeVersion, archived: false, baseVersion: 3 })).json()) as { version: number }
     expect(restored.version).toBe(4)
   })
   it('VW9 直す: 内容が同じなら今の version のまま・履歴を足さない', async () => {

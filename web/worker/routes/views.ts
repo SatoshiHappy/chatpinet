@@ -1,19 +1,26 @@
 // ビュー(基盤 §13・データモデル §2 の 18)。書く = テーブル VW、枠とブリッジの読み = テーブル BR
 import { BRIDGE_VERSION, withPrelude } from '../../shared/contracts/bridge'
-import { condition as conditionShape, CONDITION_COMMON_ITEMS, withinConditionLimits, type ConditionGroup } from '../../shared/contracts/condition'
+import { canonicalJson } from '../../shared/canonical-json'
+import { condition as conditionShape, CONDITION_COMMON_ITEMS, SORT_COMMON_ITEMS, withinConditionLimits, type ConditionGroup } from '../../shared/contracts/condition'
 import { nowIso } from '../../shared/dates'
 import { refuse, route } from '../http/define'
 import { actorOf } from '../http/via'
 import { allFields, fieldsOfModule, moduleById, optionsOfModule } from '../db/modules'
-import { recordById } from '../db/records'
+import { recordById, tagsOf } from '../db/records'
 import { ok, transact, transactOk, type Tx } from '../db/run'
-import { allViews, bridgeRowsByIds, insertView, insertViewRevision, revisionsOfView, updateView, viewById, viewByName, type ViewSummaryRow } from '../db/views'
+import { allViews, bridgeRowsByIds, insertView, insertViewRevision, revisionOfView, revisionsOfView, updateView, viewById, viewByName, viewMetaById, type ViewSummaryRow } from '../db/views'
 import { conditionIssues, loadContext, runQuery, type ConditionIssue } from '../services/condition'
-import { fieldView } from '../services/fields'
+import { configOf, fieldView, optionsByField } from '../services/fields'
 
 type FieldRow = ReturnType<typeof fieldsOfModule>['schema']['_zod']['output']
 type Uses = Record<string, number>
 const usesOf = (row: { uses: string }) => JSON.parse(row.uses) as Uses
+
+/** 使う項目のうち廃止したフィールドの別名 */
+const archivedAliasesOf = (uses: Uses, byId: ReadonlyMap<number, FieldRow>) =>
+  Object.entries(uses)
+    .filter(([, id]) => byId.get(id)?.archived_at != null)
+    .map(([a]) => a)
 
 /** 一覧と 1 件の共通の形(outdated・archivedAliases・undeclaredFieldCount = 契約の viewSummary の説明) */
 function summary(v: ViewSummaryRow, fields: readonly FieldRow[]) {
@@ -28,9 +35,7 @@ function summary(v: ViewSummaryRow, fields: readonly FieldRow[]) {
     version: v.version,
     bridgeVersion: v.bridge_version,
     outdated: v.bridge_version !== BRIDGE_VERSION,
-    archivedAliases: Object.entries(uses)
-      .filter(([, id]) => byId.get(id)?.archived_at != null)
-      .map(([a]) => a),
+    archivedAliases: archivedAliasesOf(uses, byId),
     undeclaredFieldCount: fields.filter((f) => f.archived_at === null && !declared.has(f.id)).length,
     updatedAt: v.updated_at,
   }
@@ -42,27 +47,26 @@ function checkUses(t: Tx, moduleId: number, uses: Uses) {
   const byId = new Map(fields.map((f) => [f.id, f]))
   const unknown = Object.values(uses).filter((id) => !byId.has(id))
   if (unknown.length > 0) {
-    const options = t.all(optionsOfModule(moduleId))
-    return t.refuse('unknown_field', {
-      unknown: unknown.map(String),
-      fields: fields.map((f) =>
-        fieldView(
-          f,
-          options.filter((o) => o.field_id === f.id),
-        ),
-      ),
-    }) // VW5
+    const options = optionsByField(t.all(optionsOfModule(moduleId)))
+    return t.refuse('unknown_field', { unknown: unknown.map(String), fields: fields.map((f) => fieldView(f, options.get(f.id) ?? [])) }) // VW5
   }
   if (Object.values(uses).some((id) => byId.get(id)?.type === 'relation')) return t.refuse('invalid_value') // VW6
   return null
 }
 
-/** ブリッジの読みの前の共通の判定(BR2〜BR4)。version = 親が開いたときのビューの version。宣言した有効なフィールドを別名で返す */
-function openView(t: Tx, viewId: number, version: number) {
-  const v = t.first(viewById(viewId))
+/** 枠とブリッジの読みの前の共通の判定(BR2〜BR4)。version = 親が開いたときのビューの version */
+function gate<V extends ViewSummaryRow>(t: Tx, v: V | null, version: number) {
   if (!v) return t.refuse('not_found') // BR2
   if (v.version !== version) return t.refuse('version_conflict') // BR3
   if (v.bridge_version !== BRIDGE_VERSION) return t.refuse('view_outdated') // BR4
+  return { ok: true, view: v } as const
+}
+
+/** ブリッジの読み: 判定(gate)を通したビューと、宣言した有効なフィールド(別名つき)。HTML は読まない */
+function openView(t: Tx, viewId: number, version: number) {
+  const g = gate(t, t.first(viewMetaById(viewId)), version)
+  if (!g.ok) return g
+  const v = g.view
   const fields = new Map(t.all(fieldsOfModule(v.module_id)).map((f) => [f.id, f]))
   const live = Object.entries(usesOf(v)).flatMap(([alias, id]) => {
     const f = fields.get(id)
@@ -73,7 +77,12 @@ function openView(t: Tx, viewId: number, version: number) {
 
 type Live = { alias: string; field: FieldRow }[]
 
-/** 値を別名で返す(宣言した有効なフィールドだけ。選択肢は id でなくラベル = BR6) */
+/** ブリッジのレコードの形(共通項目と、宣言した有効なフィールドの値を別名で) */
+function toBridgeRecord(r: { id: number; title: string; vals: string; created_at: string; updated_at: string }, tags: string[], live: Live, labels: ReadonlyMap<number, string>) {
+  return { id: r.id, title: r.title, tags, createdAt: r.created_at, updatedAt: r.updated_at, values: valuesOf(JSON.parse(r.vals) as Record<string, unknown>, live, labels) }
+}
+
+/** 値を別名で返す(宣言した有効なフィールドだけ。選択肢は id でなくラベル = BR7) */
 function valuesOf(vals: Record<string, unknown>, live: Live, optionLabels: ReadonlyMap<number, string>) {
   const out: Record<string, unknown> = {}
   for (const { alias, field } of live) {
@@ -114,7 +123,7 @@ function translate(root: unknown, sortField: string | undefined, resolve: (alias
   }
   const tree = walk(root, 'condition')
   let sort: string | undefined = sortField
-  if (sortField !== undefined && !['title', 'created_at', 'updated_at'].includes(sortField)) {
+  if (sortField !== undefined && !(SORT_COMMON_ITEMS as readonly string[]).includes(sortField)) {
     const target = resolve(sortField)
     if (target === undefined) issues.push({ path: 'sortField', reason: 'unknown_field' })
     sort = String(target?.id ?? 1)
@@ -122,12 +131,23 @@ function translate(root: unknown, sortField: string | undefined, resolve: (alias
   return { tree, sort, issues }
 }
 
+/** 履歴の一覧の 1 行の形 */
+const revisionSummaryOf = (r: { version: number; name: string; archived: number; bridge_version: number; via: 'screen' | 'mcp'; created_at: string }) => ({
+  version: r.version,
+  name: r.name,
+  archived: r.archived === 1,
+  bridgeVersion: r.bridge_version,
+  via: r.via,
+  createdAt: r.created_at,
+})
+
 export const viewRoutes = [
   route('GET /api/views', (c) =>
     ok(
       transactOk(c.get('db'), (t) => {
-        const fields = t.all(allFields())
-        return { views: t.all(allViews()).map((v) => summary(v, fields.filter((f) => f.module_id === v.module_id))) }
+        const byModule = new Map<number, FieldRow[]>()
+        for (const f of t.all(allFields())) byModule.set(f.module_id, [...(byModule.get(f.module_id) ?? []), f])
+        return { views: t.all(allViews()).map((v) => summary(v, byModule.get(v.module_id) ?? [])) }
       }),
     ),
   ),
@@ -140,23 +160,18 @@ export const viewRoutes = [
     }),
   ),
 
-  // 履歴の全体(管理の読み。古いビュー・廃止したビューも読める = 戻すと作り直しの入力)
+  // 履歴(管理の読み。古いビュー・廃止したビューも読める = 戻すと作り直しの入力)。一覧は HTML を含めず、1 つを読むと全体
   route('GET /api/views/:viewId/revisions', (c, { params }) =>
     transact(c.get('db'), (t) => {
-      if (!t.first(viewById(params.viewId))) return t.refuse('not_found')
-      return ok({
-        revisions: t.all(revisionsOfView(params.viewId)).map((r) => ({
-          version: r.version,
-          name: r.name,
-          archived: r.archived === 1,
-          intent: r.intent,
-          html: r.html,
-          uses: usesOf(r),
-          bridgeVersion: r.bridge_version,
-          via: r.via,
-          createdAt: r.created_at,
-        })),
-      })
+      if (!t.first(viewMetaById(params.viewId))) return t.refuse('not_found')
+      return ok({ revisions: t.all(revisionsOfView(params.viewId)).map(revisionSummaryOf) })
+    }),
+  ),
+  route('GET /api/views/:viewId/revisions/:version', (c, { params }) =>
+    transact(c.get('db'), (t) => {
+      const r = t.first(revisionOfView(params.viewId, params.version))
+      if (!r) return t.refuse('not_found')
+      return ok({ ...revisionSummaryOf(r), intent: r.intent, html: r.html, uses: usesOf(r) })
     }),
   ),
 
@@ -189,7 +204,7 @@ export const viewRoutes = [
         v.intent === body.intent &&
         v.html === body.html &&
         v.bridge_version === body.bridgeVersion &&
-        JSON.stringify(Object.entries(usesOf(v)).sort()) === JSON.stringify(Object.entries(body.uses).sort())
+        canonicalJson(usesOf(v)) === canonicalJson(body.uses)
       if (unchanged) return ok({ id: v.id, version: v.version }) // VW9
       const now = nowIso()
       const version = v.version + 1
@@ -203,9 +218,9 @@ export const viewRoutes = [
   // 枠: 前置き(WebRTC を消す)をビューの HTML の頭に足す。CSP は束ねの助け手が付ける(worker/http/define.ts)
   route('GET /api/views/:viewId/frame', (c, { params, query }) =>
     transact(c.get('db'), (t) => {
-      const o = openView(t, params.viewId, query.version)
-      if (!o.ok) return o
-      return ok(withPrelude(o.view.html)) // BR7
+      const g = gate(t, t.first(viewById(params.viewId)), query.version)
+      if (!g.ok) return g
+      return ok(withPrelude(g.view.html)) // BR7
     }),
   ),
 
@@ -215,19 +230,17 @@ export const viewRoutes = [
       if (!o.ok) return o
       const mod = t.first(moduleById(o.view.module_id))
       if (!mod) throw new Error('bridge: 起きない(ビューのモジュールは外部キーで守る)')
-      const options = t.all(optionsOfModule(o.view.module_id))
+      const options = optionsByField(t.all(optionsOfModule(o.view.module_id)))
       return ok({
         module: { label: mod.label },
         fields: o.live.map(({ alias, field }) => ({
           alias,
           label: field.label,
           type: field.type,
-          multiple: (JSON.parse(field.config) as { multiple?: boolean }).multiple === true,
-          options: options.filter((x) => x.field_id === field.id).map((x) => ({ label: x.label, archived: x.archived_at !== null })),
+          multiple: configOf(field).multiple === true,
+          options: (options.get(field.id) ?? []).map((x) => ({ label: x.label, archived: x.archived_at !== null })),
         })),
-        archivedAliases: Object.entries(usesOf(o.view))
-          .filter(([, id]) => o.fields.get(id)?.archived_at != null)
-          .map(([a]) => a),
+        archivedAliases: archivedAliasesOf(usesOf(o.view), o.fields),
       }) // BR7
     }),
   ),
@@ -241,12 +254,13 @@ export const viewRoutes = [
       const o = openView(t, params.viewId, body.version)
       if (!o.ok) return o
       const options = t.all(optionsOfModule(o.view.module_id))
+      const byField = optionsByField(options)
       const byAlias = new Map<string, Target>(
         o.live.map((l) => [
           l.alias,
           {
             id: l.field.id,
-            optionIds: l.field.type === 'enum' ? new Map(options.filter((x) => x.field_id === l.field.id && x.archived_at === null).map((x) => [x.label, x.id])) : null,
+            optionIds: l.field.type === 'enum' ? new Map((byField.get(l.field.id) ?? []).filter((x) => x.archived_at === null).map((x) => [x.label, x.id])) : null,
           },
         ]),
       )
@@ -264,14 +278,7 @@ export const viewRoutes = [
         records: page.map((id) => {
           const r = rows.get(id)
           if (!r) throw new Error('bridge: 起きない(同じ tx で読んだ id)')
-          return {
-            id: r.id,
-            title: r.title,
-            tags: JSON.parse(r.tags) as string[],
-            createdAt: r.created_at,
-            updatedAt: r.updated_at,
-            values: valuesOf(JSON.parse(r.vals) as Record<string, unknown>, o.live, labels),
-          }
+          return toBridgeRecord(r, JSON.parse(r.tags) as string[], o.live, labels)
         }),
       }) // BR7
     })
@@ -283,18 +290,12 @@ export const viewRoutes = [
       if (!o.ok) return o
       const rec = t.first(recordById(params.recordId))
       if (!rec || rec.deleted_at !== null || rec.module_id !== o.view.module_id) return t.refuse('not_found') // BR6
-      const [row] = t.all(bridgeRowsByIds([rec.id]))
-      if (!row) throw new Error('bridge: 起きない(同じ tx で読んだ id)')
+      const tags = t
+        .all(tagsOf(rec.id))
+        .map((x) => x.name)
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       const labels = new Map(t.all(optionsOfModule(o.view.module_id)).map((x) => [x.id, x.label]))
-      return ok({
-        id: rec.id,
-        title: rec.title,
-        body: rec.body,
-        tags: JSON.parse(row.tags) as string[],
-        createdAt: rec.created_at,
-        updatedAt: rec.updated_at,
-        values: valuesOf(JSON.parse(rec.vals) as Record<string, unknown>, o.live, labels),
-      }) // BR7
+      return ok({ ...toBridgeRecord(rec, tags, o.live, labels), body: rec.body }) // BR7
     }),
   ),
 ]

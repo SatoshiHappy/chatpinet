@@ -6,7 +6,7 @@ import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
 import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
 import { revisionSnapshot } from './snapshot'
-import { bridgeDefinition, bridgeQuery, bridgeQueryBody, bridgeQueryResponse, bridgeRecord, bridgeVersionOf, uses, VIEW_HTML_MAX, VIEW_INTENT_MAX, viewName } from './bridge'
+import { bridgeDefinition, bridgeQuery, FRAME_CSP, bridgeQueryBody, bridgeQueryResponse, bridgeRecord, bridgeVersionOf, uses, VIEW_HTML_MAX, VIEW_INTENT_MAX, viewName } from './bridge'
 
 const id = z.number().int().positive()
 const iso = z.string()
@@ -300,23 +300,15 @@ export const shapes = {
 }
 
 /** 成功の応答の種類。json = 体を schema に通す / jsonRpc = 形は MCP の SDK が決める */
-type ResponseSpec = { kind: 'json'; schema: z.ZodType; status: 200 | 201 } | { kind: 'html' } | { kind: 'jsonRpc' }
+type ResponseSpec = { kind: 'json'; schema: z.ZodType; status: 200 | 201 } | { kind: 'html'; headers: Record<string, string> } | { kind: 'jsonRpc' }
 type Contract = { query?: z.ZodType; body?: z.ZodType; response: ResponseSpec }
 
 const json = <S extends z.ZodType>(schema: S, status: 200 | 201 = 200) => ({ kind: 'json', schema, status }) as const
 const viewDetail = shapes.viewSummary.extend({ intent: z.string(), html: z.string(), uses })
-/** ビューの履歴の 1 行(その時点の全体。戻すはこの内容で PUT する = データモデル §2 の 18) */
-const viewRevision = z.strictObject({
-  version: z.number().int(),
-  name: z.string(),
-  archived: z.boolean(),
-  intent: z.string(),
-  html: z.string(),
-  uses,
-  bridgeVersion: z.number().int(),
-  via: z.enum(['screen', 'mcp']),
-  createdAt: iso,
-})
+/** ビューの履歴の一覧の 1 行(HTML を含めない) */
+const viewRevisionSummary = z.strictObject({ version: z.number().int(), name: z.string(), archived: z.boolean(), bridgeVersion: z.number().int(), via: z.enum(['screen', 'mcp']), createdAt: iso })
+/** ビューの履歴の 1 つ(その時点の全体。戻すはこの内容で PUT する = データモデル §2 の 18) */
+const viewRevision = viewRevisionSummary.extend({ intent: z.string(), html: z.string(), uses })
 
 export const contracts = {
   'GET /api/me': {
@@ -380,8 +372,9 @@ export const contracts = {
   'GET /api/views/:viewId': { response: json(viewDetail) },
   'POST /api/modules/:moduleId/views': { body: shapes.newView, response: json(written, 201) },
   'PUT /api/views/:viewId': { body: shapes.replaceView, response: json(written) },
-  'GET /api/views/:viewId/revisions': { response: json(z.strictObject({ revisions: z.array(viewRevision) })) },
-  'GET /api/views/:viewId/frame': { query: bridgeQuery, response: { kind: 'html' } },
+  'GET /api/views/:viewId/revisions': { response: json(z.strictObject({ revisions: z.array(viewRevisionSummary) })) },
+  'GET /api/views/:viewId/revisions/:version': { response: json(viewRevision) },
+  'GET /api/views/:viewId/frame': { query: bridgeQuery, response: { kind: 'html', headers: { 'content-security-policy': FRAME_CSP } } },
   'GET /api/views/:viewId/bridge/definition': { query: bridgeQuery, response: json(bridgeDefinition) },
   'POST /api/views/:viewId/bridge/query': { body: bridgeQueryBody, response: json(bridgeQueryResponse) },
   'GET /api/views/:viewId/bridge/records/:recordId': { query: bridgeQuery, response: json(bridgeRecord) },

@@ -31,6 +31,13 @@ export function registerViewTools(server: McpServer, call: Call) {
     if (v) return v
     refuse('unknown_view', { views: inModule.map((x) => x.name) }, 'views の name から選び直す(list_views)')
   }
+  /** 履歴の 1 つ(無い version は、ある version の一覧を付けて断る) */
+  async function revisionOf(defs: Defs, viewId: number, version: number) {
+    const res = await call(pathOf('GET /api/views/:viewId/revisions/:version', { viewId, version }))
+    if (res.status !== 404) return okBody<Res<'GET /api/views/:viewId/revisions/:version'>>(defs, res)
+    const revs = okBody<Res<'GET /api/views/:viewId/revisions'>>(defs, await call(pathOf('GET /api/views/:viewId/revisions', { viewId }))).revisions
+    refuse('not_found', { versions: revs.map((x) => x.version) }, 'versions から選び直す')
+  }
   /** 別名 → フィールドの name を、別名 → フィールドの id に直す(MN4 = 廃止を含む。無い名前は全部まとめて断る) */
   const usesToIds = (defs: Defs, m: Mod, uses: Record<string, string>) => {
     const byName = new Map(m.fields.map((f) => [f.name, f.id]))
@@ -85,9 +92,7 @@ export function registerViewTools(server: McpServer, call: Call) {
         const d = okBody<Res<'GET /api/views/:viewId'>>(defs, await call(pathOf('GET /api/views/:viewId', { viewId: v.id })))
         return { name: d.name, archived: d.archived, version: d.version, bridgeVersion: d.bridgeVersion, outdated: d.outdated, intent: d.intent, html: d.html, uses: usesToNames(defs, d.uses) }
       }
-      const revs = okBody<Res<'GET /api/views/:viewId/revisions'>>(defs, await call(pathOf('GET /api/views/:viewId/revisions', { viewId: v.id }))).revisions
-      const r = revs.find((x) => x.version === version)
-      if (!r) refuse('not_found', { versions: revs.map((x) => x.version) }, 'versions から選び直す')
+      const r = await revisionOf(defs, v.id, version)
       return { name: r.name, archived: r.archived, version: r.version, currentVersion: v.version, bridgeVersion: r.bridgeVersion, intent: r.intent, html: r.html, uses: usesToNames(defs, r.uses), via: r.via, createdAt: r.createdAt }
     }),
   )
@@ -147,9 +152,7 @@ export function registerViewTools(server: McpServer, call: Call) {
       if (restoreVersion !== undefined && given.length > 0) refuse('invalid_arguments', { arguments: given }, 'restoreVersion はほかの引数と一緒に使えない')
       let next: { name: string; intent: string; html: string; uses: Record<string, number>; bridgeVersion: number; archived: boolean }
       if (restoreVersion !== undefined) {
-        const revs = okBody<Res<'GET /api/views/:viewId/revisions'>>(defs, await call(pathOf('GET /api/views/:viewId/revisions', { viewId: v.id }))).revisions
-        const r = revs.find((x) => x.version === restoreVersion)
-        if (!r) refuse('not_found', { versions: revs.map((x) => x.version) }, 'versions から選び直す')
+        const r = await revisionOf(defs, v.id, restoreVersion)
         next = { name: r.name, intent: r.intent, html: r.html, uses: r.uses, bridgeVersion: r.bridgeVersion, archived: r.archived }
       } else {
         const d = okBody<Res<'GET /api/views/:viewId'>>(defs, await call(pathOf('GET /api/views/:viewId', { viewId: v.id })))

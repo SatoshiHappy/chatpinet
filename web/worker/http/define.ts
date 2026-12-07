@@ -3,14 +3,13 @@
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import { contracts, type ContractKey, type Res } from '../../shared/contracts'
-import { FRAME_CSP } from '../../shared/contracts/bridge'
 import { splitKey, type Params } from '../../shared/contracts/paths'
 import { ERROR_STATUS, type ErrorCode } from '../../shared/errors'
 import type { AppEnv } from '../types'
 
 type C = typeof contracts
 type JsonKey = { [K in ContractKey]: C[K]['response'] extends { kind: 'json' } ? K : never }[ContractKey]
-/** HTML を返す鍵(ビューの枠だけ。応答に枠の CSP を付ける = 基盤 §13) */
+/** HTML を返す鍵(応答のヘッダーは契約の headers) */
 type HtmlKey = { [K in ContractKey]: C[K]['response'] extends { kind: 'html' } ? K : never }[ContractKey]
 type BodyOut<K extends ContractKey> = C[K] extends { body: infer S extends z.ZodType } ? z.output<S> : undefined
 type QueryOut<K extends ContractKey> = C[K] extends { query: infer S extends z.ZodType } ? z.output<S> : undefined
@@ -72,7 +71,7 @@ export function mount(app: Hono<AppEnv>, defs: readonly RouteDef[]) {
       if (!read.ok) return errorResponse(c, read.error, read.detail)
       const out = await def.handler(c, read.input as never)
       if (!out.ok) return errorResponse(c, out.error, out.detail)
-      if (spec.kind === 'html') return c.body(out.value as string, 200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': FRAME_CSP })
+      if (spec.kind === 'html') return c.body(out.value as string, 200, { 'content-type': 'text/html; charset=utf-8', ...spec.headers })
       return c.json(out.value, spec.status)
     })
   }

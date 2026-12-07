@@ -95,6 +95,7 @@ describe('契約', () => {
     await request('/api/views')
     await request(`/api/views/${view.id}`)
     await request(`/api/views/${view.id}/revisions`)
+    await request(`/api/views/${view.id}/revisions/1`)
     await request(`/api/views/${view.id}/frame?version=2`)
     await request(`/api/views/${view.id}/bridge/definition?version=2`)
     await request(`/api/views/${view.id}/bridge/query`, json('POST', { version: 2, condition: { op: 'and', children: [] } }))

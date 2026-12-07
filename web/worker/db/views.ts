@@ -23,6 +23,8 @@ const JOIN = 'FROM saved_view v JOIN saved_view_revision r ON r.view_id = v.id A
 /** 一覧(HTML を読まない)。並びはモジュールと名前 */
 export const allViews = read(`SELECT ${SUMMARY_COLS} ${JOIN} ORDER BY v.module_id, v.name, v.id`, summaryRow)
 export const viewById = read(`SELECT ${SUMMARY_COLS}, r.intent, r.html ${JOIN} WHERE v.id = ?`, detailRow, (id: number) => [id])
+/** HTML と意図を読まない 1 件(ブリッジの読みは HTML が要らない。HTML は 30 万字まで) */
+export const viewMetaById = read(`SELECT ${SUMMARY_COLS} ${JOIN} WHERE v.id = ?`, summaryRow, (id: number) => [id])
 export const viewByName = read('SELECT id FROM saved_view WHERE module_id = ? AND name = ?', z.strictObject({ id: z.number() }), (moduleId: number, name: string) => [
   moduleId,
   name,
@@ -60,21 +62,22 @@ VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)`,
   (r: ViewRevision, now: string) => [r.viewId, r.version, r.name, r.archived ? 1 : 0, r.intent, r.html, JSON.stringify(r.uses), r.bridgeVersion, r.userId, r.via, r.client, now],
 )
 
-/** 履歴の全体(古い順) */
-export const revisionsOfView = read(
-  'SELECT version, name, archived, intent, html, uses, bridge_version, via, created_at FROM saved_view_revision WHERE view_id = ? ORDER BY version',
-  z.strictObject({
-    version: z.number(),
-    name: z.string(),
-    archived: z.number(),
-    intent: z.string(),
-    html: z.string(),
-    uses: z.string(),
-    bridge_version: z.number(),
-    via: z.enum(['screen', 'mcp']),
-    created_at: z.string(),
-  }),
-  (viewId: number) => [viewId],
+const revisionSummaryRow = z.strictObject({
+  version: z.number(),
+  name: z.string(),
+  archived: z.number(),
+  bridge_version: z.number(),
+  via: z.enum(['screen', 'mcp']),
+  created_at: z.string(),
+})
+const REVISION_SUMMARY_COLS = 'version, name, archived, bridge_version, via, created_at'
+/** 履歴の一覧(古い順。HTML を読まない) */
+export const revisionsOfView = read(`SELECT ${REVISION_SUMMARY_COLS} FROM saved_view_revision WHERE view_id = ? ORDER BY version`, revisionSummaryRow, (viewId: number) => [viewId])
+/** 履歴の 1 つ(全体) */
+export const revisionOfView = read(
+  `SELECT ${REVISION_SUMMARY_COLS}, intent, html, uses FROM saved_view_revision WHERE view_id = ? AND version = ?`,
+  revisionSummaryRow.extend({ intent: z.string(), html: z.string(), uses: z.string() }),
+  (viewId: number, version: number) => [viewId, version],
 )
 
 /** ブリッジが返すレコードの行(テーブル BR の BR7)。タグの名前は 1 つの文で名前の順に集める */
