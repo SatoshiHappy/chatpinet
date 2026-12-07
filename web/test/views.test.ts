@@ -102,11 +102,16 @@ describe('テーブル VW ビューを書く', () => {
     const revs = await dbAll('SELECT version, via, bridge_version FROM saved_view_revision WHERE view_id = ?', made.id)
     expect(revs).toEqual([{ version: 1, via: 'screen', bridge_version: BRIDGE_VERSION }])
   })
-  // DO は制約に反した tx を巻き戻し、その旨を記録に出す(uncaught exception の行が出るのは、この行の期待どおりの動き)
+  // DO は制約に反した tx を巻き戻し、その旨を記録に出す(uncaught exception の行が出るのは、この行の期待どおりの動き)。
+  // 起きない状態は API で作れないので、表を直に書いて制約が断ることを確かめる
   it('VW7 起きない: 今の version の履歴の行が無いビュー(複合の外部キーが tx の終わりに断る)', async () => {
     const s = await setup('vw7fk')
     const made = (await (await newView(s.moduleId, {})).json()) as { id: number }
-    await expect(dbAll('UPDATE saved_view SET version = 2 WHERE id = ?', made.id)).rejects.toThrow(/FOREIGN KEY/)
+    const e = await dbAll('UPDATE saved_view SET version = 2 WHERE id = ?', made.id).then(
+      () => null,
+      (x: unknown) => x,
+    )
+    expect(String(e)).toMatch(/FOREIGN KEY/)
   })
   it('VW8 直す: 内容(廃止・bridgeVersion を含む)が違えば version + 1・履歴の行(廃止したビューも直せる。廃止は一覧の archived に出る。履歴に名前と廃止が残る)', async () => {
     const s = await setup('vw8')
@@ -153,7 +158,9 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
   it('BR1 問い合わせ・体が契約に合わなければ 400(version が無い = invalid_query・条件木の形が崩れている = invalid_body)', async () => {
     const s = await setup('br1')
     const v = (await (await newView(s.moduleId, { uses: { memo: s.memo } })).json()) as { id: number }
-    for (const body of [{ condition: { op: 'xor', children: [] } }, { condition: { op: 'and', children: [{ op: 'eq', field: 'memo' }] } }, { limit: 0 }, { version: undefined }]) {
+    let deep: unknown = { op: 'and', children: [] }
+    for (let i = 0; i < 20; i += 1) deep = { op: 'and', children: [deep] }
+    for (const body of [{ condition: { op: 'xor', children: [] } }, { condition: { op: 'and', children: [{ op: 'eq', field: 'memo' }] } }, { limit: 0 }, { version: undefined }, { condition: deep }]) {
       const res = await query(v.id, body)
       expect(res.status, JSON.stringify(body)).toBe(400)
       expect(await errorOf(res)).toBe('invalid_body')
@@ -183,6 +190,7 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
   it('BR4 ビューの bridge_version が今と違えば 409 view_outdated(廃止したビューでも同じ。一覧は outdated。管理の読みは読める)', async () => {
     const s = await setup('br4')
     const v = (await (await newView(s.moduleId, {})).json()) as { id: number }
+    // 今の BRIDGE_VERSION より新しい値は API が断る(VW1)ので、表を直に書いて古い・違うバージョンのビューを作る
     await dbAll('UPDATE saved_view_revision SET bridge_version = ? WHERE view_id = ?', BRIDGE_VERSION + 1, v.id)
     for (const p of paths(v.id, s.recordId)) {
       const res = await request(p)
@@ -202,6 +210,9 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     expect(await errorOf(await query(v.id, leaf('nope')))).toBe('invalid_condition')
     expect(await errorOf(await query(v.id, { sortField: 'nope' }))).toBe('invalid_condition')
     expect(await errorOf(await query(v.id, leaf('stage', 'nope')))).toBe('invalid_condition')
+    // 別名でなくフィールドの id を直に送る・選択肢の id を直に送る(宣言と廃止の断りを抜けない)
+    expect(await errorOf(await query(v.id, { condition: { op: 'and', children: [{ op: 'eq', field: s.link, value: 1 }] } }))).toBe('invalid_condition')
+    expect(await errorOf(await query(v.id, leaf('stage', s.optionA)))).toBe('invalid_condition')
     expect(await errorOf(await query(v.id, { condition: { op: 'and', children: [{ op: 'gt', field: 'stage', value: 'a' }] } }))).toBe('invalid_condition')
     await request(`/api/options/${s.optionB}`, json('PATCH', { archived: true }))
     expect(await errorOf(await query(v.id, leaf('stage', 'b')))).toBe('invalid_condition')
@@ -212,7 +223,7 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     const s = await setup('br6')
     const v = (await (await newView(s.moduleId, {})).json()) as { id: number }
     expect((await request(`/api/views/${v.id}/bridge/records/999999?version=1`)).status).toBe(404)
-    const other = await addModule('br5_other')
+    const other = await addModule('br6_other')
     const elsewhere = (await (await request(`/api/modules/${other.moduleId}/records`, json('POST', { title: 'よそ', vals: {} }))).json()) as { id: number }
     expect((await request(`/api/views/${v.id}/bridge/records/${elsewhere.id}?version=1`)).status).toBe(404)
     await request(`/api/records/${s.recordId}`, json('DELETE', { baseVersion: 1 }))
@@ -226,8 +237,9 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     expect(frame.headers.get('content-type')).toContain('text/html')
     expect(frame.headers.get('content-security-policy')).toBe(FRAME_CSP)
     const html = await frame.text()
-    expect(html.startsWith('<script>')).toBe(true)
-    expect(html.endsWith(HTML)).toBe(true)
+    // 前置きは doctype の後(quirks モードにしない)
+    expect(html.startsWith('<!doctype html><script>')).toBe(true)
+    expect(html.endsWith('<p>view</p>')).toBe(true)
     const def = (await (await request(`/api/views/${v.id}/bridge/definition?version=1`)).json()) as { fields: { alias: string; multiple: boolean; options: { label: string }[] }[] }
     expect(def.fields.map((f) => [f.alias, f.multiple])).toEqual([['stage', false]])
     expect(def.fields[0]?.options.map((o) => o.label)).toEqual(['a', 'b'])

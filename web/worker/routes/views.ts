@@ -1,6 +1,6 @@
 // ビュー(基盤 §13・データモデル §2 の 18)。書く = テーブル VW、枠とブリッジの読み = テーブル BR
-import { BRIDGE_VERSION, FRAME_PRELUDE } from '../../shared/contracts/bridge'
-import { condition as conditionShape, CONDITION_COMMON_ITEMS, type ConditionGroup } from '../../shared/contracts/condition'
+import { BRIDGE_VERSION, withPrelude } from '../../shared/contracts/bridge'
+import { condition as conditionShape, CONDITION_COMMON_ITEMS, withinConditionLimits, type ConditionGroup } from '../../shared/contracts/condition'
 import { nowIso } from '../../shared/dates'
 import { refuse, route } from '../http/define'
 import { actorOf } from '../http/via'
@@ -15,7 +15,7 @@ type FieldRow = ReturnType<typeof fieldsOfModule>['schema']['_zod']['output']
 type Uses = Record<string, number>
 const usesOf = (row: { uses: string }) => JSON.parse(row.uses) as Uses
 
-/** 一覧と 1 件の共通の形(outdated・archivedAliases・hiddenFieldCount = 契約の viewSummary の説明) */
+/** 一覧と 1 件の共通の形(outdated・archivedAliases・undeclaredFieldCount = 契約の viewSummary の説明) */
 function summary(v: ViewSummaryRow, fields: readonly FieldRow[]) {
   const uses = usesOf(v)
   const byId = new Map(fields.map((f) => [f.id, f]))
@@ -96,15 +96,17 @@ function translate(root: unknown, sortField: string | undefined, resolve: (alias
     const out: Record<string, unknown> = {}
     let target: Target | undefined
     for (const [k, v] of Object.entries(n)) {
-      if (k === 'field' && typeof v === 'string' && !(CONDITION_COMMON_ITEMS as readonly string[]).includes(v)) {
-        target = resolve(v)
+      if (k === 'field' && !(CONDITION_COMMON_ITEMS as readonly string[]).includes(v as string)) {
+        // ビューは別名だけで指す(フィールドの id を直に送ると宣言の外を読めるので断る)
+        target = typeof v === 'string' ? resolve(v) : undefined
         if (target === undefined) issues.push({ path: `${path}.field`, reason: 'unknown_field' })
         out[k] = target?.id ?? 1
       } else out[k] = k === 'children' ? walk(v, `${path}.children`) : v
     }
     // 選択肢の値はラベルで受ける(読みと同じ形で往復する)
-    if (target?.optionIds && typeof out.value === 'string') {
-      const id = target.optionIds.get(out.value)
+    if (target?.optionIds && 'value' in out) {
+      // 選択肢の id を直に送ると廃止した選択肢の断りを抜けるので、ラベルだけを受ける
+      const id = typeof out.value === 'string' ? target.optionIds.get(out.value) : undefined
       if (id === undefined) issues.push({ path: `${path}.value`, reason: 'invalid_value' })
       out.value = id ?? 1
     }
@@ -203,7 +205,7 @@ export const viewRoutes = [
     transact(c.get('db'), (t) => {
       const o = openView(t, params.viewId, query.version)
       if (!o.ok) return o
-      return ok(FRAME_PRELUDE + o.view.html) // BR7
+      return ok(withPrelude(o.view.html)) // BR7
     }),
   ),
 
@@ -231,7 +233,8 @@ export const viewRoutes = [
   ),
 
   route('POST /api/views/:viewId/bridge/query', (c, { params, body }) => {
-    // BR1: 形だけを先に見る(別名をどれも仮の id 1 にして、条件木の契約に通す)
+    // BR1: 形だけを先に見る(深さと節の数の上限を先に見てから、別名をどれも仮の id 1 にして、条件木の契約に通す)
+    if (!withinConditionLimits(body.condition)) return refuse('invalid_body', [{ path: 'condition', message: '条件木の深さか節の数が上限を超える' }])
     const shapeOnly = translate(body.condition, body.sortField, () => ({ id: 1, optionIds: null }))
     if (!conditionShape.safeParse(shapeOnly.tree).success) return refuse('invalid_body', [{ path: 'condition', message: '条件木の形が契約に合わない' }])
     return transact(c.get('db'), (t) => {

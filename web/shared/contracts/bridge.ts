@@ -65,7 +65,7 @@ const bridgeRecordBase = { id: z.number().int().positive(), title: z.string(), t
 export const bridgeRecord = z.strictObject({ ...bridgeRecordBase, body: z.string() })
 export const bridgeQueryResponse = z.strictObject({ total: z.number().int(), records: z.array(z.strictObject(bridgeRecordBase)) })
 
-/** 枠の応答の CSP(試作 = docs の work/2026120801_実行時のビュー/outputs/試作_ビューの隔離.md)。webrtc はこの WebKit が知らない指示なので、前置きの script でも消す */
+/** 枠の応答の CSP(基盤 §13。試作で WebKit の持ち出しの経路を確かめた)。webrtc はこの WebKit が知らない指示なので、前置きの script でも消す */
 export const FRAME_CSP = [
   'sandbox allow-scripts',
   "default-src 'none'",
@@ -85,6 +85,15 @@ export const FRAME_CSP = [
   "webrtc 'block'",
 ].join('; ')
 
-/** 枠の HTML の頭に足す前置き(ビューより先に走る)。WebRTC の入口を消す(CSP で塞げないため = 基盤 §13 の代償) */
+/**
+ * 枠の HTML の頭に足す前置き(ビューより先に走る)。WebRTC の入口を消す(CSP で塞げないため = 基盤 §13 の代償)。
+ * 子の iframe から新しい window の入口を取り直せないよう、iframe の contentWindow・contentDocument も読めなくする(frame-src 'none' と重ねる)
+ */
 export const FRAME_PRELUDE =
-  "<script>for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCDataChannel']) { try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }) } catch (e) {} }</script>"
+  "<script>for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCDataChannel']) { try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }) } catch (e) {} } for (const k of ['contentWindow', 'contentDocument']) { try { Object.defineProperty(HTMLIFrameElement.prototype, k, { get() { return null }, configurable: false }) } catch (e) {} }</script>"
+
+/** 前置きを置く: doctype があればその後(前に置くと doctype が効かず quirks モードで描かれる) */
+export function withPrelude(html: string): string {
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html)
+  return doctype ? doctype[0] + FRAME_PRELUDE + html.slice(doctype[0].length) : FRAME_PRELUDE + html
+}

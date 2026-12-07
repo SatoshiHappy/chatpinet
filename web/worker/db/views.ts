@@ -77,10 +77,10 @@ export const revisionsOfView = read(
   (viewId: number) => [viewId],
 )
 
-/** ブリッジが返すレコードの行(テーブル BR の BR7)。タグの名前は 1 つの文で集める */
+/** ブリッジが返すレコードの行(テーブル BR の BR7)。タグの名前は 1 つの文で名前の順に集める */
 export const bridgeRowsByIds = read(
   `SELECT r.id, r.title, r.vals, r.created_at, r.updated_at,
-  (SELECT json_group_array(t.name) FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = r.id) AS tags
+  (SELECT json_group_array(name) FROM (SELECT t.name FROM record_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.record_id = r.id ORDER BY t.name)) AS tags
 FROM record r WHERE r.id IN (SELECT value FROM json_each(?))`,
   z.strictObject({ id: z.number(), title: z.string(), vals: z.string(), created_at: z.string(), updated_at: z.string(), tags: z.string() }),
   (ids: number[]) => [JSON.stringify(ids)],
