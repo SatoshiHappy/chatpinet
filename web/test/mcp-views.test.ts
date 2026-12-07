@@ -84,5 +84,14 @@ describe('ビューのツール', () => {
     expect(await ok('update_view', { module: 'mcpv_restore', view: 'board', baseVersion: 2, restoreVersion: 1 })).toEqual({ view: 'board', version: 3 })
     expect(await ok<View>('get_view', { module: 'mcpv_restore', view: 'board' })).toMatchObject({ version: 3, html: '<p>1</p>', archived: false })
     expect(await ok<View>('get_view', { module: 'mcpv_restore', view: 'board', version: 2 })).toMatchObject({ html: '<p>2</p>', archived: true })
+    // 無い履歴のバージョンは、ある version の一覧を付けて not_found
+    for (const [tool, args] of [
+      ['get_view', { module: 'mcpv_restore', view: 'board', version: 9 }],
+      ['update_view', { module: 'mcpv_restore', view: 'board', baseVersion: 3, restoreVersion: 9 }],
+    ] as const) {
+      const r = await refused(tool, args)
+      expect(r.error, tool).toBe('not_found')
+      expect((r.detail as { versions: number[] }).versions, tool).toEqual([1, 2, 3])
+    }
   })
 })

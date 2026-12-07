@@ -6,9 +6,9 @@ import { nowIso } from '../../shared/dates'
 import { refuse, route } from '../http/define'
 import { actorOf } from '../http/via'
 import { allFields, fieldsOfModule, moduleById, optionsOfModule } from '../db/modules'
-import { recordById, tagsOf } from '../db/records'
+import { recordById } from '../db/records'
 import { ok, transact, transactOk, type Tx } from '../db/run'
-import { allViews, bridgeRowsByIds, insertView, insertViewRevision, revisionOfView, revisionsOfView, updateView, viewById, viewByName, viewMetaById, type ViewSummaryRow } from '../db/views'
+import { allViews, bridgeRowsByIds, type BridgeRow, insertView, insertViewRevision, revisionOfView, revisionsOfView, updateView, viewById, viewByName, viewMetaById, type ViewSummaryRow } from '../db/views'
 import { conditionIssues, loadContext, runQuery, type ConditionIssue } from '../services/condition'
 import { configOf, fieldView, optionsByField } from '../services/fields'
 
@@ -78,8 +78,8 @@ function openView(t: Tx, viewId: number, version: number) {
 type Live = { alias: string; field: FieldRow }[]
 
 /** ブリッジのレコードの形(共通項目と、宣言した有効なフィールドの値を別名で) */
-function toBridgeRecord(r: { id: number; title: string; vals: string; created_at: string; updated_at: string }, tags: string[], live: Live, labels: ReadonlyMap<number, string>) {
-  return { id: r.id, title: r.title, tags, createdAt: r.created_at, updatedAt: r.updated_at, values: valuesOf(JSON.parse(r.vals) as Record<string, unknown>, live, labels) }
+function toBridgeRecord(r: BridgeRow, live: Live, labels: ReadonlyMap<number, string>) {
+  return { id: r.id, title: r.title, tags: JSON.parse(r.tags) as string[], createdAt: r.created_at, updatedAt: r.updated_at, values: valuesOf(JSON.parse(r.vals) as Record<string, unknown>, live, labels) }
 }
 
 /** 値を別名で返す(宣言した有効なフィールドだけ。選択肢は id でなくラベル = BR7) */
@@ -215,7 +215,7 @@ export const viewRoutes = [
     }),
   ),
 
-  // 枠: 前置き(WebRTC を消す)をビューの HTML の頭に足す。CSP は束ねの助け手が付ける(worker/http/define.ts)
+  // 枠: 前置き(WebRTC を消す)をビューの HTML の頭に足す。CSP は契約の headers(GET /api/views/:viewId/frame)
   route('GET /api/views/:viewId/frame', (c, { params, query }) =>
     transact(c.get('db'), (t) => {
       const g = gate(t, t.first(viewById(params.viewId)), query.version)
@@ -278,7 +278,7 @@ export const viewRoutes = [
         records: page.map((id) => {
           const r = rows.get(id)
           if (!r) throw new Error('bridge: 起きない(同じ tx で読んだ id)')
-          return toBridgeRecord(r, JSON.parse(r.tags) as string[], o.live, labels)
+          return toBridgeRecord(r, o.live, labels)
         }),
       }) // BR7
     })
@@ -290,12 +290,10 @@ export const viewRoutes = [
       if (!o.ok) return o
       const rec = t.first(recordById(params.recordId))
       if (!rec || rec.deleted_at !== null || rec.module_id !== o.view.module_id) return t.refuse('not_found') // BR6
-      const tags = t
-        .all(tagsOf(rec.id))
-        .map((x) => x.name)
-        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      const [row] = t.all(bridgeRowsByIds([rec.id]))
+      if (!row) throw new Error('bridge: 起きない(同じ tx で読んだ id)')
       const labels = new Map(t.all(optionsOfModule(o.view.module_id)).map((x) => [x.id, x.label]))
-      return ok({ ...toBridgeRecord(rec, tags, o.live, labels), body: rec.body }) // BR7
+      return ok({ ...toBridgeRecord(row, o.live, labels), body: rec.body }) // BR7
     }),
   ),
 ]
