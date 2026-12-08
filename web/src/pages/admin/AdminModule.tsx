@@ -1,4 +1,5 @@
 // 管理の画面: 1 つのモジュールの定義(モジュールを直す・廃止と、廃止をやめる・ブロック・フィールドの一覧と並べ替え)
+import { Layers, LayoutGrid, List } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
@@ -60,7 +61,7 @@ function ModuleForm({ module: m }: { module: ModuleDef }) {
     submit({ label, name, description, category })
   }
   return (
-    <Section title="モジュール">
+    <Section title="モジュール" icon={LayoutGrid} color="blue">
       <form onSubmit={onSubmit} aria-label="モジュール">
         <fieldset className="plain" disabled={save.isPending}>
           <div className="field">
@@ -90,7 +91,7 @@ function Fields({ module: m }: { module: ModuleDef }) {
   const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/fields/:fieldId', { params: { fieldId: id }, body: { sortOrder } }))
   const blockName = new Map(m.blocks.map((b) => [b.id, b.name]))
   return (
-    <Section title="フィールド">
+    <Section title="フィールド" icon={List} color="purple">
       {m.fields.length === 0 ? (
         <p className="empty">フィールドがまだありません。</p>
       ) : (
@@ -126,7 +127,7 @@ function Fields({ module: m }: { module: ModuleDef }) {
 function Blocks({ module: m }: { module: ModuleDef }) {
   const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/blocks/:blockId', { params: { blockId: id }, body: { sortOrder } }))
   return (
-    <Section title="ブロック">
+    <Section title="ブロック" icon={Layers} color="teal">
       {m.blocks.length > 0 && (
         <ul className="list admin-list" aria-label="ブロック">
           {m.blocks.map((b, i, all) => (

@@ -3,7 +3,7 @@
 // 選んでいなければメニューの順の先頭(上限の数)を出し、初めて変えたときにその並びを選んだものとして保存する。空の一覧 = 選んでいない なので、
 // 最後の 1 つは外せない(既定に戻すのは「選ぶのをやめる」)。廃止・非表示のモジュールは並びに出ないので送り返さない(非表示から戻しても戻らない)。
 // 動かした・足した・外した後は、押したボタン(押せなくなれば隣のボタン)に焦点を戻し、結果を 1 回だけ読み上げる(modern-web-guidance の dynamic-sort)
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, List, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Res } from '../../../shared/contracts'
 import { TAB_MODULES_MAX } from '../../../shared/module-looks'
@@ -13,6 +13,7 @@ import { moveTo } from '../../lib/home'
 import { tabChoices } from '../../lib/tabs'
 import { useUserListSave } from '../../lib/user-settings'
 import { Button } from '../ui/button'
+import { HeadingTile } from './HeadingTile'
 import { ModuleMark } from './ModuleMark'
 
 type Module = Res<'GET /api/modules'>['modules'][number]
@@ -53,6 +54,7 @@ export function BottomMenuPicker({ userId, hiddenIds, tabIds, modules }: { userI
   return (
     <section ref={section} aria-labelledby="bottom-menu-title" className="mb-6">
       <h2 id="bottom-menu-title" tabIndex={-1} className="mt-4 mb-0.5 text-head font-bold outline-none">
+        <HeadingTile icon={List} color="purple" />
         画面下部のメニュー
       </h2>
       <p className="mt-0 mb-2 text-label text-muted-foreground">

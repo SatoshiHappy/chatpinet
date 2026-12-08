@@ -1,4 +1,5 @@
 // 管理の画面: フィールドを足す(型と config は後から変えられないので、ここでだけ選ぶ = データモデル §2 の 8)
+import { LayoutGrid } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
@@ -61,7 +62,7 @@ function NewFieldForm({ module: m, modules }: { module: ModuleDef; modules: read
 
   return (
     <Screen title="フィールドを足す" back={back}>
-      <Section title={m.label}>
+      <Section title={m.label} icon={LayoutGrid} color="blue">
         <form onSubmit={onSubmit} aria-label="フィールドを足す">
           <div className="field">
             <label htmlFor="field-label">表示名</label>

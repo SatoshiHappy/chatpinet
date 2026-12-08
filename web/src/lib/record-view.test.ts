@@ -109,7 +109,7 @@ describe('表 RF レコードの項目の出し方(fieldCell)', () => {
 
 describe('表 RG レコードの箱の頭', () => {
   it('RG1 題は 20 の太字で、モジュールの色の蛍光ペンを字の下 4 分の 1 に引く(styles.css の .rec-title)', () => {
-    expect(css).toMatch(/\.rec-title \{[^}]*font-size: var\(--size-title\);[^}]*font-weight: 800;/)
+    expect(css).toMatch(/\.rec-title \{[^}]*font-size: var\(--size-title\);[^}]*font-weight: 700;/)
     expect(css).toContain('.rec-title > span { padding-inline: 2px; background: linear-gradient(transparent 75%, var(--mc-bg) 75%); }')
     expect(css).toMatch(/--size-title: 20px;/)
   })

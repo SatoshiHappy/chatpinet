@@ -1,4 +1,5 @@
 // 管理の画面: モジュールの一覧(廃止を含む = テーブル VS の VS1・VS2)・並べ替え・足す
+import { LayoutGrid, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
@@ -13,7 +14,7 @@ export function AdminModules() {
   const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/modules/:moduleId', { params: { moduleId: id }, body: { sortOrder } }))
   return (
     <Screen title="管理" back="/">
-      <Section title="モジュール">
+      <Section title="モジュール" icon={LayoutGrid} color="blue">
         {modules.isPending ? (
           <Loading />
         ) : modules.isError ? (
@@ -52,7 +53,7 @@ function NewModule() {
     add.mutate(() => api('POST /api/modules', { body: { name, label } }), { onSuccess: (r) => void navigate(`/admin/m/${r.id}`) })
   }
   return (
-    <Section title="モジュールを足す">
+    <Section title="モジュールを足す" icon={Plus}>
       <form onSubmit={onSubmit} aria-label="モジュールを足す">
         <Refusal error={add.error} hint={NAME_HINT} />
         <div className="field">

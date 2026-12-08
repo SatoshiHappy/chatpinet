@@ -1,7 +1,7 @@
 // 一覧の 1 行(見た目.md の「画面: 一覧とレコード」): 1 行目 = 題、2 行目 = 短い値を 3 つまで、3 行目 = テキストを 2 つまで。
 // 値は 項目名(10.5・補助の字)と値(12・主の字・太字)の組。選択肢 = モジュールの色の札、はい/いいえ = 緑と灰の札、星 = モジュールの色。
 // 横断の一覧では左にモジュールのマーク、2 行目の頭にモジュール名(モジュールの色の字)。行の高さは一覧が決める(--rowh)
-import { ChevronRight } from 'lucide-react'
+import { RowChevron } from '../app/RowChevron'
 import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
 import type { Module } from '../../lib/filter'
@@ -12,11 +12,11 @@ import { ModuleMark } from '../app/ModuleMark'
 export type Row = Res<'POST /api/records/query'>['records'][number]
 
 /** 値の札の形(型ごと) */
-const PILL = 'inline-block rounded-full px-1.75 py-0.5 text-note leading-none font-bold'
+const PILL = 'inline-block rounded-full px-1.75 py-0.5 text-note leading-none font-semibold'
 const LOOKS: Record<Cell['look'], string> = {
   option: `${PILL} bg-(--mc-bg) text-(--mc-fg)`,
   yes: `${PILL} bg-secondary text-primary`,
-  no: `${PILL} bg-chip font-medium text-muted-foreground`,
+  no: `${PILL} bg-chip text-muted-foreground`,
   stars: 'text-note text-(--mc-fg)',
   plain: '',
 }
@@ -25,7 +25,7 @@ function Pair({ cell, text }: { cell: Cell; text?: boolean }) {
   return (
     <span className={`inline-flex items-baseline gap-1 ${text ? 'min-w-0 flex-[0_1_auto]' : 'flex-none'}`}>
       <span className="flex-none text-note text-muted-foreground">{cell.field.label}</span>
-      <span className={`text-label ${text ? 'truncate font-medium' : 'font-bold'}`}>
+      <span className={`text-label font-medium ${text ? 'truncate' : ''}`}>
         <span className={LOOKS[cell.look]}>{cell.text}</span>
       </span>
     </span>
@@ -61,7 +61,7 @@ export function RecordRow({ row, module, columns, cross }: { row: Row; module: M
             </span>
           )}
         </span>
-        <ChevronRight aria-hidden="true" className="size-5.5 shrink-0 rounded-full bg-chip p-0.5 text-primary" />
+        <RowChevron />
       </Link>
     </li>
   )

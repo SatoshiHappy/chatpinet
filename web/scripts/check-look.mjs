@@ -1,8 +1,8 @@
 // 見た目のずれの検査(docs/仕様/見た目.md の「ずれの検知」と「操作の決まり」の「検査」の列):
 // 承認したモックが正で、ずれた画面は不正。機械で止められるものを npm test の始めに落とす。
-// 1. 色の直書き: src/styles.css の始めの :root(トークンの置き場)の外と、画面の部品(src/**/*.tsx)に #…・rgb(・hsl( を書かない(トークンの名前だけを使う)
-// 2. 字の大きさは段のトークン(--size-*)だけ(入力欄の 16 = max(1rem, 1em) は別)。画面の部品に Tailwind の字の大きさの直書き(text-[13px] など)を書かない
-// 3. 角はトークン(--surface-radius・--control-radius・--radius)と丸(999px)・0 だけ
+// 1. 色の直書き: 画面の CSS(src/**/*.css。styles.css の始めの :root = トークンの置き場を除く)と画面の部品(src/**/*.tsx)に #…・rgb(・hsl( を書かない(トークンの名前だけを使う)
+// 2. 字の大きさは段のトークン(--size-*)だけ(src/**/*.css)(入力欄の 16 = max(1rem, 1em) は別)。画面の部品に Tailwind の字の大きさの直書き(text-[13px] など)を書かない
+// 3. 角はトークン(--surface-radius・--avatar-radius・--control-radius・--radius)と丸(999px)・0 だけ
 // 4. 波(var(--wave))を当てる規則は 1 つだけ(1 画面に 1 つ)
 // 5. 操作の決まり: 画面の字に決まりの外の言葉(印・下のタブ・フッター)を使わない・「追加」のボタンは AddButton だけ
 // 押す所の 44px・ボタンの種類・横のはみ出しは E2E(e2e/look.spec.ts の「ずれの検知」)。
@@ -16,7 +16,7 @@ const COLOR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/
 /** 字の大きさで書いてよい値(段のトークンと、入力欄の 16 = iPhone が拡大しない大きさ) */
 const FONT_SIZE = /^(var\(--size-(title|head|body|label|note)\)|max\(1rem, 1em\)|inherit)$/
 /** 角で書いてよい値(トークン・丸・0 を空白で並べたもの) */
-const RADIUS_PART = /^(0|999px|var\(--(surface-radius|control-radius|radius)\))$/
+const RADIUS_PART = /^(0|999px|var\(--(surface-radius|avatar-radius|control-radius|radius)\))$/
 
 /** 注釈を空白にした CSS(行の位置は変えない) */
 const cssWithoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
@@ -109,16 +109,19 @@ function selfTest() {
 }
 
 const samples = selfTest()
-const css = readFileSync(join(root, 'src/styles.css'), 'utf8')
-const problems = [
-  ...colorLiterals(css).map((l) => `src/styles.css の色の直書き(:root のトークンに置く): ${l.trim()}`),
-  ...offScale(css).map((x) => `src/styles.css の字・角が見た目.md の段の外: ${x}`),
-]
-const waves = waveRules(css)
+const problems = []
+const src = join(root, 'src')
+const files = readdirSync(src, { recursive: true }).map(String)
+// 画面の CSS(src の下の .css 全部。トークンの :root は styles.css にだけある)
+for (const f of files.filter((x) => x.endsWith('.css'))) {
+  const text = readFileSync(join(src, f), 'utf8')
+  problems.push(...colorLiterals(text).map((l) => `src/${f} の色の直書き(:root のトークンに置く): ${l.trim()}`))
+  problems.push(...offScale(text).map((x) => `src/${f} の字・角が見た目.md の段の外: ${x}`))
+}
+const waves = waveRules(readFileSync(join(src, 'styles.css'), 'utf8'))
 if (waves !== 1) problems.push(`波の規則が ${waves} つ(1 画面に 1 つ)`)
 // 画面の部品(src の下の .tsx。テストを除く)
-const src = join(root, 'src')
-for (const f of readdirSync(src, { recursive: true }).map(String)) {
+for (const f of files) {
   if (!f.endsWith('.tsx') || f.includes('.test.')) continue
   const plain = withoutComments(readFileSync(join(src, f), 'utf8'))
   const name = `src/${f}`

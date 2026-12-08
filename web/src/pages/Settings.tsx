@@ -1,8 +1,10 @@
 // 設定の画面: ユーザーごとの画面下部のメニュー(データモデル §2 の 17・テーブル TB)と、モジュールの表示・非表示(要求 R4・テーブル HD)。
 // 誰でもどのユーザーの分でも変えられる。表示・非表示は切り替えるたびにその人の一覧の全体を送る(廃止したモジュールの非表示はそのまま送り返す)
 import { useIsMutating } from '@tanstack/react-query'
+import { Eye } from 'lucide-react'
 import { useState } from 'react'
 import { BottomMenuPicker } from '../components/app/BottomMenuPicker'
+import { HeadingTile } from '../components/app/HeadingTile'
 import { UserSelect } from '../components/app/UserSelect'
 import { Loading, Screen } from '../components/Shell'
 import type { Res } from '../../shared/contracts'
@@ -51,7 +53,10 @@ function HiddenModules({ userId, savedHidden, modules }: { userId: number; saved
     save.mutate(show ? hidden.filter((id) => id !== moduleId) : [...hidden, moduleId])
   return (
     <section aria-labelledby="hidden-modules-title">
-      <h2 id="hidden-modules-title">表示するモジュール</h2>
+      <h2 id="hidden-modules-title">
+        <HeadingTile icon={Eye} color="teal" />
+        表示するモジュール
+      </h2>
       <p className="hint">外したモジュールは、その人のメニュー・全体の検索・ホームに出なくなります。モジュールのページを URL で開くことと、AI からの読み書きはできます。</p>
       {save.error && (
         <p className="error" role="alert">

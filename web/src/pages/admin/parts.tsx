@@ -1,5 +1,7 @@
 // 管理の画面の小さな部品
+import { Archive, type LucideIcon } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { HeadingTile } from '../../components/app/HeadingTile'
 import { defineErrorText, useDefine } from './define'
 
 /** 上へ・下へ(name = 読み上げで何を動かすか) */
@@ -30,10 +32,14 @@ export function Refusal({ error, hint }: { error: unknown; hint?: string }) {
   )
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** まとまり。見出しの頭のタイルは見出しの意味で選ぶ(見た目.md の「画面への当て方」。color を省くと緑) */
+export function Section({ title, icon, color, children }: { title: string; icon: LucideIcon; color?: Parameters<typeof HeadingTile>[0]['color']; children: ReactNode }) {
   return (
     <section className="admin-section" aria-label={title}>
-      <h2>{title}</h2>
+      <h2>
+        <HeadingTile icon={icon} color={color} />
+        {title}
+      </h2>
       {children}
     </section>
   )
@@ -53,7 +59,7 @@ export function NameInput({ id, value, onChange }: { id: string; value: string; 
 export function ArchiveSection({ archived, note, archiveLabel, toggle }: { archived: boolean; note: string; archiveLabel: string; toggle: (archived: boolean) => Promise<unknown> }) {
   const save = useDefine()
   return (
-    <Section title="廃止">
+    <Section title="廃止" icon={Archive} color="red">
       <p className="hint">{note}</p>
       <Refusal error={save.error} />
       <button type="button" className="secondary" disabled={save.isPending} onClick={() => save.mutate(() => toggle(!archived))}>

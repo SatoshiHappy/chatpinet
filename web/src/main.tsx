@@ -8,9 +8,6 @@ import { router } from './router'
 import '@fontsource/poppins/latin-800-italic.css'
 import './styles.css'
 
-// 画面の字(M PLUS Rounded 1c。fonts.ts)は最初の描画を待たせないよう、後から別の CSS として読む(届くまでは端末の字で描く)
-void import('./fonts')
-
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })
 
 createRoot(must(document.getElementById('root'), 'index.html に #root がある')).render(

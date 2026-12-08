@@ -1,4 +1,5 @@
 // 管理の画面: 1 つのフィールドを直す(ラベル・説明・名前・ブロック・一覧の列・廃止と、廃止をやめる)と、enum の選択肢(足す・直す・廃止と、廃止をやめる・並べ替え)
+import { CircleCheck, List } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { Loading, Screen } from '../../components/Shell'
@@ -69,7 +70,7 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
     submit({ label, name, description, blockId: blockId === '' ? null : Number(blockId), listOrder: listed ? Number(listOrder) : null })
   }
   return (
-    <Section title="フィールド">
+    <Section title="フィールド" icon={List} color="purple">
       <form onSubmit={onSubmit} aria-label="フィールド">
         <fieldset className="plain" disabled={save.isPending}>
           <div className="field">
@@ -108,7 +109,7 @@ function FieldForm({ module: m, field: f }: { module: ModuleDef; field: FieldDef
 function Options({ field: f }: { field: FieldDef }) {
   const { reorder, move } = useReorder((id, sortOrder) => api('PATCH /api/options/:optionId', { params: { optionId: id }, body: { sortOrder } }))
   return (
-    <Section title="選択肢">
+    <Section title="選択肢" icon={CircleCheck} color="yellow">
       {f.options.length > 0 && (
         <ul className="list admin-list" aria-label="選択肢">
           {f.options.map((o, i, all) => (

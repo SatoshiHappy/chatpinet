@@ -2,6 +2,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { FileText } from 'lucide-react'
+import { HeadingTile } from '../components/app/HeadingTile'
 import { FieldEditor, TagsEditor, type RefTitles } from '../components/FieldInputs'
 import { Loading, Screen } from '../components/Shell'
 import { api, ApiError, errorText } from '../lib/api'
@@ -218,8 +220,11 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
           return g.block === null ? (
             <div key="none">{editors}</div>
           ) : (
-            <section key={g.block.id} className="block" aria-labelledby={`b${g.block.id}`}>
-              <h2 id={`b${g.block.id}`}>{g.block.name}</h2>
+            <section key={g.block.id} className="block" aria-labelledby={`b${g.block.id}`} data-module-color={opened.module.color ?? 'unset'}>
+              <h2 id={`b${g.block.id}`}>
+                <HeadingTile icon={FileText} />
+                {g.block.name}
+              </h2>
               {editors}
             </section>
           )
