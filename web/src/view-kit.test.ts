@@ -17,8 +17,10 @@ describe('ビューの部品の CSS', () => {
   it('字の大きさは段のトークンだけ・角はトークンかピルか円か ✓✕? の 9 だけ(見た目.md の「テーマ: Soft Cute」)', () => {
     const sizes = [...VIEW_KIT_CSS.matchAll(/font-size:([^;}]+)/g)].map((m) => m[1]!)
     expect(sizes.filter((v) => !/^var\(--size-(title|head|body|label|note)\)$/.test(v))).toEqual([])
-    const radii = [...VIEW_KIT_CSS.matchAll(/border-radius:([^;}]+)/g)].map((m) => m[1]!)
-    expect(radii.filter((v) => !/^(var\(--(surface-radius|radius)\)|999px|50%|9px)$/.test(v))).toEqual([])
+    // font の一括の書き方は大きさを抜けるので、inherit のほかは書かない
+    expect([...VIEW_KIT_CSS.matchAll(/(?<![-\w])font:([^;}]+)/g)].map((m) => m[1])).toEqual(['inherit'])
+    const radii = [...VIEW_KIT_CSS.matchAll(/([^{}]+)\{[^}]*?border-radius:([^;}]+)/g)].map((m) => [m[1]!.trim(), m[2]!] as const)
+    expect(radii.filter(([sel, v]) => !/^(var\(--(surface-radius|radius)\)|999px|50%)$/.test(v) && !(v === '9px' && sel === '.cp-tri em'))).toEqual([])
   })
   it('前置きが付ける属性が付くまで画面を隠す(名前が食い違うと、どのビューも隠れたままになる)', () => {
     expect(VIEW_KIT_CSS).toContain(`html:not([${CP_READY}])>body{visibility:hidden}`)

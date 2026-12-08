@@ -113,7 +113,7 @@ export const VIEW_KIT_CSS = [
   `.cp-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0;list-style:none;font-size:var(--size-label)}`,
   `.cp-legend>li{display:inline-flex;align-items:center;gap:5px}`,
   `.cp-legend>li::before{content:'';inline-size:8px;block-size:8px;border-radius:50%;background:var(--c,var(--accent))}`,
-  `.cp-spark{display:block;inline-size:100%;block-size:36px;overflow:visible;fill:none;stroke:var(--accent);stroke-width:2}`,
+  `.cp-spark{display:block;inline-size:100%;block-size:36px;fill:none;stroke:var(--accent);stroke-width:2}`,
   `.cp-spark *{vector-effect:non-scaling-stroke}`,
   // 期限・知らせ
   `.cp-due{display:inline-flex;align-items:center;gap:4px;padding:1px 10px;border-radius:999px;background:var(--chip);color:var(--accent);font-size:var(--size-label);font-weight:600}`,
