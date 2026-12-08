@@ -1,7 +1,7 @@
 // 一覧の 1 行(見た目.md の「画面: 一覧とレコード」): 1 行目 = 題、2 行目 = 短い値を 3 つまで、3 行目 = テキストを 2 つまで。
 // 値は 項目名(10.5・補助の字)と値(12・主の字・太字)の組。選択肢 = モジュールの色の札、はい/いいえ = 緑と灰の札、星 = モジュールの色。
 // 横断の一覧では左にモジュールのマーク、2 行目の頭にモジュール名(モジュールの色の字)。行の高さは一覧が決める(--rowh)
-import { ChevronRight } from 'lucide-react'
+import { RowChevron } from '../app/RowChevron'
 import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
 import type { Module } from '../../lib/filter'
@@ -61,7 +61,7 @@ export function RecordRow({ row, module, columns, cross }: { row: Row; module: M
             </span>
           )}
         </span>
-        <ChevronRight aria-hidden="true" className="size-7 shrink-0 rounded-full bg-chip p-1 text-primary" />
+        <RowChevron />
       </Link>
     </li>
   )

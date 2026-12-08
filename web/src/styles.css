@@ -12,13 +12,13 @@
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
   --page: #f6f7f4; /* 画面の地(生成りに近い白) */
-  --bg: #ffffff; /* 白(部品の Tailwind の bg-background: 控えめのボタン・保存条件のチップ・画面下部のメニュー・ウィジェット) */
-  --surface: #ffffff; /* 今の画面の白(面・控えめと危険のボタン・タグ・選んだ切り替え。載せ替えで --bg にまとめる) */
+  --bg: #ffffff; /* 白(部品の Tailwind の bg-background) */
+  --surface: #ffffff; /* 今の画面の白(載せ替えで --bg にまとめる) */
   --soft: #e1efe5; /* 薄い緑(利用者): 波の上の帯・要点の面・タグの縁・色を選ばない見出しのタイル */
-  --chip: #eef5f0; /* さらに薄い緑: 丸いアイコンボタンの地(行とページの ‹ ›)・番号の丸・切り替えの地・関連の札・フォームで選んだタグと関連・絞り込みの条件の行・「いいえ」の札・コード */
+  --chip: #eef5f0; /* さらに薄い緑: 小さな部品の地(丸いアイコンボタン・切り替え・札) */
   --hero-pink: #f3e6ea; /* ホームの頭の右下ににじませる桃 */
   --hero-blue: #e5e9f2; /* ホームの頭の左下ににじませる青 */
-  --sparkle: #8fb9a2; /* ホームの頭の星・箱の見出しの縦の棒(飾り) */
+  --sparkle: #8fb9a2; /* ホームの頭の星(飾り) */
   --fg: #232a27; /* 主の字 */
   --muted: #5e6a64; /* 補助の字 */
   --line: #e0e7e2; /* 区切りの線 */
@@ -80,7 +80,6 @@
   --color-muted-foreground: var(--muted);
   --color-destructive: var(--danger);
   --color-border: var(--line);
-  --color-field: var(--field);
   --color-ring: var(--accent);
   --text-*: initial;
   --text-title: var(--size-title);
@@ -93,7 +92,6 @@
   --radius-*: initial;
   --radius-surface: var(--surface-radius);
   --radius-control: var(--control-radius);
-  --radius-field: var(--radius); /* 入力欄・選択の欄 */
   --radius-avatar: var(--avatar-radius);
   --radius-tile: 30%; /* モジュールのマークの札(角の丸い四角) */
   --radius-full: calc(infinity * 1px);
@@ -120,7 +118,7 @@
     color: inherit;
     font: inherit;
     text-decoration: none;
-    /* 今の画面のボタンのぷっくりと沈みを部品に持ち込まない(部品は Tailwind の class で付ける) */
+    /* 今の画面のボタンの影と縮みを部品に持ち込まない(部品は Tailwind の class で付ける) */
     box-shadow: none;
     transform: none;
   }
@@ -251,6 +249,7 @@ main {
 }
 input,
 textarea,
+select,
 button {
   font: inherit;
   box-sizing: border-box;
@@ -259,7 +258,8 @@ button {
 /* 入力欄の字は 16 より小さくしない(iPhone が画面を拡大する) */
 /* 入力欄・選択の欄は iOS の形: 縁なし・灰の地・角 10・影なし。触れている欄は緑の縁(縁の幅は始めから取っておき、触れても字を動かさない) */
 input,
-textarea {
+textarea,
+select {
   font-size: max(1rem, 1em);
   padding: 0.5rem 1rem;
   border: 1.5px solid transparent;
@@ -321,16 +321,6 @@ button,
   white-space: nowrap;
 }
 /* レコードのフォームと詳細の部品 */
-select {
-  font: inherit;
-  font-size: max(1rem, 1em);
-  min-block-size: var(--target-size);
-  padding: 0.5rem 1rem;
-  border: 1.5px solid transparent;
-  border-radius: var(--radius);
-  background: var(--field);
-  color: var(--fg);
-}
 fieldset.field {
   border: 0;
   padding: 0;
@@ -343,16 +333,16 @@ fieldset.field > legend {
 [aria-invalid='true'] {
   border-color: var(--danger);
 }
+/* 控えめと危険のボタン: 白の地・部品の影 */
 .button.secondary,
-button.secondary {
+button.secondary,
+button.danger {
   background: var(--surface);
   color: var(--accent);
   --btn-shadow: var(--puffy);
 }
 button.danger {
-  background: var(--surface);
   color: var(--danger);
-  --btn-shadow: var(--puffy);
 }
 /* 押すと少し縮む。地の無いボタン(アイコン・チップの中・行)は --btn-scale を 1 にして縮まない */
 button:active,
@@ -615,7 +605,7 @@ h2:has(> .tile) {
   .search-row { display: flex; align-items: flex-start; gap: 0.5rem; min-inline-size: 0; }
   .search-row > form { flex: 1; min-inline-size: 0; flex-wrap: nowrap; }
   /* 絞り込みのボタン(検索の横。当てた条件の数の札)と真ん中のモーダル */
-  .filter-button { position: relative; inline-size: var(--target-size); padding: 0; background: var(--surface); color: var(--accent); --btn-shadow: var(--puffy); }
+  .filter-button { position: relative; inline-size: var(--target-size); padding: 0; }
   .filter-badge { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; display: grid; place-items: center; min-inline-size: 18px; block-size: 18px; padding-inline: 4px; box-sizing: border-box; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: var(--size-note); }
   /* 真ん中のモーダル(絞り込み)と下から出るシート(行のメニュー・保存した条件の一覧)。外を押す・Esc で閉じる(lib/dialog.ts)。
      余白は中の入れ物に持たせる(dialog の余白を押すと外を押したことになる)。開いている間は下の画面をスクロールさせない */
@@ -630,7 +620,7 @@ h2:has(> .tile) {
   .sheet { inset: auto 0 0; inline-size: 100%; max-inline-size: 36rem; max-block-size: 80dvh; margin: 0 auto; border-radius: var(--surface-radius) var(--surface-radius) 0 0; box-shadow: var(--sheet-shadow); }
 
   /* レコードの画面(見た目.md の「画面: 一覧とレコード」): 箱(題・直した日・タグ → ブロックのタブ → 板 → 編集 / 複製 / 削除)と関連の箱 */
-  .rec-box { margin-block: 0.75rem; padding: 1.25rem 1.25rem 0; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); overflow: hidden; }
+  .rec-box { --box-pad: 1.25rem; margin-block: 0.75rem; padding: var(--box-pad) var(--box-pad) 0; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); overflow: hidden; }
   .rec-box + .rec-box { margin-block-start: 1rem; }
   /* 題: 太字・モジュールの色の蛍光ペン(字の下 4 分の 1 = 表 RG の RG1) */
   .rec-title { margin: 0; font-size: var(--size-title); font-weight: 700; line-height: 1.3; }
@@ -645,14 +635,14 @@ h2:has(> .tile) {
   /* ブロックのタブ・関連のモジュールのタブ = 切り替え: さらに薄い緑のピルの中で、選んだタブを白のピルに緑の字(表 RX の RX1)。
      押す所は 44 の高さのまま(HIG)、見える白のピルは上下を 4 ずつ空けた 36(::before) */
   .rtabs { display: flex; gap: 2px; margin: 0.75rem 0 0; padding: 0 4px; border-radius: 999px; background: var(--chip); overflow-x: auto; scrollbar-width: none; }
-  .rtabs > [role='tab'] { position: relative; isolation: isolate; flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
-  .rtabs > [aria-selected='true'] { color: var(--accent); }
+  .rtabs > [role='tab'] { flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
+  .rtabs > [aria-selected='true'] { position: relative; isolation: isolate; color: var(--accent); }
   .rtabs > [aria-selected='true'] .count { background: var(--chip); }
   .rtabs > [aria-selected='true']::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
   .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
-  .swiper { display: flex; margin-inline: -1.25rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .swiper > .pane { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding: 0.875rem 1.25rem 0.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
+  .swiper { display: flex; margin-inline: calc(-1 * var(--box-pad)); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .swiper > .pane { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding: 0.875rem var(--box-pad) 0.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
   @media (prefers-reduced-motion: no-preference) { .swiper { scroll-behavior: smooth; } }
   /* 項目の板: 2 列(長い値・URL・関連は 1 行)。項目名 = 注記の字、値 = 本文の字(表 RF) */
   .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem 0.75rem; margin: 0; }
@@ -679,7 +669,7 @@ h2:has(> .tile) {
   .markdown hr { border: 0; border-block-start: var(--dash); }
   .markdown a { color: var(--accent); font-weight: 700; }
   /* 箱の下の帯(編集 / 複製 / 削除) */
-  .boxfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 -1.25rem; padding: 1rem 1.25rem; border-block-start: var(--dash); }
+  .boxfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 calc(-1 * var(--box-pad)); padding: 1rem var(--box-pad); border-block-start: var(--dash); }
   .boxfoot > button.danger { margin: 0; }
   /* 関連の行(題と短い説明。押すと のぞき見) */
   .rel-list { margin: 0; padding: 0; list-style: none; }
@@ -688,11 +678,11 @@ h2:has(> .tile) {
 
   /* 下へ読み進める間は上のバーと画面下部のメニューを隠す(lib/hide-on-scroll.ts)。焦点がある間は隠さない */
   /* 画面下部のメニュー = 画面の端から浮いたピル(左右 14・下 12 + 安全な領域) */
-  .bottom-tabs { inset-inline: 14px; inset-block-end: calc(env(safe-area-inset-bottom, 0px) + 12px); transition: transform 0.2s; }
+  .bottom-tabs { --tabs-gap: calc(env(safe-area-inset-bottom, 0px) + 12px); inset-inline: 14px; inset-block-end: var(--tabs-gap); transition: transform 0.2s; }
   /* 遊び: 今のモジュールのマークは、開いたときにぽよんと跳ねる */
   .bottom-tabs [aria-current='page'] .module-mark { animation: boing 0.6s cubic-bezier(0.3, 1.6, 0.6, 1); }
   @keyframes boing { 0% { transform: scale(0.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-  .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(calc(100% + 12px + env(safe-area-inset-bottom, 0px))); }
+  .bottom-tabs[data-hidden='true']:not(:focus-within) { transform: translateY(calc(100% + var(--tabs-gap))); }
   .topbar { transition: transform 0.2s; }
   .topbar[data-hidden='true']:not(:focus-within) { transform: translateY(-100%); }
   /* 画面下部のメニューの分だけ中身の下を空け、焦点の要素がタブの下に隠れないようにする */

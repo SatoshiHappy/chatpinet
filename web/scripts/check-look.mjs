@@ -109,20 +109,19 @@ function selfTest() {
 }
 
 const samples = selfTest()
-const css = readFileSync(join(root, 'src/styles.css'), 'utf8')
 const problems = []
+const src = join(root, 'src')
+const files = readdirSync(src, { recursive: true }).map(String)
 // 画面の CSS(src の下の .css 全部。トークンの :root は styles.css にだけある)
-for (const f of readdirSync(join(root, 'src'), { recursive: true }).map(String)) {
-  if (!f.endsWith('.css')) continue
-  const text = readFileSync(join(root, 'src', f), 'utf8')
+for (const f of files.filter((x) => x.endsWith('.css'))) {
+  const text = readFileSync(join(src, f), 'utf8')
   problems.push(...colorLiterals(text).map((l) => `src/${f} の色の直書き(:root のトークンに置く): ${l.trim()}`))
   problems.push(...offScale(text).map((x) => `src/${f} の字・角が見た目.md の段の外: ${x}`))
 }
-const waves = waveRules(css)
+const waves = waveRules(readFileSync(join(src, 'styles.css'), 'utf8'))
 if (waves !== 1) problems.push(`波の規則が ${waves} つ(1 画面に 1 つ)`)
 // 画面の部品(src の下の .tsx。テストを除く)
-const src = join(root, 'src')
-for (const f of readdirSync(src, { recursive: true }).map(String)) {
+for (const f of files) {
   if (!f.endsWith('.tsx') || f.includes('.test.')) continue
   const plain = withoutComments(readFileSync(join(src, f), 'utf8'))
   const name = `src/${f}`

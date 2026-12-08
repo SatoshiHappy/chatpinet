@@ -162,7 +162,7 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
     // 端に着いて押したボタンが押せなくなったら、焦点を反対のボタンへ移す
     if (to === 0 || to === pages.length - 1) button.closest('[data-pagebar]')?.querySelector<HTMLButtonElement>(`[data-dir="${-dir}"]`)?.focus()
   }
-  const arrow = (dir: -1 | 1, text?: string) => (
+  const arrow = (dir: -1 | 1, text?: string, Chevron = dir < 0 ? ChevronLeft : ChevronRight) => (
     <Button
       variant={text === undefined ? 'icon' : 'text'}
       data-dir={dir}
@@ -173,7 +173,7 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
       {text ?? (
         // ページの ‹ ›: 押す所は 44 のまま、見える丸はさらに薄い緑の 32(見た目.md の「テーマ: Soft Cute」のアイコンのボタン)
         <span className="grid size-8 place-items-center rounded-full bg-chip">
-          {dir < 0 ? <ChevronLeft aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} /> : <ChevronRight aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} />}
+          <Chevron aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} />
         </span>
       )}
     </Button>

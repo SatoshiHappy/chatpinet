@@ -31,7 +31,7 @@ export function FilterButton({ initial }: { initial: Filter }) {
     <>
       <button
         type="button"
-        className="filter-button"
+        className="filter-button secondary"
         data-variant="icon"
         aria-haspopup="dialog"
         aria-label={count === 0 ? '絞り込み' : `絞り込み(${count} 件の条件)`}

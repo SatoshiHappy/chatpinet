@@ -1,6 +1,7 @@
 // ホームのウィジェット(見た目.md のホーム): リスト名(モジュールのマーク + モジュールの色の蛍光ペン)・当たるレコードを 3 件ずつ縦に束ねて横に流す棚・「すべて見る」。
 // 追加と直すは AI からだけ。ごみ箱はホームから外す(保存条件は残す)。並べ替えの間は見出しだけ(つまみは呼び手が渡す)
-import { ArrowRight, ChevronRight, Trash2 } from 'lucide-react'
+import { ArrowRight, Trash2 } from 'lucide-react'
+import { RowChevron } from './RowChevron'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
@@ -73,7 +74,7 @@ function Shelf({ saved, module, labels }: { saved: SavedSearch; module: Module |
                 <span className="truncate text-body font-bold">{r.title}</span>
                 {second !== '' && <span className="line-clamp-2 text-label leading-[1.35] text-muted-foreground">{second}</span>}
               </span>
-              <ChevronRight aria-hidden="true" className="size-7 shrink-0 rounded-full bg-chip p-1 text-primary" />
+              <RowChevron />
             </Link>
           </li>
         )

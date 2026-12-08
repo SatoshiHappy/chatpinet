@@ -53,7 +53,7 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
         {more && (
           <li className="flex flex-none">
             <button type="button" data-variant="chip" className={`${HIT} chip-plain bg-transparent p-0`} aria-haspopup="dialog" onClick={() => all.current?.showModal()}>
-              <span className={`${CHIP} bg-background text-primary`}>
+              <span className={OFF}>
                 すべて({saved.length})
                 <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2.4} />
               </span>

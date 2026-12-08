@@ -4,10 +4,6 @@
 .admin-section {
   margin-block-end: 1.5rem;
 }
-.admin-section h2 {
-  font-size: var(--size-head);
-  margin: 0 0 0.5rem;
-}
 .admin-list li {
   display: flex;
   flex-wrap: wrap;
