@@ -12,7 +12,7 @@ import { ModuleMark } from '../app/ModuleMark'
 export type Row = Res<'POST /api/records/query'>['records'][number]
 
 /** 値の札の形(型ごと) */
-const PILL = 'inline-block rounded-full px-1.75 py-0.5 text-note leading-none font-bold'
+const PILL = 'inline-block rounded-full px-1.75 py-0.5 text-note leading-none font-semibold'
 const LOOKS: Record<Cell['look'], string> = {
   option: `${PILL} bg-(--mc-bg) text-(--mc-fg)`,
   yes: `${PILL} bg-secondary text-primary`,

@@ -87,7 +87,7 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
     const byId = new Map(modules.map((m) => [m.id, { module: m, columns: listColumns(m.fields) }]))
     return pages.map((p, i) => (
       <div key={i} className="page" role="group" aria-roledescription="ページ" aria-label={`${i + 1} / ${pages.length}`}>
-        <ul aria-label="レコード" className="m-0 list-none rounded-surface bg-background p-0 shadow-card [&>li+li]:[border-block-start:1px_dashed_var(--line)]">
+        <ul aria-label="レコード" className="m-0 list-none rounded-surface bg-background p-0 shadow-card [&>li+li]:[border-block-start:var(--dash)]">
           {p.map((r) => {
             const m = byId.get(r.moduleId)
             return <RecordRow key={r.id} row={r} module={m?.module} columns={m?.columns ?? []} cross={cross} />
@@ -170,7 +170,12 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
       disabled={dir < 0 ? page === 0 : page === pages.length - 1}
       onClick={(e) => go(dir, e.currentTarget)}
     >
-      {text ?? (dir < 0 ? <ChevronLeft aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} /> : <ChevronRight aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} />)}
+      {text ?? (
+        // ページの ‹ ›: 押す所は 44 のまま、見える丸はさらに薄い緑の 32(見た目.md の「テーマ: Soft Cute」のアイコンのボタン)
+        <span className="grid size-8 place-items-center rounded-full bg-chip">
+          {dir < 0 ? <ChevronLeft aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} /> : <ChevronRight aria-hidden="true" className="size-5 text-primary" strokeWidth={2.4} />}
+        </span>
+      )}
     </Button>
   )
   return (

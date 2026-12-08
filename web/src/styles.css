@@ -12,10 +12,10 @@
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
   --page: #f6f7f4; /* 画面の地(生成りに近い白) */
-  --bg: #ffffff; /* 白(面・入力欄) */
+  --bg: #ffffff; /* 白(面・控えめと危険のボタン・チップ・タグ・画面下部のメニュー) */
   --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
-  --soft: #e1efe5; /* 薄い緑(利用者): 波の上の帯・要点の面・選択中・控えめなボタン・タグ */
-  --chip: #eef5f0; /* さらに薄い緑: 丸いアイコンボタンの地・番号の丸・チップ */
+  --soft: #e1efe5; /* 薄い緑(利用者): 波の上の帯・要点の面・タグの縁・色を選ばない見出しのタイル */
+  --chip: #eef5f0; /* さらに薄い緑: 丸いアイコンボタンの地(行とページの ‹ ›)・番号の丸・切り替えの地・関連の札 */
   --hero-pink: #f3e6ea; /* ホームの頭の右下ににじませる桃 */
   --hero-blue: #e5e9f2; /* ホームの頭の左下ににじませる青 */
   --sparkle: #8fb9a2; /* ホームの頭の星・箱の見出しの縦の棒(飾り) */
@@ -267,7 +267,7 @@ textarea {
   background: var(--field);
   color: var(--fg);
 }
-:is(input, textarea, select):focus {
+:is(input, textarea, select):focus:not([aria-invalid='true']) {
   border-color: var(--accent);
 }
 textarea {
@@ -381,6 +381,7 @@ button:active,
   border-radius: 999px;
   background: var(--chip);
   font-size: var(--size-label);
+  font-weight: 600;
 }
 .chips button {
   min-inline-size: var(--target-size);
@@ -647,7 +648,7 @@ h2:has(> .tile) {
   .rtabs > [role='tab'] { position: relative; isolation: isolate; flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
   .rtabs > [aria-selected='true'] { color: var(--accent); }
   .rtabs > [aria-selected='true']::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
-  .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--chip); color: var(--accent); font-size: var(--size-note); }
+  .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
   .swiper { display: flex; margin-inline: -1.25rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .swiper > .pane { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding: 0.875rem 1.25rem 0.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
@@ -657,7 +658,7 @@ h2:has(> .tile) {
   .rec-grid > div { min-inline-size: 0; }
   .rec-grid > .wide { grid-column: 1 / -1; }
   .rec-grid dt { color: var(--muted); font-size: var(--size-note); }
-  .rec-grid dd { margin: 0.125rem 0 0; font-size: var(--size-body); overflow-wrap: anywhere; }
+  .rec-grid dd { margin: 0.125rem 0 0; font-size: var(--size-body); font-weight: 500; overflow-wrap: anywhere; }
   .rec-grid a { color: var(--accent); font-weight: 700; }
   .stars { color: var(--mc-fg, var(--accent)); letter-spacing: 1px; }
   .stars > .off { color: var(--line); }

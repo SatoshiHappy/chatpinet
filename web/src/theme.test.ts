@@ -38,6 +38,8 @@ const pairs: [string, string, number][] = [
   ['muted', 'page', 4.5],
   ['accent', 'page', 4.5],
   ['accent', 'chip', 4.5],
+  ['fg', 'chip', 4.5],
+  ['muted', 'chip', 4.5],
 ]
 
 // モジュールの色(選んでいない = unset も): 濃い字を淡い地(札)と白(札の無い画面下部のメニュー)の上に描く

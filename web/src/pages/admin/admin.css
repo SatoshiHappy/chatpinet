@@ -5,7 +5,7 @@
   margin-block-end: 1.5rem;
 }
 .admin-section h2 {
-  font-size: 1rem;
+  font-size: var(--size-head);
   margin: 0 0 0.5rem;
 }
 .admin-list li {
@@ -22,7 +22,7 @@
 .admin-list .sub {
   display: block;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--size-label);
 }
 .admin-list .inline {
   display: flex;
@@ -61,7 +61,7 @@ button:disabled {
   border: 1px solid var(--muted);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--size-label);
   vertical-align: middle;
 }
 .check {
