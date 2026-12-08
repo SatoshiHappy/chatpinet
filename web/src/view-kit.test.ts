@@ -2,7 +2,7 @@
 // 親は画面の CSS から値を読んで渡すので、渡す名前が画面の CSS に無いと、ビューの部品が色を失う(黙って透ける)
 import { describe, expect, it } from 'vitest'
 import { FRAME_PRELUDE } from '../shared/contracts/bridge'
-import { VIEW_KIT_CSS, VIEW_TOKEN_NAMES } from '../shared/contracts/view-kit'
+import { CP_READY, VIEW_KIT_CSS, VIEW_TOKEN_NAMES } from '../shared/contracts/view-kit'
 import css from './styles.css?raw'
 
 describe('ビューの部品の CSS', () => {
@@ -13,6 +13,16 @@ describe('ビューの部品の CSS', () => {
     const used = new Set([...VIEW_KIT_CSS.matchAll(/var\(--([a-z0-9-]+)/g)].map((m) => m[1]))
     const known = new Set<string>([...VIEW_TOKEN_NAMES, 'c', 'c-bg'])
     expect([...used].filter((n) => !known.has(n!))).toEqual([])
+  })
+  it('字の大きさは段のトークンだけ・角はトークンかピルか円か ✓✕? の 9 だけ(見た目.md の「テーマ: Soft Cute」)', () => {
+    const sizes = [...VIEW_KIT_CSS.matchAll(/font-size:([^;}]+)/g)].map((m) => m[1]!)
+    expect(sizes.filter((v) => !/^var\(--size-(title|head|body|label|note)\)$/.test(v))).toEqual([])
+    const radii = [...VIEW_KIT_CSS.matchAll(/border-radius:([^;}]+)/g)].map((m) => m[1]!)
+    expect(radii.filter((v) => !/^(var\(--(surface-radius|radius)\)|999px|50%|9px)$/.test(v))).toEqual([])
+  })
+  it('前置きが付ける属性が付くまで画面を隠す(名前が食い違うと、どのビューも隠れたままになる)', () => {
+    expect(VIEW_KIT_CSS).toContain(`html:not([${CP_READY}])>body{visibility:hidden}`)
+    expect(FRAME_PRELUDE).toContain(`setAttribute('${CP_READY}', '')`)
   })
   it('親が渡すトークンは、どれも画面の CSS の :root にある', () => {
     const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')))
@@ -52,18 +62,26 @@ describe('枠の前置きのトークンの受け取り', () => {
       ['--accent', '#36745a'],
       ['--mc-blue-bg', '#e1ecfa'],
     ])
-    expect(f.attrs).toEqual(new Set(['data-cp-ready']))
+    expect(f.attrs).toEqual(new Set([CP_READY]))
     // 1 回で受け手を外す(後のメッセージで変数を書き替えない)
     expect(f.listeners.size).toBe(0)
   })
-  it('親でない送り手・種類の違うメッセージ・トークンの無いメッセージは読まない', () => {
+  it('親でない送り手・種類の違うメッセージは読まない', () => {
     const f = runPrelude()
     f.post(message({ accent: 'red' }), {})
     f.post({ type: 'other', tokens: { accent: 'red' } })
-    f.post(message(null))
     f.post(null)
     expect(f.props.size).toBe(0)
     expect(f.attrs.size).toBe(0)
     expect(f.listeners.size).toBe(1)
+  })
+  it('トークンの無い・形の違うメッセージでも画面は出す(変数は書かない)', () => {
+    for (const tokens of [undefined, null, 'x']) {
+      const f = runPrelude()
+      f.post(message(tokens))
+      expect(f.props.size).toBe(0)
+      expect(f.attrs).toEqual(new Set([CP_READY]))
+      expect(f.listeners.size).toBe(0)
+    }
   })
 })

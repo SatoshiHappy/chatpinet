@@ -1,9 +1,13 @@
 // ビューの部品の CSS(基盤 §13・仕様/見た目.md の「テーマ: Soft Cute」。見本 = 語彙のモックの #new-cute・#catalog-cute・#dash-cute)。
-// 枠が HTML の頭に置き、ビューは cp- のクラスを付けて組む。色・影・字の大きさ・面とタイルの角は書かず、親が渡すトークン(VIEW_TOKEN_NAMES)を
-// 前置きが :root の CSS の変数にしたものを読む(画面の CSS の値のコピーを持たない)。ほかの角はピル(999)か円で、✓✕? の 9 だけは見た目.md の値を書く。
-// トークンが届くまで(前置きが data-cp-ready を付けるまで)画面を隠す(変数の無いまま描くと、字も色も無い画面が一瞬出るため)。クラスと形はビューとの約束なので、
+// 枠が HTML の頭に置き、ビューは cp- のクラスを付けて組む。色・影・字の大きさは書かず、親が渡すトークン(VIEW_TOKEN_NAMES)を
+// 前置きが :root の CSS の変数にしたものを読む(画面の CSS の値のコピーを持たない)。角はトークン(面の大きさの物 = surface-radius、
+// タイルの大きさの物 = radius)かピル(999)か円で、✓✕? の 9 だけは見た目.md の値を書く(src/view-kit.test.ts が段の外を止める)。
+// 親の最初のメッセージが来るまで(前置きが CP_READY を付けるまで)画面を隠す(変数の無いまま描くと、字も色も無い画面が一瞬出るため)。クラスと形はビューとの約束なので、
 // 消す・意味を変えるときは BRIDGE_VERSION を上げる(足すだけならそのまま)
 import { MODULE_COLORS } from '../module-looks'
+
+/** 前置きが親の最初のメッセージで :root に付ける属性(付くまで部品の CSS が画面を隠す) */
+export const CP_READY = 'data-cp-ready'
 
 /** 親が枠に渡すトークン(画面の CSS の変数の名前。値は親が画面の CSS から読んで渡す) */
 export const VIEW_TOKEN_NAMES = [
@@ -40,7 +44,7 @@ const colorRules = [
 
 export const VIEW_KIT_CSS = [
   `*,*::before,*::after{box-sizing:border-box}`,
-  `html:not([data-cp-ready])>body{visibility:hidden}`,
+  `html:not([${CP_READY}])>body{visibility:hidden}`,
   `body{margin:0;padding:16px 16px 32px;background:var(--page);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',system-ui,sans-serif;font-size:var(--size-body);font-weight:400;line-height:1.5;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}`,
   `b,strong{font-weight:700}`,
   `button{font:inherit;color:inherit}`,
@@ -68,7 +72,7 @@ export const VIEW_KIT_CSS = [
   `.cp-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:var(--size-body)}`,
   `.cp-kv dt{color:var(--muted);font-size:var(--size-note)}`,
   `.cp-kv dd{margin:0;text-align:end;font-weight:500}`,
-  // 札・タグ
+  // バッジ・タグ
   `.cp-badge{display:inline-flex;align-items:center;gap:5px;min-block-size:20px;padding:1px 8px;border-radius:999px;background:var(--c-bg,var(--chip));color:var(--c,var(--accent));font-size:var(--size-label);font-weight:600;white-space:nowrap}`,
   `.cp-badge>i{inline-size:7px;block-size:7px;border-radius:50%;background:currentColor}`,
   `.cp-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}`,
@@ -109,7 +113,7 @@ export const VIEW_KIT_CSS = [
   `.cp-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0;list-style:none;font-size:var(--size-label)}`,
   `.cp-legend>li{display:inline-flex;align-items:center;gap:5px}`,
   `.cp-legend>li::before{content:'';inline-size:8px;block-size:8px;border-radius:50%;background:var(--c,var(--accent))}`,
-  `.cp-spark{display:block;inline-size:100%;block-size:36px;fill:none;stroke:var(--accent);stroke-width:2}`,
+  `.cp-spark{display:block;inline-size:100%;block-size:36px;overflow:visible;fill:none;stroke:var(--accent);stroke-width:2}`,
   `.cp-spark *{vector-effect:non-scaling-stroke}`,
   // 期限・知らせ
   `.cp-due{display:inline-flex;align-items:center;gap:4px;padding:1px 10px;border-radius:999px;background:var(--chip);color:var(--accent);font-size:var(--size-label);font-weight:600}`,
@@ -121,7 +125,7 @@ export const VIEW_KIT_CSS = [
   `.cp-more{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:pre-wrap}`,
   `.cp-more.open{display:block}`,
   // 押せる物
-  `.cp-chips{display:flex;gap:8px;margin:-4px -16px 8px;padding:0 16px 4px;overflow-x:auto;scrollbar-width:none}`,
+  `.cp-chips{display:flex;gap:8px;margin:-8px -16px 0;padding:4px 16px 12px;overflow-x:auto;scrollbar-width:none}`,
   // 押す所は 44、見えるピルは上下を 4 ずつ空けた 36(アプリの切り替えのタブと同じ = 見た目.md の「画面への当て方」)
   `.cp-chip{position:relative;isolation:isolate;display:inline-flex;flex:none;align-items:center;block-size:44px;padding:0 16px;border:0;background:none;color:var(--accent);font-size:var(--size-label);font-weight:600;white-space:nowrap}`,
   `.cp-chip::before{content:'';position:absolute;inset:4px 0;z-index:-1;border-radius:999px;background:var(--bg);box-shadow:var(--puffy)}`,
@@ -131,7 +135,8 @@ export const VIEW_KIT_CSS = [
   `.cp-button.secondary{background:var(--bg);box-shadow:var(--puffy);color:var(--accent)}`,
   `:is(.cp-chip,.cp-button):active{transform:scale(.97)}`,
   `@media (prefers-reduced-motion:reduce){:is(.cp-chip,.cp-button):active{transform:none}}`,
-  `:is(.cp-row,.cp-chip,.cp-button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}`,
+  `:is(.cp-row,.cp-button):focus-visible,.cp-chip:focus-visible::before{outline:2px solid var(--accent);outline-offset:2px}`,
+  `.cp-chip:focus-visible{outline:0}`,
   // 比べる表
   `.cp-cmp{inline-size:100%;border-collapse:separate;border-spacing:0;font-size:var(--size-label)}`,
   `.cp-cmp :is(th,td){padding:8px 6px;border-block-end:2px dotted var(--line);text-align:center;vertical-align:middle}`,
