@@ -1,7 +1,7 @@
 // ビュー(データモデル §2 の 18・テーブル VW・BR と、テーブル VS のビューの列。基盤 §13)
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { BRIDGE_SHAPE, BRIDGE_VERSION, FRAME_CSP, FRAME_PRELUDE, withPrelude } from '../shared/contracts/bridge'
+import { BRIDGE_SHAPE, BRIDGE_VERSION, FRAME_CSP, FRAME_KIT, FRAME_PRELUDE, withPrelude } from '../shared/contracts/bridge'
 import { contracts } from '../shared/contracts'
 import { addModule, json, request, serveTestCerts } from './helpers'
 import { query as dbAll } from './db'
@@ -248,9 +248,9 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     expect(frame.headers.get('content-type')).toContain('text/html')
     expect(frame.headers.get('content-security-policy')).toBe(FRAME_CSP)
     const html = await frame.text()
-    // doctype と前置きをいつも頭に置く(ビューの HTML の中の doctype やコメントの閉じ方に依らず、前置きが先に動く)
-    expect(html).toBe(`<!doctype html>${FRAME_PRELUDE}${HTML}`)
-    expect(withPrelude('<!--a--!><script>x()</script>--><p>a</p>')).toBe(`<!doctype html>${FRAME_PRELUDE}<!--a--!><script>x()</script>--><p>a</p>`)
+    // doctype と前置きと部品の CSS をいつも頭に置く(ビューの HTML の中の doctype やコメントの閉じ方に依らず、前置きが先に動く)
+    expect(html).toBe(`<!doctype html>${FRAME_PRELUDE}${FRAME_KIT}${HTML}`)
+    expect(withPrelude('<!--a--!><script>x()</script>--><p>a</p>')).toBe(`<!doctype html>${FRAME_PRELUDE}${FRAME_KIT}<!--a--!><script>x()</script>--><p>a</p>`)
     const def = (await (await request(`/api/views/${v.id}/bridge/definition?version=1`)).json()) as { fields: { alias: string; multiple: boolean; options: { label: string }[] }[] }
     expect(def.fields.map((f) => [f.alias, f.multiple])).toEqual([['stage', false]])
     expect(def.fields[0]?.options.map((o) => o.label)).toEqual(['a', 'b'])
