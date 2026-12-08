@@ -1,6 +1,7 @@
 // ビューの部品の CSS(shared/contracts/view-kit.ts・基盤 §13): 色の値を持たず、親が渡すトークンだけを読む(画面の CSS の値のコピーを持たない)。
 // 親は画面の CSS から値を読んで渡すので、渡す名前が画面の CSS に無いと、ビューの部品が色を失う(黙って透ける)
 import { describe, expect, it } from 'vitest'
+import { FRAME_PRELUDE } from '../shared/contracts/bridge'
 import { VIEW_KIT_CSS, VIEW_TOKEN_NAMES } from '../shared/contracts/view-kit'
 import css from './styles.css?raw'
 
@@ -16,5 +17,53 @@ describe('ビューの部品の CSS', () => {
   it('親が渡すトークンは、どれも画面の CSS の :root にある', () => {
     const root = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')))
     expect(VIEW_TOKEN_NAMES.filter((n) => !new RegExp(`--${n}:`).test(root))).toEqual([])
+  })
+})
+
+/** 前置きの script を、枠の window の代わりの入れ物で走らせる(DOM を使わない)。listeners = 足された message の受け手 */
+function runPrelude() {
+  const code = FRAME_PRELUDE.replace(/^<script>/, '').replace(/<\/script>$/, '')
+  const listeners = new Set<(e: { data: unknown; source: unknown }) => void>()
+  const props = new Map<string, string>()
+  const attrs = new Set<string>()
+  const parent = {}
+  const win = {}
+  const env = {
+    window: win,
+    parent,
+    HTMLIFrameElement: function HTMLIFrameElement() {},
+    addEventListener: (type: string, f: (e: { data: unknown; source: unknown }) => void) => type === 'message' && listeners.add(f),
+    removeEventListener: (type: string, f: (e: { data: unknown; source: unknown }) => void) => type === 'message' && listeners.delete(f),
+    document: { documentElement: { style: { setProperty: (k: string, v: string) => props.set(k, v) }, setAttribute: (k: string) => attrs.add(k) } },
+  }
+  new Function(...Object.keys(env), code)(...Object.values(env))
+  const post = (data: unknown, source: unknown = parent) => {
+    for (const f of [...listeners]) f({ data, source })
+  }
+  return { listeners, props, attrs, post, parent }
+}
+
+describe('枠の前置きのトークンの受け取り', () => {
+  const message = (tokens: unknown) => ({ type: 'chatpinet-bridge', bridgeVersion: 1, tokens })
+  it('親の最初のメッセージのトークンを、知っている名前だけ :root の変数にし、画面を出す', () => {
+    const f = runPrelude()
+    f.post(message({ accent: '#36745a', 'mc-blue-bg': '#e1ecfa', unknown: 'x', fg: 1 }))
+    expect([...f.props]).toEqual([
+      ['--accent', '#36745a'],
+      ['--mc-blue-bg', '#e1ecfa'],
+    ])
+    expect(f.attrs).toEqual(new Set(['data-cp-ready']))
+    // 1 回で受け手を外す(後のメッセージで変数を書き替えない)
+    expect(f.listeners.size).toBe(0)
+  })
+  it('親でない送り手・種類の違うメッセージ・トークンの無いメッセージは読まない', () => {
+    const f = runPrelude()
+    f.post(message({ accent: 'red' }), {})
+    f.post({ type: 'other', tokens: { accent: 'red' } })
+    f.post(message(null))
+    f.post(null)
+    expect(f.props.size).toBe(0)
+    expect(f.attrs.size).toBe(0)
+    expect(f.listeners.size).toBe(1)
   })
 })
