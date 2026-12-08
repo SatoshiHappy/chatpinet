@@ -1,7 +1,7 @@
 // 見た目のずれの検査(docs/仕様/見た目.md の「ずれの検知」と「操作の決まり」の「検査」の列):
 // 承認したモックが正で、ずれた画面は不正。機械で止められるものを npm test の始めに落とす。
-// 1. 色の直書き: src/styles.css の始めの :root(トークンの置き場)の外と、画面の部品(src/**/*.tsx)に #…・rgb(・hsl( を書かない(トークンの名前だけを使う)
-// 2. 字の大きさは段のトークン(--size-*)だけ(入力欄の 16 = max(1rem, 1em) は別)。画面の部品に Tailwind の字の大きさの直書き(text-[13px] など)を書かない
+// 1. 色の直書き: 画面の CSS(src/**/*.css。styles.css の始めの :root = トークンの置き場を除く)と画面の部品(src/**/*.tsx)に #…・rgb(・hsl( を書かない(トークンの名前だけを使う)
+// 2. 字の大きさは段のトークン(--size-*)だけ(src/**/*.css)(入力欄の 16 = max(1rem, 1em) は別)。画面の部品に Tailwind の字の大きさの直書き(text-[13px] など)を書かない
 // 3. 角はトークン(--surface-radius・--avatar-radius・--control-radius・--radius)と丸(999px)・0 だけ
 // 4. 波(var(--wave))を当てる規則は 1 つだけ(1 画面に 1 つ)
 // 5. 操作の決まり: 画面の字に決まりの外の言葉(印・下のタブ・フッター)を使わない・「追加」のボタンは AddButton だけ
@@ -110,10 +110,14 @@ function selfTest() {
 
 const samples = selfTest()
 const css = readFileSync(join(root, 'src/styles.css'), 'utf8')
-const problems = [
-  ...colorLiterals(css).map((l) => `src/styles.css の色の直書き(:root のトークンに置く): ${l.trim()}`),
-  ...offScale(css).map((x) => `src/styles.css の字・角が見た目.md の段の外: ${x}`),
-]
+const problems = []
+// 画面の CSS(src の下の .css 全部。トークンの :root は styles.css にだけある)
+for (const f of readdirSync(join(root, 'src'), { recursive: true }).map(String)) {
+  if (!f.endsWith('.css')) continue
+  const text = readFileSync(join(root, 'src', f), 'utf8')
+  problems.push(...colorLiterals(text).map((l) => `src/${f} の色の直書き(:root のトークンに置く): ${l.trim()}`))
+  problems.push(...offScale(text).map((x) => `src/${f} の字・角が見た目.md の段の外: ${x}`))
+}
 const waves = waveRules(css)
 if (waves !== 1) problems.push(`波の規則が ${waves} つ(1 画面に 1 つ)`)
 // 画面の部品(src の下の .tsx。テストを除く)

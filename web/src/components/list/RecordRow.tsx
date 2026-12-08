@@ -16,7 +16,7 @@ const PILL = 'inline-block rounded-full px-1.75 py-0.5 text-note leading-none fo
 const LOOKS: Record<Cell['look'], string> = {
   option: `${PILL} bg-(--mc-bg) text-(--mc-fg)`,
   yes: `${PILL} bg-secondary text-primary`,
-  no: `${PILL} bg-chip font-medium text-muted-foreground`,
+  no: `${PILL} bg-chip text-muted-foreground`,
   stars: 'text-note text-(--mc-fg)',
   plain: '',
 }
@@ -25,7 +25,7 @@ function Pair({ cell, text }: { cell: Cell; text?: boolean }) {
   return (
     <span className={`inline-flex items-baseline gap-1 ${text ? 'min-w-0 flex-[0_1_auto]' : 'flex-none'}`}>
       <span className="flex-none text-note text-muted-foreground">{cell.field.label}</span>
-      <span className={`text-label ${text ? 'truncate font-medium' : 'font-bold'}`}>
+      <span className={`text-label font-medium ${text ? 'truncate' : ''}`}>
         <span className={LOOKS[cell.look]}>{cell.text}</span>
       </span>
     </span>
@@ -61,7 +61,7 @@ export function RecordRow({ row, module, columns, cross }: { row: Row; module: M
             </span>
           )}
         </span>
-        <ChevronRight aria-hidden="true" className="size-5.5 shrink-0 rounded-full bg-chip p-0.5 text-primary" />
+        <ChevronRight aria-hidden="true" className="size-7 shrink-0 rounded-full bg-chip p-1 text-primary" />
       </Link>
     </li>
   )

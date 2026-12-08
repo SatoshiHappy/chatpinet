@@ -198,6 +198,12 @@ test('使えない値は、どのフィールドとタグかを出す(テーブ�
   await expect(page.getByRole('alert')).toContainText('使えない値: memo')
   await expect(page.getByRole('alert')).toContainText('使えないタグ: a,b')
   await expect(page.getByLabel('memo', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  // 直そうとして触れても、誤りの赤い縁のまま(触れた欄の緑の縁に負けない)
+  const memo = page.getByLabel('memo', { exact: true })
+  await memo.focus()
+  const danger = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--danger').trim())
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(danger.slice(i, i + 2), 16))
+  await expect(memo).toHaveCSS('border-top-color', `rgb(${r}, ${g}, ${b})`)
 })
 
 test('削除: 開いた後にほかの人が消していれば、消せた時と同じく一覧へ移る(テーブル DL の DL2)', async ({ page, request }) => {

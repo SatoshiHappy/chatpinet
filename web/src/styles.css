@@ -12,10 +12,10 @@
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
   --page: #f6f7f4; /* 画面の地(生成りに近い白) */
-  --bg: #ffffff; /* 白(面・控えめと危険のボタン・チップ・タグ・画面下部のメニュー) */
-  --surface: #ffffff; /* 今の画面の面(載せ替えで --bg にまとめる) */
+  --bg: #ffffff; /* 白(部品の Tailwind の bg-background: 控えめのボタン・保存条件のチップ・画面下部のメニュー・ウィジェット) */
+  --surface: #ffffff; /* 今の画面の白(面・控えめと危険のボタン・タグ・選んだ切り替え。載せ替えで --bg にまとめる) */
   --soft: #e1efe5; /* 薄い緑(利用者): 波の上の帯・要点の面・タグの縁・色を選ばない見出しのタイル */
-  --chip: #eef5f0; /* さらに薄い緑: 丸いアイコンボタンの地(行とページの ‹ ›)・番号の丸・切り替えの地・関連の札 */
+  --chip: #eef5f0; /* さらに薄い緑: 丸いアイコンボタンの地(行とページの ‹ ›)・番号の丸・切り替えの地・関連の札・フォームで選んだタグと関連・絞り込みの条件の行・「いいえ」の札・コード */
   --hero-pink: #f3e6ea; /* ホームの頭の右下ににじませる桃 */
   --hero-blue: #e5e9f2; /* ホームの頭の左下ににじませる青 */
   --sparkle: #8fb9a2; /* ホームの頭の星・箱の見出しの縦の棒(飾り) */
@@ -647,6 +647,7 @@ h2:has(> .tile) {
   .rtabs { display: flex; gap: 2px; margin: 0.75rem 0 0; padding: 0 4px; border-radius: 999px; background: var(--chip); overflow-x: auto; scrollbar-width: none; }
   .rtabs > [role='tab'] { position: relative; isolation: isolate; flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
   .rtabs > [aria-selected='true'] { color: var(--accent); }
+  .rtabs > [aria-selected='true'] .count { background: var(--chip); }
   .rtabs > [aria-selected='true']::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
   .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */

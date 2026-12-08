@@ -73,7 +73,7 @@ function Shelf({ saved, module, labels }: { saved: SavedSearch; module: Module |
                 <span className="truncate text-body font-bold">{r.title}</span>
                 {second !== '' && <span className="line-clamp-2 text-label leading-[1.35] text-muted-foreground">{second}</span>}
               </span>
-              <ChevronRight aria-hidden="true" className="size-5.5 shrink-0 rounded-full bg-chip p-0.5 text-primary" />
+              <ChevronRight aria-hidden="true" className="size-7 shrink-0 rounded-full bg-chip p-1 text-primary" />
             </Link>
           </li>
         )
