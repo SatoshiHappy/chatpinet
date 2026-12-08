@@ -250,6 +250,8 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     const html = await frame.text()
     // doctype と前置きと部品の CSS をいつも頭に置く(ビューの HTML の中の doctype やコメントの閉じ方に依らず、前置きが先に動く)
     expect(html).toBe(`<!doctype html>${FRAME_PRELUDE}${FRAME_KIT}${HTML}`)
+    // 部品の CSS はトークン(画面と同じ値)と一緒に入る
+    expect(FRAME_KIT).toMatch(/--accent: #[0-9a-f]{6};[\s\S]*\.cp-box \{/)
     expect(withPrelude('<!--a--!><script>x()</script>--><p>a</p>')).toBe(`<!doctype html>${FRAME_PRELUDE}${FRAME_KIT}<!--a--!><script>x()</script>--><p>a</p>`)
     const def = (await (await request(`/api/views/${v.id}/bridge/definition?version=1`)).json()) as { fields: { alias: string; multiple: boolean; options: { label: string }[] }[] }
     expect(def.fields.map((f) => [f.alias, f.multiple])).toEqual([['stage', false]])

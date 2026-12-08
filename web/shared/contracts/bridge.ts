@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { COMMON_ITEM_NAMES } from '../field-types'
 import { CONDITION_COMMON_ITEMS } from './condition'
-import { CP_READY, VIEW_KIT_COLORS, VIEW_KIT_CSS, VIEW_TOKEN_NAMES } from './view-kit'
+import { FRAME_KIT, VIEW_KIT_COLORS } from './view-kit'
 
 /** ブリッジの契約のバージョン。壊す変更(キーを消す・意味を変える)のときだけ 1 上げる。上げると、前のバージョンで保存したビューは描かない(BR3) */
 export const BRIDGE_VERSION = 1
@@ -88,16 +88,12 @@ export const FRAME_CSP = [
 
 /**
  * 枠の HTML の頭に足す前置き(ビューより先に走る)。WebRTC の入口を消す(CSP で塞げないため = 基盤 §13 の代償)。
- * 子の iframe から新しい window の入口を取り直せないよう、iframe の contentWindow・contentDocument も読めなくする(frame-src 'none' と重ねる)。
- * 親が最初に送るメッセージのトークン(VIEW_TOKEN_NAMES の名前だけ)を :root の CSS の変数にし、CP_READY を付けて画面を出す(部品の CSS が読む。ポートには触れない)。
- * トークンが無い・形の違うメッセージでも画面は出す(隠したままにすると、ビューが動いていても白い枠だけになる)
+ * 子の iframe から新しい window の入口を取り直せないよう、iframe の contentWindow・contentDocument も読めなくする(frame-src 'none' と重ねる)
  */
 export const FRAME_PRELUDE =
-  "<script>for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCDataChannel']) { try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }) } catch (e) {} } for (const k of ['contentWindow', 'contentDocument']) { try { Object.defineProperty(HTMLIFrameElement.prototype, k, { get() { return null }, configurable: false }) } catch (e) {} } " +
-  `addEventListener('message', function tokens(e) { if (e.source !== parent || !e.data || e.data.type !== 'chatpinet-bridge') return; removeEventListener('message', tokens); const t = e.data.tokens; if (t && typeof t === 'object') { for (const k of ${JSON.stringify(VIEW_TOKEN_NAMES)}) { if (typeof t[k] === 'string') document.documentElement.style.setProperty('--' + k, t[k]) } } document.documentElement.setAttribute('${CP_READY}', '') })</script>`
+  "<script>for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCDataChannel']) { try { Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false }) } catch (e) {} } for (const k of ['contentWindow', 'contentDocument']) { try { Object.defineProperty(HTMLIFrameElement.prototype, k, { get() { return null }, configurable: false }) } catch (e) {} }</script>"
 
-/** 前置きの後に置く部品の CSS(view-kit.ts。ビューの <style> が後から上書きできる) */
-export const FRAME_KIT = `<style>${VIEW_KIT_CSS}</style>`
+export { FRAME_KIT }
 
 /**
  * 枠の HTML = doctype + 前置き + 部品の CSS + ビューの HTML。前置きはいつも頭に置く(ビューの HTML を読み解いて差し込む所を探すと、コメントの閉じ方などで前置きより先に
@@ -111,8 +107,8 @@ export const withPrelude = (html: string): string => `<!doctype html>${FRAME_PRE
  */
 export const BRIDGE_GUIDE = [
   `ビューは 1 つの HTML(doctype は枠が頭に足すので書かなくてよい。<head> と <body> から書く)。inline の <script> と <style> だけを使う(外のファイル・URL の画像・Web フォント・fetch・新しいウィンドウは枠が断る。画像は data: か SVG)。横 390px の iPhone で縦にスクロールして読む形にし、押す所は 44px 以上。`,
-  `開くと親が window に message を 1 回送る: event.data = { type: 'chatpinet-bridge', bridgeVersion: ${BRIDGE_VERSION}, tokens }、event.ports[0] = ポート。tokens は枠が :root の CSS の変数にする(ビューで書かなくてよい): ${VIEW_TOKEN_NAMES.map((n) => `--${n}`).join('・')}。`,
-  `見た目: 枠は ChatPinet の部品の CSS(cp- のクラス)を頭に置く。色・影・角・字の大きさを自分で決めず、部品のクラスを組む。足りない所だけ <style> を書き、色は上の変数だけを使う(色の値を直に書かない)。面は白い箱(cp-box)を縦に並べ、1 画面に主役の数は 1 つまで。円・ドーナツ・ゲージのグラフは使わない(内訳は積み上げの棒、時間の流れは線、7 つを超える比べは表)。`,
+  `開くと親が window に message を 1 回送る: event.data = { type: 'chatpinet-bridge', bridgeVersion: ${BRIDGE_VERSION} }、event.ports[0] = ポート。`,
+  `見た目: 枠は ChatPinet の画面のトークン(:root の CSS の変数 = 色 --accent・--accent-fg・--fg・--muted・--line・--soft・--chip・--bg・--page・--danger・--mc-<色>-bg と --mc-<色>-fg、字の大きさ --size-title・--size-head・--size-body・--size-label・--size-note、角 --surface-radius・--radius、影 --card-shadow・--puffy)と部品の CSS(cp- のクラス)を頭に置く。色・影・角・字の大きさを自分で決めず、部品のクラスを組む。足りない所だけ <style> を書き、値は変数だけを使う(色の値を直に書かない)。面は白い箱(cp-box)を縦に並べ、1 画面に主役の数は 1 つまで。円・ドーナツ・ゲージのグラフは使わない(内訳は積み上げの棒、時間の流れは線、7 つを超える比べは表)。`,
   `部品: <div class="cp-box"> 面 / <h2 class="cp-sec"><span class="cp-tile" data-color="blue" aria-hidden="true"><svg viewBox="0 0 24 24">線のアイコン</svg></span>見出し</h2> / <h1 class="cp-title"> 題 / <div class="cp-label"> 項目名 + <div class="cp-value"> 値 / <div class="cp-grid"> 2 列(<div class="cp-wide"> で 1 行全部)/ <hr class="cp-divider">(cp-box の直下では箱の端まで)/ <ul class="cp-list"><li><button class="cp-row" type="button"><span class="cp-grow">…</span>…</button></li></ul> 押すとレコードを開く行 / <dl class="cp-kv"> / <span class="cp-empty"> 空 / <span class="cp-sub"> 補足 / <button class="cp-button">(控えめは cp-button secondary)/ <div class="cp-chips"><button class="cp-chip" aria-pressed="true|false"> 絞り込み。data-color = ${VIEW_KIT_COLORS.join('・')}(選択肢に色は無いので、ビューの中で選択肢の並びに色を割り当てる)。`,
   `項目の表し方(データの型と意味から選ぶ): 選択肢で順のある段階 = <ol class="cp-steps"><li class="done"><em>✓</em>応募済</li><li class="cur"><em>2</em>選考中</li><li><em>3</em>内定</li></ol>(段階の外の値 = 終了などはバッジ)/ 段階の無い状態 = <span class="cp-badge" data-color="…"><i></i>語</span> / 分類 = 点の無い cp-badge / 複数の値・タグ = <ul class="cp-tags"><li class="cp-tag">…</li></ul>(入りきらなければ +n)/ 三値の条件 = <ul class="cp-tri"><li class="yes"><em>✓</em>名前</li><li class="no"><em>✕</em>…</li><li class="unknown"><em>?</em>…</li></ul> / 三値の注意(要確認など)= yes のときだけ <div class="cp-alert"><span class="cp-ico">!</span>…</div> / 金額・量 = <span class="cp-money">1,200<small>万円</small></span>(桁区切り)/ 下限と上限 = 数 + <div class="cp-range"><i style="left:20%;right:30%"></i></div><div class="cp-axis"><span>最小</span><span>最大</span></div> / 目安と比べる量 = <div class="cp-meter"><i style="width:60%"></i></div>(超えたら cp-meter warn)/ 順位 = <span class="cp-rank">3<small>位</small></span> / 画面の主役の数 = <div class="cp-hero">12<small>社</small></div><span class="cp-delta">先週より +2</span>(減りは cp-delta down)/ 評価 = <span class="cp-stars">★★★★☆<small>4 / 5</small></span>(値を必ず出す)/ 日付 = 1 週間以内は相対(3日前)、古いものは YYYY/MM/DD、期限は <span class="cp-due">あと 12 日</span>(近いと soon・過ぎると over)/ URL = ドメインを字で出す(枠は外へ移れないので、開くのは op 'open' の汎用のレコード画面)/ 長い文 = <p class="cp-more">(3 行で切る。「続きを読む」の cp-button secondary で open のクラスを付ける)/ 空の項目 = 項目ごと出さない / 内訳 = <div class="cp-stack"><i data-color="…" style="flex:3"></i>…</div><ul class="cp-legend"><li data-color="…">語 3</li></ul> / 時間の流れ = <svg class="cp-spark" viewBox="0 0 100 36" preserveAspectRatio="none"><polyline points="0,30 25,22 …"/></svg>(点は x = 0〜100・y = 2〜34。小さい y が上。外は切れる) / レコードを並べて比べる = <table class="cp-cmp">(行 = 項目・列 = レコード。行ごとに良い値の td に class="best")。`,
   `要求は port.postMessage({ id: 番号, op, args })。応答は port の message の event.data = { id, ok: true, result } か { id, ok: false, error }(error = 'version_conflict' はビューが直された(開き直す)・'view_outdated' は作り直しが要る・'invalid_condition' は条件の指す先や値の誤り・'invalid_body' は条件の形の誤り(深さ 10・節 100 まで)・'not_found' はレコードが無いか消された)。`,

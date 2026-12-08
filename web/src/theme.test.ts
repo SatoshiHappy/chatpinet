@@ -1,9 +1,10 @@
-// カラーのテーマ(要求 R7)のコントラスト: styles.css のトークンの値が WCAG 2.2 の AA を割らないか(字 = 4.5:1)。
+// カラーのテーマ(要求 R7)のコントラスト: shared/theme.css のトークンの値が WCAG 2.2 の AA を割らないか(字 = 4.5:1)。
 // 目で見て選んだ値は基準を割りやすい(薄緑の上の補助の字は 4.52:1 で余裕が無い)ので、値を変えたときに止める。
 // 入力欄は縁の無い iOS の形で、地との差は 3:1 より小さい(利用者が代償を受けて選んだ = 見た目.md の「テーマ: Soft Cute」)ので、非テキストの 3:1 は見ない
 import { describe, expect, it } from 'vitest'
 import { MODULE_COLORS } from '../shared/module-looks'
-import css from './styles.css?raw'
+import css from '../shared/theme.css?raw'
+import styles from './styles.css?raw'
 
 // 画面はライト固定(見た目.md の「配色」)なので、トークンの値は 1 つ
 const tokens = new Map([...css.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]] as const))
@@ -57,7 +58,7 @@ describe('テーマのコントラスト', () => {
     const m = moduleColor(name)
     expect(m, `--mc-${name}-bg・--mc-${name}-fg`).not.toBeNull()
     // 画面が読むのはセレクターの --mc-bg・--mc-fg なので、そのモジュールの色のトークンの組を(字と地を取り違えずに)指していることも確かめる
-    expect(css, `[data-module-color='${name}']`).toContain(`[data-module-color='${name}'] { --mc-bg: var(--mc-${name}-bg); --mc-fg: var(--mc-${name}-fg); }`)
+    expect(styles, `[data-module-color='${name}']`).toContain(`[data-module-color='${name}'] { --mc-bg: var(--mc-${name}-bg); --mc-fg: var(--mc-${name}-fg); }`)
     expect(contrast(m![2]!, m![1]!)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(m![2]!, tokens.get('bg')!)).toBeGreaterThanOrEqual(4.5)
   })
