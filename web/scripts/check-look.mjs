@@ -2,7 +2,7 @@
 // 承認したモックが正で、ずれた画面は不正。機械で止められるものを npm test の始めに落とす。
 // 1. 色の直書き: src/styles.css の始めの :root(トークンの置き場)の外と、画面の部品(src/**/*.tsx)に #…・rgb(・hsl( を書かない(トークンの名前だけを使う)
 // 2. 字の大きさは段のトークン(--size-*)だけ(入力欄の 16 = max(1rem, 1em) は別)。画面の部品に Tailwind の字の大きさの直書き(text-[13px] など)を書かない
-// 3. 角はトークン(--surface-radius・--control-radius・--radius)と丸(999px)・0 だけ
+// 3. 角はトークン(--surface-radius・--avatar-radius・--control-radius・--radius)と丸(999px)・0 だけ
 // 4. 波(var(--wave))を当てる規則は 1 つだけ(1 画面に 1 つ)
 // 5. 操作の決まり: 画面の字に決まりの外の言葉(印・下のタブ・フッター)を使わない・「追加」のボタンは AddButton だけ
 // 押す所の 44px・ボタンの種類・横のはみ出しは E2E(e2e/look.spec.ts の「ずれの検知」)。
@@ -16,7 +16,7 @@ const COLOR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/
 /** 字の大きさで書いてよい値(段のトークンと、入力欄の 16 = iPhone が拡大しない大きさ) */
 const FONT_SIZE = /^(var\(--size-(title|head|body|label|note)\)|max\(1rem, 1em\)|inherit)$/
 /** 角で書いてよい値(トークン・丸・0 を空白で並べたもの) */
-const RADIUS_PART = /^(0|999px|var\(--(surface-radius|control-radius|radius)\))$/
+const RADIUS_PART = /^(0|999px|var\(--(surface-radius|avatar-radius|control-radius|radius)\))$/
 
 /** 注釈を空白にした CSS(行の位置は変えない) */
 const cssWithoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))

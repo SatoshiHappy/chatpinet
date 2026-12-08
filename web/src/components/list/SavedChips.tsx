@@ -10,11 +10,12 @@ import { chipsOf, type SavedFilterState } from '../../lib/saved-filter'
 import { savedListPath } from '../../lib/saved-search'
 import { Button } from '../ui/button'
 
-const CHIP = 'inline-flex h-7.5 flex-none items-center gap-1 rounded-full border-[1.5px] px-3 text-label font-bold whitespace-nowrap'
-/** 押す所(見た目の札は高さ 30。押せる所は上下に広げて 44 = HIG) */
+/** チップ(Soft Cute): 白の地・緑の字 600・高さ 36 のピル・部品の影。当てているものは緑の地に白い字 */
+const CHIP = 'inline-flex h-9 flex-none items-center gap-1 rounded-full px-4 text-label font-semibold whitespace-nowrap shadow-puffy'
+/** 押す所(見た目の札は高さ 36。押せる所は上下に広げて 44 = HIG) */
 const HIT = 'flex min-h-11 flex-none items-center no-underline'
-const OFF = `${CHIP} border-edge bg-background text-foreground`
-const ON = `${CHIP} border-primary bg-primary text-primary-foreground`
+const OFF = `${CHIP} bg-background text-primary`
+const ON = `${CHIP} bg-primary text-primary-foreground`
 
 export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | null; state: SavedFilterState; clearTo: string }) {
   const list = useSavedSearches()
@@ -52,7 +53,7 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
         {more && (
           <li className="flex flex-none">
             <button type="button" data-variant="chip" className={`${HIT} chip-plain bg-transparent p-0`} aria-haspopup="dialog" onClick={() => all.current?.showModal()}>
-              <span className={`${CHIP} border-dashed border-edge text-primary`}>
+              <span className={`${CHIP} bg-background text-primary`}>
                 すべて({saved.length})
                 <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2.4} />
               </span>

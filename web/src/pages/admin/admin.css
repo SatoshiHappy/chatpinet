@@ -1,4 +1,4 @@
-/* 管理の画面だけの見た目(色と字の量は styles.css のトークンだけを使う) */
+/* 管理の画面だけの見た目(色と字の量は styles.css のトークンだけを使う。ボタンと選択の欄は styles.css の Soft Cute のまま) */
 /* 部品(components/ui)の見た目を上書きしないよう、styles.css の今の画面の規則と同じ base の層に置く */
 @layer base {
 .admin-section {
@@ -52,11 +52,6 @@
   min-inline-size: var(--target-size);
   padding: 0;
 }
-button.secondary {
-  background: transparent;
-  color: var(--accent);
-  border: 1px solid var(--line);
-}
 button:disabled {
   opacity: 0.5;
 }
@@ -68,16 +63,6 @@ button:disabled {
   color: var(--muted);
   font-size: 0.75rem;
   vertical-align: middle;
-}
-select {
-  font: inherit;
-  font-size: max(1rem, 1em);
-  min-block-size: var(--target-size);
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--fg);
 }
 .check {
   display: flex;

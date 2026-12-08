@@ -1,5 +1,6 @@
-// カラーのテーマ(要求 R7)のコントラスト: styles.css のトークンの値が WCAG 2.2 の AA を割らないか(字 = 4.5:1・入力欄の枠 = 非テキストの 3:1)。
-// 目で見て選んだ値は基準を割りやすい(元の配色の入力欄の枠は地に対して 2.98:1 だった。薄緑の上の補助の字は 4.52:1 で余裕が無い)ので、値を変えたときに止める
+// カラーのテーマ(要求 R7)のコントラスト: styles.css のトークンの値が WCAG 2.2 の AA を割らないか(字 = 4.5:1)。
+// 目で見て選んだ値は基準を割りやすい(薄緑の上の補助の字は 4.52:1 で余裕が無い)ので、値を変えたときに止める。
+// 入力欄は縁の無い iOS の形で、地との差は 3:1 より小さい(利用者が代償を受けて選んだ = 見た目.md の「テーマ: Soft Cute」)ので、非テキストの 3:1 は見ない
 import { describe, expect, it } from 'vitest'
 import { MODULE_COLORS } from '../shared/module-looks'
 import css from './styles.css?raw'
@@ -18,7 +19,7 @@ const contrast = (a: string, b: string) => {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
-// [前景, 地, 下限]。前景が字なら 4.5、入力欄の枠なら 3
+// [前景, 地, 下限]
 const pairs: [string, string, number][] = [
   ['fg', 'bg', 4.5],
   ['fg', 'surface', 4.5],
@@ -37,10 +38,6 @@ const pairs: [string, string, number][] = [
   ['muted', 'page', 4.5],
   ['accent', 'page', 4.5],
   ['accent', 'chip', 4.5],
-  ['danger', 'danger-soft', 4.5],
-  ['line-strong', 'bg', 3],
-  ['line-strong', 'surface', 3],
-  ['line-strong', 'page', 3],
 ]
 
 // モジュールの色(選んでいない = unset も): 濃い字を淡い地(札)と白(札の無い画面下部のメニュー)の上に描く

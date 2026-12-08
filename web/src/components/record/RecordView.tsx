@@ -8,6 +8,7 @@ import { api, ApiError, errorText } from '../../lib/api'
 import type { Module } from '../../lib/filter'
 import { recordTabs, relatedTabs, showsTabList, tagPath, updatedText } from '../../lib/record-view'
 import { refreshAfterWrite } from '../../lib/refresh'
+import { ModuleMark } from '../app/ModuleMark'
 import { Button } from '../ui/button'
 import { FieldCells } from './FieldCells'
 import { Peek } from './Peek'
@@ -43,6 +44,7 @@ export function RecordView({ record: r, module: mod, modules }: { record: Record
   return (
     <>
       <section className="rec-box" aria-labelledby="record-title" data-module-color={mod?.color ?? 'unset'}>
+        {mod && <ModuleMark module={mod} size="avatar" />}
         <h2 id="record-title" className="rec-title">
           <span>{r.title}</span>
         </h2>

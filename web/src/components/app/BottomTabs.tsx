@@ -2,7 +2,7 @@
 // どのモジュールの画面からもホームへ戻れるようにホームを置く。
 // ホーム・モジュールの一覧・レコードの画面に出す。今のモジュールは aria-current・太字・マークの札で示す(色だけで示さない)。
 // aria-current は見た目.md の表 BT(lib/tabs.ts の tabCurrent)。
-// 上の角を丸めた白い板(ふんわりの影)。今のモジュールのマークは開いたときに跳ねる(styles.css の .bottom-tabs)
+// 画面の端から浮いた白いピル(ふんわりした影。置き場は styles.css の .bottom-tabs)。今の場所はマークの後ろにモジュールの色の地の丸を敷き、開いたときに跳ねる
 import { House } from 'lucide-react'
 import { Link } from 'react-router'
 import { listPath } from '../../lib/saved-search'
@@ -19,11 +19,11 @@ export function BottomTabs({ screen, hidden }: { screen: TabScreen; hidden: bool
   if (my.isPending || my.isError || !modules.data) return null
   const tabs = tabModules(modules.data.modules, my.hiddenIds, my.tabIds)
   return (
-    <nav aria-label="画面下部のメニュー" data-hidden={hidden} className="bottom-tabs fixed inset-x-0 bottom-0 z-10 rounded-t-surface bg-background shadow-tabs">
+    <nav aria-label="画面下部のメニュー" data-hidden={hidden} className="bottom-tabs fixed z-10 mx-auto max-w-150 rounded-full bg-background shadow-tabs">
       <ul className="m-0 mx-auto grid max-w-150 list-none grid-cols-5 p-0">
         <li className="min-w-0">
           <Link to="/" aria-current={tabCurrent(null, screen)} className={ITEM}>
-            <span aria-hidden="true" data-module-color="unset" className={`module-mark grid h-7.5 w-8.5 shrink-0 place-items-center rounded-control ${tabCurrent(null, screen) !== undefined ? 'bg-(--mc-bg)' : ''}`}>
+            <span aria-hidden="true" data-module-color="unset" className={`module-mark grid h-7.5 w-10 shrink-0 place-items-center rounded-full ${tabCurrent(null, screen) !== undefined ? 'bg-(--mc-bg)' : ''}`}>
               <House className="size-5" strokeWidth={1.8} />
             </span>
             <span className="w-full truncate text-center">ホーム</span>
