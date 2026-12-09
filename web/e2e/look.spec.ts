@@ -1,6 +1,7 @@
 // ずれの検知(見た目.md の「ずれの検知」。kakeibo の e2e/home.spec.ts の「ずれの検知」と同じ形): 押す所は 44px 以上・ボタンは決めた種類だけ・波は 1 つ・横にはみ出さない。
 // 画面を作るたびに、その画面をここに足す。承認した写真との比べは、作った画面を利用者が承認してから足す
 import { expect, test, type Page } from '@playwright/test'
+import { OPEN_VIEW_KEY } from '../src/lib/views'
 import { headers, post, unique } from './helpers'
 
 /** ボタンの種類(見た目.md の「ボタン(4 種)」と、操作の決まりの危険の字・チップ・選び欄・行・つまみ・タブ)。部品の Button は data-variant を自分で付け、今の画面のボタンは種類を data-variant に書く */
@@ -94,7 +95,7 @@ test('ずれの検知: ビュー(切り替えのピル・枠の上の知らせ�
   await page.goto(`/m/${moduleId}`)
   await expect(page.getByRole('navigation', { name: '見方' }).getByRole('link')).toHaveCount(4)
   await noDrift(page)
-  await page.evaluate(() => localStorage.setItem('chatpinet:open_view', JSON.stringify({ viewId: 1, name: '選考ボード' })))
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ viewId: 1, name: '選考ボード' })), OPEN_VIEW_KEY)
   await page.goto(`/m/${moduleId}/v/${ids[0]}`)
   await expect(page.getByRole('status').filter({ hasText: '選考ボード' })).toBeVisible()
   await expect(page.frameLocator('iframe.view-frame').locator('h1')).toHaveText('ずれ')

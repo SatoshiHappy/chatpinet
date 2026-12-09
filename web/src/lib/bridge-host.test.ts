@@ -18,7 +18,7 @@ const setup = (impl: (key: string, opts: unknown) => unknown = () => ({ done: tr
       return impl(key, opts)
     }) as BridgeHost['api'],
   }
-  return { bridge: createBridge(host), calls, open, onConflict }
+  return { bridge: createBridge(host).connect(), calls, open, onConflict }
 }
 
 const refuse = (error: ErrorBody['error']) => () => {
@@ -65,19 +65,19 @@ describe('表 VB 親のブリッジ', () => {
     expect(await Promise.all(pending)).toHaveLength(BRIDGE_IN_FLIGHT_MAX)
     expect(await bridge.handle({ id: 100, op: 'definition' })).toEqual({ id: 100, ok: true, result: { done: true } })
   })
-  it('VB4 枠が読み込み直して作り直したブリッジも、前のブリッジの処理中の数を数える(読み込み直して上限を逃れない)', async () => {
+  it('VB4 枠が読み込み直してつなぎ直しても、前のポートの処理中の数を数える(読み込み直して上限を逃れない)', async () => {
     let release = () => {}
     const gate = new Promise<void>((r) => (release = r))
     const host: BridgeHost = { viewId: 7, version: 3, open: vi.fn(), api: (async () => gate) as unknown as BridgeHost['api'] }
-    const slots = { inFlight: 0 }
-    const first = createBridge(host, slots)
+    const bridge = createBridge(host)
+    const first = bridge.connect()
     const pending = Array.from({ length: BRIDGE_IN_FLIGHT_MAX }, (_, i) => first.handle({ id: i, op: 'definition' }))
     first.close()
-    const second = createBridge(host, slots)
+    const second = bridge.connect()
     expect(await second.handle({ id: 99, op: 'definition' })).toEqual({ id: 99, ok: false, error: 'busy' })
     release()
-    await Promise.all(pending)
-    expect(slots.inFlight).toBe(0)
+    expect(await Promise.all(pending)).toEqual(Array(BRIDGE_IN_FLIGHT_MAX).fill(null))
+    expect(await second.handle({ id: 100, op: 'definition' })).toEqual({ id: 100, ok: true, result: undefined })
   })
   it('VB5 知らない op は unknown_op', async () => {
     const { bridge } = setup()

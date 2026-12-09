@@ -5,6 +5,7 @@ import dgram from 'node:dgram'
 import fs from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { OPEN_VIEW_KEY } from '../src/lib/views'
 import { headers, post, unique } from './helpers'
 
 /** 本番の画面の CSP(public/_headers の default-src 'self')のうち、枠が外へ移ることを止める指示。開発サーバーは _headers を付けないので、テストが親の画面に足す */
@@ -160,14 +161,14 @@ test('VF1 VF2 VF3 枠を出す間は端末にフラグを残し、離れると�
   const { moduleId, viewId, viewName } = await setup(request)
   await page.goto(`/m/${moduleId}/v/${viewId}`)
   await expect(frameOf(page).locator('#list button')).toHaveCount(2)
-  const mark = () => page.evaluate(() => localStorage.getItem('chatpinet:open_view'))
+  const mark = () => page.evaluate((key) => localStorage.getItem(key), OPEN_VIEW_KEY)
   expect(JSON.parse((await mark())!)).toEqual({ viewId, name: viewName })
   await page.getByRole('navigation', { name: '見方' }).getByRole('link', { name: '一覧' }).click()
   await expect(page).toHaveURL(`/m/${moduleId}`)
   await expect.poll(mark).toBeNull()
   // 固まって閉じられた(フラグが残った)ことにして、アプリを開き直す(前の文書の枠の後片付けが遅れてフラグを消さないよう、枠を出していない文書でフラグを置く)
   await page.goto('/settings')
-  await page.evaluate((m) => localStorage.setItem('chatpinet:open_view', JSON.stringify(m)), { viewId, name: viewName })
+  await page.evaluate(([key, flag]) => localStorage.setItem(key, JSON.stringify(flag)), [OPEN_VIEW_KEY, { viewId, name: viewName }] as const)
   await page.goto('/')
   const note = page.getByRole('status').filter({ hasText: `前に「${viewName}」を開いている間に、アプリが止まったようです。` })
   await expect(note).toBeVisible()

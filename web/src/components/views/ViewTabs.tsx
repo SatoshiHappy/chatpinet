@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useViews } from '../../lib/queries'
+import { listPath } from '../../lib/saved-search'
 import { viewPath, viewTabs } from '../../lib/views'
 
 /**
@@ -15,7 +16,7 @@ export function ViewTabs({ moduleId, open }: { moduleId: number; open: number | 
       {tabs.map((t) => (
         <Link
           key={t.viewId ?? 'list'}
-          to={t.viewId === null ? `/m/${moduleId}` : viewPath(moduleId, t.viewId)}
+          to={t.viewId === null ? listPath(moduleId) : viewPath(moduleId, t.viewId)}
           // 戻るでビューの間を行き来しない(ピルは見方の切り替え。戻るは前の画面へ)
           replace
           className="button"

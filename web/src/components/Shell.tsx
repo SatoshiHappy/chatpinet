@@ -7,7 +7,6 @@ import { useHideOnScroll } from '../lib/hide-on-scroll'
 import { useModules, useMyUser } from '../lib/queries'
 import type { TabScreen } from '../lib/tabs'
 import { BottomTabs } from './app/BottomTabs'
-import { FrozenNotice } from './views/FrozenNotice'
 
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
@@ -44,10 +43,7 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
       {/* ドロワーとポップオーバーは上のバーの外に置く(上のバーの字の大きさを受けない) */}
       <ModuleMenu ref={drawer} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <SettingsMenu />
-      <main data-tabs={tabs !== undefined || undefined}>
-        <FrozenNotice />
-        {children}
-      </main>
+      <main data-tabs={tabs !== undefined || undefined}>{children}</main>
       {tabs !== undefined && <BottomTabs screen={tabs} hidden={hidden} />}
     </>
   )
