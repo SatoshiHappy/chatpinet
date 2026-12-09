@@ -2,7 +2,8 @@
 // Worker は鍵からルートを作る(メソッドとパスを 1 回だけ書く = worker/http/define.ts)。画面は型だけを読む(import type。zod を画面の束に入れない)
 import { z } from 'zod'
 import { COMMON_ITEM_NAMES, FIELD_TYPE_NAMES, MULTI_MAX, tagName } from '../field-types'
-import { MODULE_COLORS, MODULE_ICONS, TAB_MODULES_MAX } from '../module-looks'
+import { MODULE_COLORS, MODULE_ICONS, OPTION_COLORS, TAB_MODULES_MAX } from '../module-looks'
+import { ROW_ITEMS_MAX, ROW_LINES_MAX } from '../row-layout'
 import { splitTerms, TERMS_MAX } from '../normalize'
 import { condition, sortDirection, sortField } from './condition'
 import { revisionSnapshot } from './snapshot'
@@ -49,6 +50,13 @@ const body = z.string().max(100_000)
 /** モジュールのマークを書く値(一式のキー・null = 選んでいない に戻す。データモデル §2 の 16) */
 const icon = z.enum(MODULE_ICONS).nullable()
 const color = z.enum(MODULE_COLORS).nullable()
+/** 選択肢の色(null = モジュールの色。データモデル §2.24) */
+const optionColor = z.enum(OPTION_COLORS).nullable()
+/** 行の形(データモデル §2.24 のテーブル LY の LY1。フィールドとの突き合わせ = LY3〜LY6 は shared/row-layout.ts の layoutProblem) */
+const rowItem = z.union([z.strictObject({ field: id }), z.strictObject({ range: z.tuple([id, id]) })])
+export const rowLayout = z.strictObject({ lines: z.array(z.array(rowItem).min(1).max(ROW_ITEMS_MAX)).min(1).max(ROW_LINES_MAX) })
+/** 単位・短い名前(null = 無い) */
+const shortText = z.string().trim().min(1).max(20).nullable()
 
 /** フィールドを作る体(テーブル DF)。型と config は作った後に変えない(データモデル §2 の 6・8)。blockId = 置くブロック(無ければブロックの外) */
 const fieldCommon = { name: fieldName, label, description: description.optional(), blockId: id.optional() }
@@ -65,7 +73,8 @@ const newField = z.discriminatedUnion('type', [
   z.strictObject({ ...fieldCommon, type: z.literal('relation'), config: z.strictObject({ targetModuleId: id, multiple: z.boolean() }) }),
 ])
 
-const optionRow = z.strictObject({ id, label: z.string(), sortOrder: z.number().int(), archived: z.boolean() })
+/** color は文字のまま読む(一式からキーを消しても読める) */
+const optionRow = z.strictObject({ id, label: z.string(), color: z.string().nullable(), sortOrder: z.number().int(), archived: z.boolean() })
 const fieldRow = z.strictObject({
   id,
   name: z.string(),
@@ -77,6 +86,9 @@ const fieldRow = z.strictObject({
   sortOrder: z.number().int(),
   /** 一覧の列に出す並び(null = 出さない) */
   listOrder: z.number().int().nullable(),
+  /** 数に添える単位・バッジの中の短い名前(null = 無い。データモデル §2.24) */
+  unit: z.string().nullable(),
+  shortLabel: z.string().nullable(),
   archived: z.boolean(),
   /** enum の選択肢(廃止を含む。ほかの型は空) */
   options: z.array(optionRow),
@@ -91,6 +103,8 @@ const moduleRow = z.strictObject({
   /** モジュールのマーク(null = 選んでいない。データモデル §2 の 16)。読むときは文字のまま(一式からキーを消しても読める) */
   icon: z.string().nullable(),
   color: z.string().nullable(),
+  /** レコードの行の形(null = 既定 = 一覧の列。データモデル §2.24) */
+  rowLayout: rowLayout.nullable(),
   sortOrder: z.number().int(),
   archived: z.boolean(),
   blocks: z.array(blockRow),
@@ -155,6 +169,7 @@ export const shapes = {
     category: category.optional(),
     icon: icon.optional(),
     color: color.optional(),
+    rowLayout: rowLayout.nullable().optional(),
     sortOrder: z.number().int().optional(),
     archived: z.boolean().optional(),
   }),
@@ -170,12 +185,14 @@ export const shapes = {
     blockId: id.nullable().optional(),
     sortOrder: z.number().int().optional(),
     listOrder: z.number().int().nullable().optional(),
+    unit: shortText.optional(),
+    shortLabel: shortText.optional(),
     archived: z.boolean().optional(),
   }),
   /** POST /api/fields/:fieldId/options → 201 { id }(enum のフィールドだけ = DF4) */
   newOption: z.strictObject({ label }),
   /** PATCH /api/options/:optionId → 200 { id } */
-  updateOption: z.strictObject({ label: label.optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
+  updateOption: z.strictObject({ label: label.optional(), color: optionColor.optional(), sortOrder: z.number().int().optional(), archived: z.boolean().optional() }),
   /** テーブル DL。DELETE /api/records/:recordId → 200 written */
   deleteRecord: z.strictObject({ baseVersion: version }),
   /** テーブル RS。GET /api/records/:recordId/revisions の応答(消したレコードでも読める。version = 今のバージョン = 戻すときの baseVersion) */
@@ -342,7 +359,8 @@ export const contracts = {
   'DELETE /api/records/:recordId': { body: shapes.deleteRecord, response: json(shapes.written) },
   'GET /api/search': {
     query: z.strictObject({ q: searchTerms, moduleId: idParam.optional() }),
-    response: json(z.strictObject({ records: z.array(recordSummary) })),
+    // 行は一覧と同じ形で出す(見た目.md の「レコードの行の形」)ので vals を返す
+    response: json(z.strictObject({ records: z.array(recordListItem) })),
   },
   // テーブル QS。moduleId を省くと横断
   'POST /api/records/query': { body: shapes.query.body, response: json(shapes.query.response) },

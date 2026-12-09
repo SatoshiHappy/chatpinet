@@ -65,8 +65,9 @@ describe('表 RF レコードの項目の出し方(fieldCell)', () => {
   it('RF3 それ以外の字は半分(ちょうど 20 字も)', () => {
     expect(cell(memo, 'あ'.repeat(20))).toEqual({ field: memo, wide: false, kind: 'text', text: 'あ'.repeat(20) })
   })
-  it('RF4 数は数のまま、三値は あり / なし / 不明(半分)', () => {
-    expect(cell(field(6, 'integer'), 1500)).toMatchObject({ wide: false, kind: 'text', text: '1500' })
+  it('RF4 数は桁区切りと単位、三値は あり / なし / 不明(半分)', () => {
+    expect(cell(field(6, 'integer'), 1500)).toMatchObject({ wide: false, kind: 'text', text: '1,500' })
+    expect(cell(field(6, 'integer', { unit: '円' }), 1500)).toMatchObject({ text: '1,500円' })
     expect(cell(field(6, 'tristate'), 'yes')).toMatchObject({ wide: false, text: 'あり' })
     expect(cell(field(6, 'tristate'), 'no')).toMatchObject({ text: 'なし' })
     expect(cell(field(6, 'tristate'), 'unknown')).toMatchObject({ text: '不明' })
@@ -81,8 +82,8 @@ describe('表 RF レコードの項目の出し方(fieldCell)', () => {
   })
   it('RF6 選択肢はラベル(廃止は「廃止」と添える)。複数は「・」でつないで 1 行', () => {
     const options = [
-      { id: 1, label: '静岡', sortOrder: 0, archived: false },
-      { id: 2, label: '東京', sortOrder: 1, archived: true },
+      { id: 1, label: '静岡', color: null, sortOrder: 0, archived: false },
+      { id: 2, label: '東京', color: null, sortOrder: 1, archived: true },
     ]
     expect(cell(field(6, 'enum', { options }), 2)).toMatchObject({ wide: false, kind: 'text', text: '東京(廃止)' })
     expect(cell(field(6, 'enum', { options, config: { multiple: true } }), [1, 2])).toMatchObject({ wide: true, text: '静岡・東京(廃止)' })
@@ -127,7 +128,7 @@ describe('表 RG レコードの箱の頭', () => {
 })
 
 describe('表 RL 関連の箱(relatedTabs)', () => {
-  const area = field(21, 'enum', { listOrder: 1, options: [{ id: 1, label: '家族', sortOrder: 0, archived: false }] })
+  const area = field(21, 'enum', { listOrder: 1, options: [{ id: 1, label: '家族', color: null, sortOrder: 0, archived: false }] })
   const term = field(22, 'text', { listOrder: 2 })
   const trips = module(7, [area, term], { label: '旅行', sortOrder: 1 })
   const books = module(8, [], { label: '本', sortOrder: 0 })
@@ -159,7 +160,12 @@ describe('表 RL 関連の箱(relatedTabs)', () => {
       { recordId: 1, title: 'R1', summary: '家族・2026-11-22〜23' },
       { recordId: 2, title: 'R2', summary: '' },
     ])
-    expect(summaryOf([], { 22: 'x' })).toBe('')
+    expect(summaryOf({ fields: [], rowLayout: null }, { 22: 'x' })).toBe('')
+    // 行の形があれば行の項目の先頭 2 つ(範囲は 1 つ・単位を添える = 見た目.md の「レコードの行の形」)
+    const lo = field(41, 'integer', { unit: '万円' })
+    const hi = field(42, 'integer', { unit: '万円' })
+    const listed = field(43, 'tristate', { label: '上場企業', shortLabel: '上場' })
+    expect(summaryOf({ fields: [lo, hi, listed], rowLayout: { lines: [[{ range: [41, 42] }, { field: 43 }]] } }, { 41: 680, 42: 900, 43: 'yes' })).toBe('680〜900万円・◯上場')
   })
   it('RL7 廃止したフィールドで指す先は関連の箱に出さない(ブロックにも出ない = VS4)', () => {
     const archived = module(3, [{ ...link, archived: true }])

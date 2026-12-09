@@ -5,7 +5,8 @@ import { z } from 'zod'
 import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
 import { AI_TYPES, FIELD_TYPE_NAMES } from '../../shared/field-types'
-import { MODULE_COLORS, MODULE_ICONS } from '../../shared/module-looks'
+import { MODULE_COLORS, MODULE_ICONS, OPTION_COLORS } from '../../shared/module-looks'
+import { ROW_ITEMS_MAX, ROW_LINES_MAX } from '../../shared/row-layout'
 import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
 import { Defs, okBody, similarFields, type Field, type Mod } from './names'
 
@@ -16,6 +17,17 @@ const blockArg = z.string().describe('置くブロックの名前(画面の見�
 // モジュールのマーク(データモデル §2 の 16)。AI がモジュールを足すとき、中身に合うものをその場で選んで付ける。null = 選んでいない(灰色の丸に頭文字)に戻す
 const iconArg = z.enum(MODULE_ICONS).nullable().describe('画面に出す線のアイコン(lucide の名前)')
 const colorArg = z.enum(MODULE_COLORS).nullable().describe('画面に出すモジュールの色')
+/** 行の形(名前で受ける。データモデル §2.24) */
+const rowItemArg = z.union([z.string().describe('フィールドの name'), z.strictObject({ range: z.tuple([z.string(), z.string()]).describe('下限と上限の integer のフィールドの name') })])
+const rowLayoutArg = z
+  .strictObject({ lines: z.array(z.array(rowItemArg).min(1).max(ROW_ITEMS_MAX)).min(1).max(ROW_LINES_MAX) })
+  .describe(
+    [
+      'レコードの行の形(一覧・ホーム・検索の行。1 段目は題で固定)。lines[0] = 2 段目・lines[1] = 3 段目の項目(左から)。null = 既定(一覧の列 = listOrder から作る、項目名つきの行)。',
+      '項目名は出さず、型で見せ方が決まる: rating = 星・enum = 選択肢の色のバッジ(色は update_option)・tristate = ◯✕? と短い名前(update_field の shortLabel)のバッジ・数 = 値と単位(update_field の unit)・text = 字。',
+      '{ range: [下限, 上限] } は 2 つの integer を「下限〜上限 単位」にまとめる。relation と同じフィールドの 2 回は書けない。',
+    ].join(''),
+  )
 
 /** ブロックを名前で引き、無ければ末尾に作る(MN7。後の書き込みが断られてもブロックは残る = 代償) */
 async function blockId(call: Call, defs: Defs, m: Mod, raw: string): Promise<number> {
@@ -71,7 +83,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
     'update_module',
     {
       description:
-        'モジュールの name・表示名・説明・まとまり・アイコンと色(null = 選んでいない に戻す)を直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止はレコードを消さず、AI と画面の候補から外すだけ。送らないものは変えない。名前・表示名・説明の直しは履歴に残らない。',
+        'モジュールの name・表示名・説明・まとまり・アイコンと色(null = 選んでいない に戻す)・レコードの行の形を直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止はレコードを消さず、AI と画面の候補から外すだけ。送らないものは変えない。名前・表示名・説明・行の形の直しは履歴に残らない。',
       inputSchema: {
         module: moduleArg.describe('モジュールの今の name(廃止したものも)'),
         name: nameArg.optional(),
@@ -80,15 +92,19 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
         category: z.string().optional(),
         icon: iconArg.optional(),
         color: colorArg.optional(),
+        rowLayout: rowLayoutArg.nullable().optional(),
         archived: z.boolean().optional(),
       },
       annotations: REPLACE,
     },
-    tool(async ({ module, ...patch }) => {
-      const m = (await Defs.load(call)).module(module, { archived: true })
-      okBody(null, await call(pathOf('PATCH /api/modules/:moduleId', { moduleId: m.id }), { method: 'PATCH', json: patch }))
+    tool(async ({ module, rowLayout, ...patch }) => {
       const defs = await Defs.load(call)
-      return { module: defs.describeModule(defs.moduleById(m.id)) }
+      const m = defs.module(module, { archived: true })
+      // 名前を id に直す(無い名前は unknown_field。フィールドの型・重なりの検査は API = テーブル LY)
+      const layout = rowLayout == null ? rowLayout : { lines: rowLayout.lines.map((line) => line.map((item) => defs.rowItem(m, item))) }
+      okBody(defs, await call(pathOf('PATCH /api/modules/:moduleId', { moduleId: m.id }), { method: 'PATCH', json: { ...patch, rowLayout: layout } }))
+      const after = await Defs.load(call)
+      return { module: after.describeModule(after.moduleById(m.id)) }
     }),
   )
 
@@ -140,7 +156,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
     'update_field',
     {
       description:
-        'フィールドの name・表示名・説明・ブロック・一覧の列を直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止は値を消さず、AI と画面の候補から外すだけ。型・multiple・targetModule は変えられない(変えたいときは廃止して別の name で足す)。送らないものは変えない。',
+        'フィールドの name・表示名・説明・ブロック・一覧の列・単位・短い名前を直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止は値を消さず、AI と画面の候補から外すだけ。型・multiple・targetModule は変えられない(変えたいときは廃止して別の name で足す)。送らないものは変えない。',
       inputSchema: {
         module: moduleArg,
         field: fieldArg.describe('フィールドの今の name(廃止したものも)'),
@@ -148,7 +164,14 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
         label: z.string().optional(),
         description: z.string().optional(),
         block: blockArg.nullable().optional().describe('置くブロックの名前(無ければ末尾に作る)。null = ブロックの外へ'),
-        listOrder: z.number().int().nullable().optional().describe('一覧の列の並び(小さい順)。null = 一覧の列から外す'),
+        listOrder: z
+          .number()
+          .int()
+          .nullable()
+          .optional()
+          .describe('一覧の列の並び(小さい順)。null = 一覧の列から外す。モジュールに行の形(rowLayout)があれば、レコードの行には行の形が効き、一覧の列は効かない'),
+        unit: z.string().nullable().optional().describe('数(integer・decimal)の値の後ろに添える単位(例: 万円)。null = 無し。単位を label に書かない'),
+        shortLabel: z.string().nullable().optional().describe('行のバッジの中に出す短い名前(例: 上場企業 → 上場)。null = label を使う'),
         archived: z.boolean().optional(),
       },
       annotations: REPLACE,
@@ -183,12 +206,13 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
     'update_option',
     {
       description:
-        '選択肢のラベルを直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止は選んである値を消さず、候補から外すだけ。ラベルを直すと、その選択肢を選んだレコード全部の表示が変わる。',
+        '選択肢のラベルと色を直す、廃止する(archived: true)、廃止をやめる(archived: false)。廃止は選んである値を消さず、候補から外すだけ。ラベルを直すと、その選択肢を選んだレコード全部の表示が変わる。',
       inputSchema: {
         module: moduleArg,
         field: fieldArg,
         option: z.string().describe('選択肢の今のラベル(廃止したものも)'),
         label: z.string().optional(),
+        color: z.enum(OPTION_COLORS).nullable().optional().describe('レコードの行のバッジの色(null = モジュールの色・gray = 目立たせない)。同じフィールドの選択肢は見分けられる色にする'),
         archived: z.boolean().optional(),
       },
       annotations: REPLACE,

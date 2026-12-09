@@ -98,9 +98,9 @@ test('画面からモジュール・ブロック・フィールド・選択肢�
   expect(m.fields.map((f) => f.name)).toEqual(['memo', 'color'])
   expect(color).toMatchObject({ label: 'カラー', blockId: m.blocks[0]?.id, listOrder: 1, archived: false })
   expect(color?.options).toEqual([
-    { id: expect.any(Number), label: '赤', sortOrder: expect.any(Number), archived: false },
-    { id: expect.any(Number), label: '青', sortOrder: expect.any(Number), archived: true },
-    { id: expect.any(Number), label: '緑', sortOrder: expect.any(Number), archived: false },
+    { id: expect.any(Number), label: '赤', color: null, sortOrder: expect.any(Number), archived: false },
+    { id: expect.any(Number), label: '青', color: null, sortOrder: expect.any(Number), archived: true },
+    { id: expect.any(Number), label: '緑', color: null, sortOrder: expect.any(Number), archived: false },
   ])
 })
 

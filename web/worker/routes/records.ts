@@ -1,11 +1,14 @@
 import { nowIso } from '../../shared/dates'
 import { route } from '../http/define'
 import { actorOf } from '../http/via'
-import { moduleById } from '../db/modules'
-import { listColumnFields, recordById, recordsOfModule, referrersOf, refTargetsOf, tagsOf } from '../db/records'
+import { allFields, allModules, moduleById } from '../db/modules'
+import { recordById, recordsOfModule, referrersOf, refTargetsOf, tagsOf } from '../db/records'
 import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
 import { deleteRecord, writeRecord } from '../services/records'
+import { rowLayoutOf } from '../services/fields'
+import { rowFieldIds } from '../../shared/row-layout'
+import type { Tx } from '../db/run'
 
 const listItem = (r: { id: number; module_id: number; title: string; vals: string; updated_at: string }) => ({
   id: r.id,
@@ -15,13 +18,13 @@ const listItem = (r: { id: number; module_id: number; title: string; vals: strin
   updatedAt: r.updated_at,
 })
 
-/** つながったレコードの値を、そのモジュールの一覧の列だけに絞る(テーブル RD の RD5。列はモジュールごとにまとめておく) */
-const listValsOf = (fields: readonly { id: number; module_id: number }[]) => {
-  const byModule = new Map<number, (typeof fields)[number][]>()
-  for (const f of fields) byModule.set(f.module_id, [...(byModule.get(f.module_id) ?? []), f])
+/** つながったレコードの値を、そのモジュールの行に出すフィールドだけに絞る(テーブル RD の RD5・データモデル §2.24。フィールドはモジュールごとにまとめておく) */
+const rowValsOf = (t: Tx) => {
+  const fields = t.all(allFields()).map((f) => ({ id: f.id, moduleId: f.module_id, type: f.type, listOrder: f.list_order, archived: f.archived_at !== null }))
+  const byModule = new Map(t.all(allModules()).map((m) => [m.id, rowFieldIds(rowLayoutOf(m), fields.filter((f) => f.moduleId === m.id))]))
   return (x: { module_id: number; vals: string }) => {
     const vals = JSON.parse(x.vals) as Record<string, unknown>
-    return Object.fromEntries((byModule.get(x.module_id) ?? []).filter((f) => String(f.id) in vals).map((f) => [String(f.id), vals[String(f.id)]]))
+    return Object.fromEntries((byModule.get(x.module_id) ?? []).filter((id) => String(id) in vals).map((id) => [String(id), vals[String(id)]]))
   }
 }
 
@@ -51,8 +54,8 @@ export const recordRoutes = [
       if (!r || r.deleted_at !== null) return t.refuse('not_found')
       const targets = t.all(refTargetsOf(r.id))
       const referrers = t.all(referrersOf(r.id))
-      // つながりが無ければ一覧の列を読まない(つながりのあるレコードを読む tx で 1 回だけ読む)
-      const columns = listValsOf(targets.length + referrers.length === 0 ? [] : t.all(listColumnFields()))
+      // つながりが無ければ定義を読まない(つながりのあるレコードを読む tx で 1 回だけ読む)
+      const columns = targets.length + referrers.length === 0 ? () => ({}) : rowValsOf(t)
       return ok({
         id: r.id,
         moduleId: r.module_id,
@@ -95,6 +98,6 @@ export const recordRoutes = [
     const moduleId = query.moduleId === undefined ? null : Number(query.moduleId)
     // 横断で入口が画面なら、そのユーザーが非表示にしたモジュールを除く(テーブル VS の VS9。MCP は除かない = §2 の 15)
     const hiddenFor = moduleId === null && c.get('via') === 'screen' ? c.get('user').id : null
-    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, { moduleId, hiddenFor }))) })
+    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, { moduleId, hiddenFor }))).map((r) => ({ ...r, vals: JSON.parse(r.vals) as Record<string, unknown> })) })
   }),
 ]

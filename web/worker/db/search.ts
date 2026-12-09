@@ -38,7 +38,7 @@ export const searchValues = (title: string, body: string, tags: readonly string[
   tags: normalizeText(tags.join(' ')),
 })
 
-const hit = z.strictObject({ id: z.number(), moduleId: z.number(), title: z.string(), updatedAt: z.string() })
+const hit = z.strictObject({ id: z.number(), moduleId: z.number(), title: z.string(), vals: z.string(), updatedAt: z.string() })
 
 /**
  * 全文検索(§2 の 13。語の間は AND・列の間は OR。消したレコードと廃止したモジュールのレコードを除く = テーブル VS の VS2・VS8。更新の新しい順・100 件まで)。
@@ -49,7 +49,7 @@ const TAIL = `AND NOT EXISTS (SELECT 1 FROM json_each(?2) j WHERE NOT (s.title L
 AND r.deleted_at IS NULL AND m.archived_at IS NULL AND (?3 IS NULL OR r.module_id = ?3)
 AND (?4 IS NULL OR r.module_id NOT IN (SELECT module_id FROM user_hidden_module WHERE user_id = ?4))
 ORDER BY r.updated_at DESC, r.id DESC LIMIT 100`
-const HEAD = 'SELECT r.id, r.module_id AS moduleId, r.title, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id'
+const HEAD = 'SELECT r.id, r.module_id AS moduleId, r.title, r.vals, r.updated_at AS updatedAt FROM record_search s JOIN record r ON r.id = s.rowid JOIN module m ON m.id = r.module_id'
 type Scope = { moduleId: number | null; hiddenFor: number | null }
 const searchByMatch = read(`${HEAD}\nWHERE record_search MATCH ?1 ${TAIL}`, hit, (match: string, likes: string, scope: Scope) => [match, likes, scope.moduleId, scope.hiddenFor])
 // LIKE だけの文の ?1 は常に null(束ねる値の番号を MATCH の文とそろえる)

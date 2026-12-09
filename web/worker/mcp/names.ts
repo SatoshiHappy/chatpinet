@@ -2,6 +2,7 @@
 // 候補(一覧・断りの detail)に出すのは有効なものだけ(廃止は候補から外す = テーブル VS)。定義を直すツールだけが廃止したものを名前で受ける(廃止をやめるため)
 import type { Res } from '../../shared/contracts'
 import type { SnapshotLabels } from '../../shared/contracts/snapshot'
+import type { RowItem } from '../../shared/row-layout'
 import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
 import { tagName } from '../../shared/field-types'
 import { must, unreachable } from '../../shared/must'
@@ -104,6 +105,11 @@ export class Defs {
       ...(f.type === 'enum' || f.type === 'relation' ? { multiple: f.config.multiple === true } : {}),
       ...(f.type === 'relation' && f.config.targetModuleId !== undefined ? { targetModule: this.moduleById(f.config.targetModuleId).name } : {}),
       ...(f.type === 'enum' ? { options: f.options.filter((o) => !o.archived).map((o) => o.label) } : {}),
+      ...(f.type === 'enum' && f.options.some((o) => !o.archived && o.color !== null)
+        ? { optionColors: Object.fromEntries(f.options.filter((o) => !o.archived && o.color !== null).map((o) => [o.label, o.color])) }
+        : {}),
+      ...(f.unit === null ? {} : { unit: f.unit }),
+      ...(f.shortLabel === null ? {} : { shortLabel: f.shortLabel }),
       ...(block === undefined ? {} : { block }),
       ...(f.archived ? { archived: true } : {}),
     }
@@ -119,9 +125,20 @@ export class Defs {
       category: m.category,
       ...(m.icon === null ? {} : { icon: m.icon }),
       ...(m.color === null ? {} : { color: m.color }),
+      ...(m.rowLayout === null ? {} : { rowLayout: { lines: m.rowLayout.lines.map((line) => line.map((item) => this.rowItemName(item))) } }),
       ...(m.archived ? { archived: true } : {}),
       fields: this.activeFields(m).map((f) => this.describeField(f)),
     }
+  }
+
+  /** 行の形の項目を名前で(update_module の rowLayout と同じ形) */
+  rowItemName(item: RowItem): string | { range: [string, string] } {
+    const nameOf = (id: number) => this.fieldsById.get(id)?.field.name ?? String(id)
+    return 'field' in item ? nameOf(item.field) : { range: [nameOf(item.range[0]), nameOf(item.range[1])] }
+  }
+  /** 行の形の項目を id で(無い名前は unknown_field。廃止したフィールドも受ける = テーブル LY の LY7) */
+  rowItem(m: Mod, item: string | { range: [string, string] }): RowItem {
+    return typeof item === 'string' ? { field: this.definedField(m, item).id } : { range: [this.definedField(m, item.range[0]).id, this.definedField(m, item.range[1]).id] }
   }
 
   /** 名前と型の付いた、合わなかったフィールド(invalid_value の detail) */

@@ -7,7 +7,7 @@
 // - 選択肢の行: v1 の enum の { choices } と、レコードに残っていて今の選択肢に無い値(廃止した選択肢 = §4。archived_at は取り込みの時刻)。
 //   id はフィールドの id の順・並びの順に 1 から振り、created_at・updated_at はフィールドのもの。config は { multiple: false }(v1 は複数を選べない)
 // - 時刻は toISOString の形(新しい方はミリ秒まで持つので、v1 のマイクロ秒は切る)
-// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空・モジュールのマーク(icon・color)は null(v1 に無い)
+// - 未記入: 値の null・空の補足はキーを消す(§2 の 6・VL18)。同じタグの名前は 1 つにまとめる(VL20)。モジュールとフィールドの説明は空・モジュールのマーク(icon・color)・行の形(row_layout)・単位と短い名前・選択肢の色は null(v1 に無い)
 // - 履歴: レコードごとに version 1・import の 1 行(時刻は取り込みの時刻)。id はレコードの id の順に 1 から。レコードの version は 1 にする
 // - 保存条件: 条件木と sort_field の名前を id に直し(enum の値は選択肢の id・タグは id)、API と同じ形(shapes.newSavedSearch)とテーブル CD
 //   (worker/services/condition.ts の conditionIssues)を通す。日付の葉と home_count 51 以上は止める(§4)。持ち主は v1 のユーザー名 → メール
@@ -161,7 +161,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
     const updated = iso(row.updated_at, `${where}.updated_at`)
     if (!okDef || archived === undefined || !created || !updated) continue
     moduleIds.set(row.name, row.id)
-    tables.module.push({ id: row.id, name: row.name, label: row.label, description: '', category: row.category, icon: null, color: null, sort_order: row.sort_order, archived_at: archived, created_at: created, updated_at: updated })
+    tables.module.push({ id: row.id, name: row.name, label: row.label, description: '', category: row.category, icon: null, color: null, row_layout: null, sort_order: row.sort_order, archived_at: archived, created_at: created, updated_at: updated })
   }
   /** モジュールの中の名前のキー(ブロックとフィールド) */
   const key = (moduleId: number, name: string) => `${moduleId}\u0000${name}`
@@ -211,6 +211,8 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
       config: JSON.stringify(config),
       sort_order: row.sort_order,
       list_order: row.list_order,
+      unit: null,
+      short_label: null,
       archived_at: archived,
       created_at: created,
       updated_at: updated,
@@ -267,7 +269,7 @@ export function convertV1(files: V1Files, now: string, owners: Owners = {}): Con
       if (byLabel.has(label)) return void fail(`fields.jsonl(フィールド ${info.id})`, `選択肢「${label}」が重なっている`)
       if (archived && !passes(shapes.newOption, { label }, `records.jsonl の値(フィールド ${info.id} の今の選択肢に無い値)`)) return
       byLabel.set(label, nextOption)
-      tables.field_option.push({ id: nextOption, field_id: info.id, label, sort_order: i + 1, archived_at: archived ? now : null, created_at: created, updated_at: updated })
+      tables.field_option.push({ id: nextOption, field_id: info.id, label, color: null, sort_order: i + 1, archived_at: archived ? now : null, created_at: created, updated_at: updated })
       nextOption++
     })
     optionIds.set(info.id, byLabel)

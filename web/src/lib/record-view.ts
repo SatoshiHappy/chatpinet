@@ -2,8 +2,8 @@
 // 項目の出し方(表 RF)・関連の箱(表 RL)。部品はこの関数を呼ぶだけにする(DOM を使わない単体テストで表の各行を通す)
 import type { Res } from '../../shared/contracts'
 import { emptyFilter, filterPath, type Module } from './filter'
-import { rowCells } from './list-rows'
-import { archivedLabel, blockGroups, deletedTitle, displayValue, listColumns, type Field } from './vals'
+import { cellText, rowLines, type RowModule } from './list-rows'
+import { archivedLabel, blockGroups, deletedTitle, displayValue, type Field } from './vals'
 import { unreachable } from '../../shared/must'
 
 type Detail = Res<'GET /api/records/:recordId'>
@@ -85,12 +85,12 @@ type RelatedRow = { recordId: number; title: string; summary: string }
 /** 関連の箱のタブ(モジュールごと) */
 export type RelatedTab = { module: Module; label: string; rows: RelatedRow[] }
 
-/** つながったレコードの短い説明(値は API が一覧の列だけ返す = データモデルのテーブル RD)。columns = そのモジュールの listColumns */
-export function summaryOf(columns: readonly Field[], vals: Readonly<Record<string, unknown>>): string {
-  const { short, text } = rowCells(columns, vals)
-  return [...short, ...text]
+/** つながったレコードの短い説明(行の項目の字を先頭から 2 つ。値は API が行に出すフィールドだけ返す = データモデルのテーブル RD の RD5)。module = そのレコードのモジュール */
+export function summaryOf(module: RowModule, vals: Readonly<Record<string, unknown>>): string {
+  return rowLines(module, vals)
+    .flat()
     .slice(0, 2)
-    .map((c) => c.text)
+    .map(cellText)
     .join('・')
 }
 
@@ -105,14 +105,13 @@ export function relatedTabs(module: Pick<Module, 'fields'>, record: Pick<Detail,
   const links = [...refs, ...record.referencedBy]
   // 有効なつながり(指す先と、有効なフィールドで指す側)があるレコード。無ければ題に「(廃止)」
   const live = new Set([...refs, ...record.referencedBy.filter((l) => !archivedFields.has(l.fieldId))].map((l) => l.recordId))
-  // 一覧の列はモジュールごとに 1 回だけ求める
-  const columns = new Map(modules.map((m) => [m.id, listColumns(m.fields)]))
+  const byId = new Map(modules.map((m) => [m.id, m]))
   const byModule = new Map<number, Map<number, RelatedRow>>()
   for (const l of links) {
     const rows = byModule.get(l.moduleId) ?? new Map<number, RelatedRow>()
     byModule.set(l.moduleId, rows)
     if (!rows.has(l.recordId))
-      rows.set(l.recordId, { recordId: l.recordId, title: archivedLabel({ label: l.title, archived: !live.has(l.recordId) }), summary: summaryOf(columns.get(l.moduleId) ?? [], l.vals) })
+      rows.set(l.recordId, { recordId: l.recordId, title: archivedLabel({ label: l.title, archived: !live.has(l.recordId) }), summary: summaryOf(byId.get(l.moduleId) ?? { fields: [], rowLayout: null }, l.vals) })
   }
   return modules
     .filter((m) => byModule.has(m.id))

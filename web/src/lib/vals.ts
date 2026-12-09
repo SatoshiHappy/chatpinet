@@ -113,7 +113,11 @@ export const archivedLabel = (d: { label: string; archived: boolean }) => (d.arc
 /** 消した指す先の題に「削除済み」と添える(テーブル VS の VS8) */
 export const deletedTitle = (title: string) => `${title}(削除済み)`
 
-/** 値を表示の文字にする(relation は値に入らない。指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6)。複数の選択肢は sep でつなぐ */
+/** 数を見せる字(整数は桁区切り。単位は添えない = 呼び手が添える。見た目.md の表 RV の RV7) */
+export const numberShown = (f: Pick<Field, 'type'>, v: unknown) => (f.type === 'integer' && typeof v === 'number' ? v.toLocaleString('ja-JP') : valueText(v))
+
+/** 値を表示の文字にする(relation は値に入らない。指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6)。複数の選択肢は sep でつなぐ。数は単位を添える */
+
 export function displayValue(f: Field, v: unknown, sep = '、'): string {
   switch (f.type) {
     case 'rating':
@@ -122,8 +126,9 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
       return TRISTATE_LABELS[v as keyof typeof TRISTATE_LABELS] ?? String(v)
     case 'date':
       return typeof v === 'string' ? v.replaceAll('-', '/') : String(v)
+    case 'integer':
     case 'decimal':
-      return valueText(v)
+      return `${numberShown(f, v)}${f.unit ?? ''}`
     case 'enum':
       return (Array.isArray(v) ? v : [v])
         .map((id) => {
@@ -132,7 +137,6 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
         })
         .join(sep)
     case 'text':
-    case 'integer':
     case 'relation': // vals に入らない(呼び手が refs で出す)
       return String(v)
     default:
@@ -158,11 +162,3 @@ export const withTag = (tags: readonly string[], raw: string) => {
   const name = raw.trim()
   return name === '' || tags.includes(name) ? [...tags] : [...tags, name]
 }
-
-/** 行の一覧の列の値(列 = listColumns の結果。値の無い列は飛ばす。関連は一覧の行に値を持たない = データモデル §2 の 6) */
-export const columnValues = (columns: readonly Field[], vals: Readonly<Record<string, unknown>>) =>
-  columns.flatMap((f) => (vals[String(f.id)] === undefined ? [] : [{ field: f, text: displayValue(f, vals[String(f.id)]) }]))
-/** ホームのウィジェットの行の 2 行目に出す一覧の列の数(今は固定。ウィジェットごとに選べるようにするのは後 = 見た目.md のホーム) */
-const WIDGET_COLUMNS = 5
-/** ウィジェットの列(一覧の列の先頭 WIDGET_COLUMNS 個) */
-export const widgetColumns = (fields: readonly Field[]) => listColumns(fields).slice(0, WIDGET_COLUMNS)

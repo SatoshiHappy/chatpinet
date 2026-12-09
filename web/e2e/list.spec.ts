@@ -292,3 +292,47 @@ test('LM7 絞った一覧(?f=)でも、消すと行が一覧から消えてメ�
   await expect(row).toHaveCount(0)
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
 })
+
+test('行の形(表 RV): モジュールの一覧・ホームのウィジェット・検索の結果が同じ行(項目名なし・選択肢の色・範囲と単位・◯✕?)', async ({ page, request }) => {
+  const word = `ようてん${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `要点 ${word}`, color: 'teal' })
+  const field = (data: Record<string, unknown>) => post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, ...data })
+  const priority = await field({ label: '志望度', type: 'rating' })
+  const axis = await field({ label: '戦略軸', type: 'enum', config: { multiple: false }, options: ['A軸', 'その他'] })
+  const listed = await field({ label: '上場企業', type: 'tristate' })
+  const sub = await field({ label: '大手子会社', type: 'tristate' })
+  const lo = await field({ label: '年収下限', type: 'integer' })
+  const hi = await field({ label: '年収上限', type: 'integer' })
+  const patch = async (path: string, data: unknown) => expect((await request.patch(path, { headers, data })).status()).toBe(200)
+  await patch(`/api/fields/${lo}`, { unit: '万円' })
+  await patch(`/api/fields/${hi}`, { unit: '万円' })
+  await patch(`/api/fields/${listed}`, { shortLabel: '上場' })
+  await patch(`/api/fields/${sub}`, { shortLabel: '子会社' })
+  const options = ((await (await request.get('/api/modules', { headers })).json()) as { modules: { id: number; fields: { id: number; options: { id: number }[] }[] }[] }).modules
+    .find((m) => m.id === moduleId)!
+    .fields.find((f) => f.id === axis)!.options
+  await patch(`/api/options/${options[0]!.id}`, { color: 'blue' })
+  await patch(`/api/modules/${moduleId}`, { rowLayout: { lines: [[{ field: priority }, { field: axis }], [{ range: [lo, hi] }, { field: listed }, { field: sub }]] } })
+  await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 朝凪`, vals: { [priority]: 4, [axis]: options[0]!.id, [listed]: 'yes', [sub]: 'no', [lo]: 680, [hi]: 1000 } })
+  await post(request, '/api/saved-searches', { name: `要点 ${word}`, moduleId, condition: { op: 'and', children: [{ op: 'contains', field: 'title', value: word }] }, showOnHome: true, homeCount: 3 })
+
+  const expectRow = async (row: import('@playwright/test').Locator) => {
+    await expect(row).toContainText(`${word} 朝凪`)
+    await expect(row).toContainText('★★★★☆')
+    await expect(row).toContainText('680〜1,000万円')
+    await expect(row).toContainText('◯上場')
+    await expect(row).toContainText('✕子会社')
+    await expect(row).not.toContainText('志望度')
+    await expect(row.getByText('A軸', { exact: true })).toHaveAttribute('data-module-color', 'blue')
+    await expect(row.getByText('✕子会社')).toHaveAttribute('data-module-color', 'gray')
+  }
+  await page.goto(`/m/${moduleId}`)
+  await expectRow(page.getByRole('list', { name: 'レコード' }).getByRole('link').first())
+  await page.goto('/')
+  await expectRow(page.getByRole('region', { name: `要点 ${word}` }).getByRole('list', { name: 'レコード' }).getByRole('link').first())
+  await page.goto(`/search?q=${encodeURIComponent(word)}`)
+  const found = page.getByRole('list', { name: 'レコード' }).getByRole('link').first()
+  await expectRow(found)
+  // 横断の検索は 2 段目の頭にモジュール名
+  await expect(found).toContainText(`要点 ${word}`)
+})

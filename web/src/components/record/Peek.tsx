@@ -1,11 +1,11 @@
 // のぞき見(見た目.md の表 PK): 関連の行・ブロックの関連の札を押すと、下からシート(モジュール・題・主な項目と「閉じる」「開く」)。
-// 主な項目 = そのモジュールの一覧の列の値(表 RF の出し方)。閉じる・外を押す・Esc で閉じて、元の画面のまま
+// 主な項目 = そのモジュールの行に出すフィールドの値(行の形があればその項目、無ければ一覧の列。表 RF の出し方)。閉じる・外を押す・Esc で閉じて、元の画面のまま
 import { Link } from 'react-router'
 import { closeDialog } from '../../lib/dialog'
 import type { Module } from '../../lib/filter'
 import { useRecord } from '../../lib/queries'
 import { fieldCell } from '../../lib/record-view'
-import { listColumns } from '../../lib/vals'
+import { rowFields } from '../../lib/list-rows'
 import { ModuleMark } from '../app/ModuleMark'
 import { Sheet } from '../app/Sheet'
 import { Loading } from '../Shell'
@@ -48,8 +48,8 @@ function PeekBody({ recordId, modules }: { recordId: number; modules: readonly M
               </h2>
             </div>
           </div>
-          {/* 一覧の列は関連を含まない(札は出ない) */}
-          {mod && <FieldCells cells={listColumns(mod.fields).flatMap((f) => fieldCell(f, r, modules) ?? [])} />}
+          {/* 行に出すフィールドは関連を含まない(札は出ない) */}
+          {mod && <FieldCells cells={rowFields(mod).flatMap((f) => fieldCell(f, r, modules) ?? [])} />}
         </div>
       )}
       <div className="flex items-center">

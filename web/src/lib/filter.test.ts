@@ -43,7 +43,7 @@ describe('targetsOf と sortTargetsOf', () => {
 
 describe('leafText', () => {
   const m = mod([
-    field(1, 'enum', { label: '地域', options: [{ id: 9, label: '静岡', sortOrder: 0, archived: false }] }),
+    field(1, 'enum', { label: '地域', options: [{ id: 9, label: '静岡', color: null, sortOrder: 0, archived: false }] }),
     field(2, 'rating', { label: '評価' }),
     field(3, 'tristate', { label: '外気浴' }),
   ])

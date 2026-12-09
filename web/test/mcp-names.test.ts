@@ -198,3 +198,26 @@ describe('テーブル SR', () => {
     expect((await ok<Found>('search_records', { limit: 1 })).records).toHaveLength(1)
   })
 })
+
+describe('行の形を MCP で書く(データモデル §2.24。名前で受けて id に直し、名前で返す)', () => {
+  it('update_module の rowLayout・update_field の unit と shortLabel・update_option の color を書いて list_modules に出す。無い名前は unknown_field', async () => {
+    const { moduleId } = await addModule('mn_row', ['memo'])
+    await addField(moduleId, { name: 'lo', type: 'integer' })
+    await addField(moduleId, { name: 'hi', type: 'integer' })
+    await addField(moduleId, { name: 'listed', type: 'tristate', label: '上場企業' })
+    await addField(moduleId, { name: 'axis', type: 'enum', config: { multiple: false }, options: ['A', 'B'] })
+    const layout = { lines: [['axis'], [{ range: ['lo', 'hi'] }, 'listed']] }
+    expect(await ok('update_module', { module: 'mn_row', rowLayout: layout })).toMatchObject({ module: { rowLayout: layout } })
+    await ok('update_field', { module: 'mn_row', field: 'lo', unit: '万円' })
+    await ok('update_field', { module: 'mn_row', field: 'listed', shortLabel: '上場' })
+    await ok('update_option', { module: 'mn_row', field: 'axis', option: 'A', color: 'blue' })
+    const listed = (await ok<{ modules: { name: string; rowLayout?: unknown; fields: Record<string, unknown>[] }[] }>('list_modules', {})).modules.find((m) => m.name === 'mn_row')
+    expect(listed?.rowLayout).toEqual(layout)
+    expect(listed?.fields.find((f) => f.name === 'lo')).toMatchObject({ unit: '万円' })
+    expect(listed?.fields.find((f) => f.name === 'listed')).toMatchObject({ shortLabel: '上場' })
+    expect(listed?.fields.find((f) => f.name === 'axis')).toMatchObject({ optionColors: { A: 'blue' } })
+    expect(await refused('update_module', { module: 'mn_row', rowLayout: { lines: [['nothing']] } })).toMatchObject({ error: 'unknown_field', detail: { unknown: ['nothing'] } })
+    expect(await refused('update_module', { module: 'mn_row', rowLayout: { lines: [[{ range: ['lo', 'memo'] }]] } })).toMatchObject({ error: 'invalid_value' })
+    expect(await ok('update_module', { module: 'mn_row', rowLayout: null })).not.toHaveProperty('module.rowLayout')
+  })
+})

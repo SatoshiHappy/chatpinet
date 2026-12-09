@@ -33,3 +33,6 @@ export const MODULE_COLORS = ['orange', 'blue', 'red', 'teal', 'purple', 'yellow
 
 /** 画面下部のメニューに並べられる数(データモデル §2 の 17)。守るのは書く API の契約だけ(DB は持たない) */
 export const TAB_MODULES_MAX = 4
+
+/** 選択肢の色(行のバッジ。データモデル §2.24): モジュールの色と、目立たせない灰色。null = モジュールの色 */
+export const OPTION_COLORS = [...MODULE_COLORS, 'gray'] as const
