@@ -588,10 +588,19 @@ h2:has(> .tile) {
   /* ブロックのタブ・関連のモジュールのタブ = 切り替え: さらに薄い緑のピルの中で、選んだタブを白のピルに緑の字(表 RX の RX1)。
      押す所は 44 の高さのまま(HIG)、見える白のピルは上下を 4 ずつ空けた 36(::before) */
   .rtabs { display: flex; gap: 2px; margin: 0.75rem 0 0; padding: 0 4px; border-radius: 999px; background: var(--chip); overflow-x: auto; scrollbar-width: none; }
-  .rtabs > [role='tab'] { flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
-  .rtabs > [aria-selected='true'] { position: relative; isolation: isolate; color: var(--accent); }
+  /* ビューの切り替えのピル(見た目.md の「画面: ビュー」)はページを替えるリンクで、選んだものは aria-current */
+  .rtabs > :is([role='tab'], a) { flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
+  .rtabs > :is([aria-selected='true'], [aria-current='page']) { position: relative; isolation: isolate; color: var(--accent); }
   .rtabs > [aria-selected='true'] .count { background: var(--chip); }
-  .rtabs > [aria-selected='true']::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
+  .rtabs > :is([aria-selected='true'], [aria-current='page'])::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
+  .view-tabs { margin-block-end: 0.5rem; }
+  /* ビューの枠: 縁と地を持たず、画面の端から端まで(中身の余白は枠の中の body = モックと同じ)。高さは ViewFrame が画面下部のメニューの上までに合わせる */
+  .view-frame { display: block; box-sizing: border-box; inline-size: calc(100% + var(--gutter-l) + var(--gutter-r)); margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r)); border: 0; background: transparent; }
+  .view-notes { margin: 0 0 0.5rem; padding: 0 0.25rem; color: var(--muted); font-size: var(--size-note); }
+  .view-notes p { margin: 0; }
+  /* 開いたまま固まったときの知らせ(表 VF の VF3): どの画面でも上に浮かべる白い箱(ホームの上の帯と検索の面をつないだまま) */
+  .frozen-notice { position: fixed; z-index: 30; inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); inset-inline: 12px; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); color: var(--danger); font-size: var(--size-label); }
+  .frozen-notice p { flex: 1; margin: 0; }
   .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
   .swiper { display: flex; margin-inline: calc(-1 * var(--box-pad)); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }

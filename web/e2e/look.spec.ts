@@ -81,3 +81,23 @@ test('ずれの検知: レコード(箱・タブ・関連・のぞき見)', asyn
   await expect(page.getByRole('dialog', { name: `${word} 指す先` })).toBeVisible()
   await noDrift(page)
 })
+
+test('ずれの検知: ビュー(切り替えのピル・枠の上の知らせ・枠・固まった知らせ)', async ({ page, request }) => {
+  const word = `ずれ${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `ずれ ${word}` })
+  const used = await post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, label: '使う', type: 'text' })
+  await post(request, `/api/modules/${moduleId}/fields`, { name: `f_${unique()}`, label: '使わない', type: 'text' })
+  const html = '<div class="cp-box"><h1 class="cp-title">ずれ</h1></div>'
+  const names = ['選考ボード', `とても長いビューの名前 ${word}`, '要点']
+  const ids: number[] = []
+  for (const name of names) ids.push(await post(request, `/api/modules/${moduleId}/views`, { name, intent: 'E2E', html, uses: { used }, bridgeVersion: 1 }))
+  await page.goto(`/m/${moduleId}`)
+  await expect(page.getByRole('navigation', { name: '見方' }).getByRole('link')).toHaveCount(4)
+  await noDrift(page)
+  await page.evaluate(() => localStorage.setItem('chatpinet:open_view', JSON.stringify({ viewId: 1, name: '選考ボード' })))
+  await page.goto(`/m/${moduleId}/v/${ids[0]}`)
+  await expect(page.getByRole('status').filter({ hasText: '選考ボード' })).toBeVisible()
+  await expect(page.frameLocator('iframe.view-frame').locator('h1')).toHaveText('ずれ')
+  await expect(page.getByText('このビューに渡していない項目が 1 個あります')).toBeVisible()
+  await noDrift(page)
+})

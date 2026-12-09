@@ -42,6 +42,7 @@ describe('表 BT tabCurrent', () => {
   const home = { kind: 'home' } as const
   const list = (module: number) => ({ kind: 'list', module }) as const
   const record = (module: number) => ({ kind: 'record', module }) as const
+  const view = (module: number) => ({ kind: 'view', module }) as const
   it('BT1 BT2 ホームの項目は、ホームを開いているときだけ page', () => {
     expect(tabCurrent(null, home)).toBe('page')
     expect(tabCurrent(null, list(3))).toBeUndefined()
@@ -57,5 +58,10 @@ describe('表 BT tabCurrent', () => {
     expect(tabCurrent(3, home)).toBeUndefined()
     expect(tabCurrent(3, list(4))).toBeUndefined()
     expect(tabCurrent(3, record(4))).toBeUndefined()
+    expect(tabCurrent(3, view(4))).toBeUndefined()
+    expect(tabCurrent(null, view(3))).toBeUndefined()
+  })
+  it('BT6 そのモジュールのビューは true', () => {
+    expect(tabCurrent(3, view(3))).toBe('true')
   })
 })

@@ -245,10 +245,10 @@ export const viewRoutes = [
     }),
   ),
 
-  route('POST /api/views/:viewId/bridge/query', (c, { params, body }) => {
+  route('POST /api/views/:viewId/bridge/query', (c, { params, body: { condition = { op: 'and', children: [] }, ...body } }) => {
     // BR1: 形だけを先に見る(深さと節の数の上限を先に見てから、別名をどれも仮の id 1 にして、条件木の契約に通す)
-    if (!withinConditionLimits(body.condition)) return refuse('invalid_body', [{ path: 'condition', message: '条件木の深さか節の数が上限を超える' }])
-    const shapeOnly = translate(body.condition, body.sortField, () => ({ id: 1, optionIds: null }))
+    if (!withinConditionLimits(condition)) return refuse('invalid_body', [{ path: 'condition', message: '条件木の深さか節の数が上限を超える' }])
+    const shapeOnly = translate(condition, body.sortField, () => ({ id: 1, optionIds: null }))
     if (!conditionShape.safeParse(shapeOnly.tree).success) return refuse('invalid_body', [{ path: 'condition', message: '条件木の形が契約に合わない' }])
     return transact(c.get('db'), (t) => {
       const o = openView(t, params.viewId, body.version)
@@ -264,7 +264,7 @@ export const viewRoutes = [
           },
         ]),
       )
-      const { tree, sort, issues } = translate(body.condition, body.sortField, (a) => byAlias.get(a))
+      const { tree, sort, issues } = translate(condition, body.sortField, (a) => byAlias.get(a))
       const cond = conditionShape.parse(tree) as ConditionGroup
       const all = [...issues, ...conditionIssues(cond, sort, loadContext(t, o.view.module_id, cond))]
       if (all.length > 0) return t.refuse('invalid_condition', { issues: all }) // BR5

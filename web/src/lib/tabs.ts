@@ -28,10 +28,10 @@ export function tabChoices<M extends TabModule>(modules: readonly M[], hiddenIds
   return { chosen, rest: visible.filter((m) => !inTabs.has(m.id)) }
 }
 
-/** 画面下部のメニューを出す画面(ホーム・モジュールの一覧・レコードの画面だけ。ほかの画面はメニューを出さない = 型で止める) */
-export type TabScreen = { kind: 'home' } | { kind: 'list'; module: number } | { kind: 'record'; module: number }
+/** 画面下部のメニューを出す画面(ホーム・モジュールの一覧・レコード・ビューの画面だけ。ほかの画面はメニューを出さない = 型で止める) */
+export type TabScreen = { kind: 'home' } | { kind: 'list'; module: number } | { kind: 'record'; module: number } | { kind: 'view'; module: number }
 
-/** メニューの項目の aria-current(見た目.md の表 BT)。item = 項目のモジュールの id(ホームは null)。その画面なら page、そのモジュールのレコードなら true */
+/** メニューの項目の aria-current(見た目.md の表 BT)。item = 項目のモジュールの id(ホームは null)。その画面なら page、そのモジュールのレコードとビューなら true */
 export function tabCurrent(item: number | null, screen: TabScreen): 'page' | 'true' | undefined {
   if (screen.kind === 'home') return item === null ? 'page' : undefined
   if (item !== screen.module) return undefined

@@ -263,6 +263,10 @@ describe('テーブル BR ビューの枠とブリッジの読み', () => {
     expect(found.total).toBe(1)
     expect(found.records[0]?.values).toEqual({ stage: 'a' })
     expect(found.records[0]?.tags).toEqual(['t1', 't2'])
+    // 条件を送らなければ全部(案内の condition? = 省ける)
+    const all = await request(`/api/views/${v.id}/bridge/query`, json('POST', { version: 1 }))
+    expect(all.status).toBe(200)
+    expect(((await all.json()) as { total: number }).total).toBe(1)
     const one = (await (await request(`/api/views/${v.id}/bridge/records/${s.recordId}?version=1`)).json()) as { body: string; values: Record<string, unknown> }
     expect(one).toMatchObject({ body: '本文', values: { stage: 'a' } })
     // 宣言に無い memo は返さない
