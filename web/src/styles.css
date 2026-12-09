@@ -544,8 +544,8 @@ h2:has(> .tile) {
     touch-action: manipulation;
     margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
   }
-  /* 見えていないページは描かない(モジュールの一覧は件数の上限が無い)。高さは 9 行分として場所を取る */
-  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: var(--gutter-l) var(--gutter-r); scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rowh, 72px) * 9); }
+  /* 見えていないページは描かない(モジュールの一覧は件数の上限が無い)。高さは 1 ページの行の数(--page-rows = PAGE_SIZE)分として場所を取る */
+  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: var(--gutter-l) var(--gutter-r); scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rowh, 72px) * var(--page-rows, 9)); }
   @media (prefers-reduced-motion: no-preference) { .pager { scroll-behavior: smooth; } }
   /* 長押しでメニューを開く行: iPhone のリンクの吹き出しと字の選択を出さない */
   .record-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

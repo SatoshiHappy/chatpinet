@@ -1,6 +1,6 @@
 // レコードの一覧のページ(見た目.md の「画面: 一覧とレコード」・modern-web-guidance の carousel):
 // ページの帯(左 = 追加、右 = n / m ページ(k 件)と ‹ ›)→ 9 件(PAGE_SIZE)ずつのページを横に並べた帯(横にスワイプか ‹ › で替える。scroll-snap)→ ページの下の帯。
-// 行の高さ = 一覧の頭から画面下部のメニューまで ÷ 9(縦の scroll-snap で一覧の頭に止まり、9 件がちょうど画面に入る)。
+// 行の高さ = 一覧の頭から画面下部のメニューまで ÷ PAGE_SIZE(縦の scroll-snap で一覧の頭に止まり、1 ページの件数がちょうど画面に入る)。
 // ページを替えたとき一覧の頭より下まで読んでいたら、一覧の頭へ戻す。替わったページは読み上げる(落ち着いてから)
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
@@ -18,7 +18,11 @@ import { RowMenu } from './RowMenu'
 
 /** 一覧の頭を止める位置(画面の上の安全な領域 = styles.css の .pager の scroll-margin-top) */
 const snapTop = (el: Element) => Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0
-const fitRows = (el: HTMLElement, avail: number) => el.style.setProperty('--rowh', `${rowHeight(avail)}px`)
+const fitRows = (el: HTMLElement, avail: number) => {
+  el.style.setProperty('--rowh', `${rowHeight(avail)}px`)
+  // 見えていないページの場所取りの高さ(styles.css の .pager > .page)も同じ行の数で
+  el.style.setProperty('--page-rows', String(PAGE_SIZE))
+}
 
 type Props = {
   /** undefined = 条件を読めなかった(一覧は出さず、追加だけ出す) */
