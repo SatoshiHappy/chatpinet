@@ -3,6 +3,8 @@ import { front } from './front'
 import type { Bindings } from './types'
 
 export { ChatpinetStore } from './store'
+// エージェント専用の入口(データモデル テーブル AG)。サービスバインディングからだけ届く
+export { AgentEntry } from './agent'
 
 export default {
   fetch: front.fetch,

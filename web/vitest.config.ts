@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
-      miniflare: { bindings: { TEST_DECLARED: declared, ACCESS_TEAM_DOMAIN: 'https://test.cloudflareaccess.com', ACCESS_AUD: 'test-aud' } },
+      miniflare: { bindings: { TEST_DECLARED: declared, ACCESS_TEAM_DOMAIN: 'https://test.cloudflareaccess.com', ACCESS_AUD: 'test-aud', AGENT_EMAILS: 'alice@example.com, Bob@Example.com' } },
     }),
   ],
   test: {
