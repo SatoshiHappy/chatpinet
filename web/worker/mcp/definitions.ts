@@ -6,7 +6,8 @@ import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
 import { AI_TYPES, FIELD_TYPE_NAMES } from '../../shared/field-types'
 import { MODULE_COLORS, MODULE_ICONS, OPTION_COLORS } from '../../shared/module-looks'
-import { looksMisplaced, ROW_ITEMS_MAX, ROW_LINES_MAX } from '../../shared/row-layout'
+import { unitOrShortLabelMisplaced } from '../../shared/field-types'
+import { ROW_ITEMS_MAX, ROW_LINES_MAX } from '../../shared/row-layout'
 import { ADD, isOk, READ, REPLACE, refuse, tool, type ApiError, type Call } from './call'
 import { Defs, okBody, similarFields, type Field, type Mod } from './names'
 
@@ -103,9 +104,13 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       // 名前を id に直す(無い名前は unknown_field。フィールドの型・重なりの検査は API = テーブル LY)
       const layout = rowLayout == null ? rowLayout : { lines: rowLayout.lines.map((line) => line.map((item) => defs.rowItem(m, item))) }
       const reply = await call(pathOf('PATCH /api/modules/:moduleId', { moduleId: m.id }), { method: 'PATCH', json: { ...patch, rowLayout: layout } })
-      // 行の形の断り(テーブル LY の LY3〜LY6)は API が理由を返さないので、書ける形を添える
+      // 行の形の断り(テーブル LY の LY3〜LY6)は、API の理由(detail の rowLayout)のまま返し、書ける形を添える
       if (layout != null && !isOk(reply) && (reply.body as ApiError).error === 'invalid_value')
-        refuse('invalid_value', undefined, 'rowLayout に relation は書けない・同じフィールドは 1 回だけ・range は別々の 2 つの integer。list_modules で型を確かめて直す')
+        refuse(
+          'invalid_value',
+          (reply.body as ApiError).detail,
+          'detail の rowLayout が理由(not_in_module = そのモジュールに無い・relation = relation は書けない・duplicate = 同じフィールドは 1 回だけ・range_type = range は別々の 2 つの integer)。list_modules で型を確かめて直す',
+        )
       okBody(defs, reply)
       const after = await Defs.load(call)
       return { module: after.describeModule(after.moduleById(m.id)) }
@@ -186,7 +191,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       // フィールドを先に引く(無い名前で断るときにブロックを作らない。MN7 の代償は、後のフィールドの書き込みが断られたときだけ)
       const f = defs.definedField(m, field)
       // 単位と短い名前を使わない型に書く断り(DF4)も、ブロックを作る前に理由を添えて返す
-      if (looksMisplaced(f.type, patch)) refuse('invalid_value', undefined, 'unit は integer・decimal だけ、shortLabel は tristate だけに書ける(null で消すのはどの型でも)')
+      if (unitOrShortLabelMisplaced(f.type, patch)) refuse('invalid_value', undefined, 'unit は integer・decimal だけ、shortLabel は tristate だけに書ける(null で消すのはどの型でも)')
       const blockIdValue = block === undefined || block === null ? block : await blockId(call, defs, m, block)
       okBody(defs, await call(pathOf('PATCH /api/fields/:fieldId', { fieldId: f.id }), { method: 'PATCH', json: { ...patch, blockId: blockIdValue } }))
       return reloadField(f)

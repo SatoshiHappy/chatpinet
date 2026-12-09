@@ -25,7 +25,8 @@ import {
 } from '../db/modules'
 import { ok, transact, transactOk } from '../db/run'
 import { fieldView, optionsByField, rowLayoutOf } from '../services/fields'
-import { layoutProblem, looksMisplaced } from '../../shared/row-layout'
+import { unitOrShortLabelMisplaced } from '../../shared/field-types'
+import { layoutProblem } from '../../shared/row-layout'
 
 export const moduleRoutes = [
   route('GET /api/modules', (c) => {
@@ -145,7 +146,8 @@ export const moduleRoutes = [
       if (body.name !== undefined && t.all(fieldsOfModule(f.module_id)).some((x) => x.id !== f.id && x.name === body.name)) return t.refuse('duplicate_name') // DF3
       // DF4: 置くブロックはそのモジュールのもの(null = ブロックの外)
       if (body.blockId != null && t.first(blockById(body.blockId))?.module_id !== f.module_id) return t.refuse('invalid_value')
-      if (looksMisplaced(f.type, body)) return t.refuse('invalid_value')
+      // DF4: 単位と短い名前を使わない型に書く
+      if (unitOrShortLabelMisplaced(f.type, body)) return t.refuse('invalid_value')
       const now = nowIso()
       t.run(
         updateField(

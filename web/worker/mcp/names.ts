@@ -162,7 +162,7 @@ export class Defs {
       const m = first?.id === undefined ? undefined : this.fieldsById.get(first.id)?.module
       return { unknown: d.unknown, fields: m ? this.activeFields(m).map((f) => this.describeField(f)) : [] }
     }
-    if (error === 'invalid_value') {
+    if (error === 'invalid_value' && typeof detail === 'object' && detail !== null && 'fieldIds' in detail) {
       const d = detail as InvalidValueDetail
       return { fields: d.fieldIds.map((k) => this.fieldById(k)).flatMap((f) => (f ? [this.invalidField(f)] : [])), tags: d.tags }
     }
