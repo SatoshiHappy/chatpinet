@@ -139,3 +139,25 @@ test('並べ替え: 見出しだけにして、つまみ(キーボード)で動�
   const names = (await savedSearches(request)).map((s) => s.name).filter((n) => n.endsWith(word))
   expect(names).toEqual([`後 ${word}`, `前 ${word}`])
 })
+
+test('棚は 5 件ずつ縦に束ね(束の頭は点線なし)、行の題の左にモジュールの色の縦線(色が無ければ灰・読み上げない)', async ({ page, request }) => {
+  const word = `たて${unique()}`
+  const colored = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `縦線 ${word}`, color: 'teal' })
+  const plain = await addModule(request, `縦線なし ${word}`)
+  for (let i = 1; i <= 7; i++) await post(request, `/api/modules/${colored}/records`, { title: `${word} その${i}`, vals: {} })
+  await post(request, `/api/modules/${plain}/records`, { title: `${word} 灰`, vals: {} })
+  await addWidget(request, `縦線 ${word}`, colored, word, 10)
+  await page.goto('/')
+  const rows = page.getByRole('region', { name: `縦線 ${word}` }).getByRole('list', { name: 'レコード' }).locator(':scope > li')
+  await expect(rows).toHaveCount(7)
+  const top = (i: number) => rows.nth(i).evaluate((el) => getComputedStyle(el).borderTopStyle)
+  expect([await top(0), await top(1), await top(4), await top(5), await top(6)]).toEqual(['none', 'dotted', 'dotted', 'none', 'dotted'])
+  // 縦線 = 行のモジュールの色(--mc-teal-fg #1f737b)。リンクの名前は題だけ
+  const bar = (link: ReturnType<typeof page.getByRole>) => link.locator('span[aria-hidden="true"]').first()
+  const first = rows.first().getByRole('link')
+  await expect(first).toHaveAccessibleName(new RegExp(`^${word} その7`))
+  await expect(bar(first)).toHaveCSS('background-color', 'rgb(31, 115, 123)')
+  // 色を選んでいないモジュールの行は灰(--mc-unset-fg #5d6561)
+  await page.goto(`/m/${plain}`)
+  await expect(bar(page.getByRole('link', { name: new RegExp(`${word} 灰`) }))).toHaveCSS('background-color', 'rgb(93, 101, 97)')
+})
