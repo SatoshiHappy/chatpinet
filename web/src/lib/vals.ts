@@ -1,5 +1,6 @@
 // レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
 import { DECIMAL_DIGITS, isDecimal, isInteger, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
+import { rowFieldsOf } from '../../shared/row-layout'
 import type { Res } from '../../shared/contracts'
 import { unreachable } from '../../shared/must'
 
@@ -113,7 +114,24 @@ export const archivedLabel = (d: { label: string; archived: boolean }) => (d.arc
 /** 消した指す先の題に「削除済み」と添える(テーブル VS の VS8) */
 export const deletedTitle = (title: string) => `${title}(削除済み)`
 
-/** 値を表示の文字にする(relation は値に入らない。指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6)。複数の選択肢は sep でつなぐ */
+const INTEGER_FORMAT = new Intl.NumberFormat('ja-JP')
+const DECIMAL_FORMAT = new Intl.NumberFormat('ja-JP', { maximumSignificantDigits: DECIMAL_DIGITS })
+/** 数を見せる字(桁区切り。小数は書いた桁のまま。単位は添えない = 呼び手が添える。見た目.md の表 RV の RV7) */
+export function numberShown(f: Pick<Field, 'type'>, v: unknown): string {
+  if (typeof v !== 'number') return valueText(v)
+  if (f.type === 'integer') return INTEGER_FORMAT.format(v)
+  if (f.type === 'decimal') return DECIMAL_FORMAT.format(v)
+  return valueText(v)
+}
+
+/** 選んだ選択肢(選んだ順。廃止した選択肢は「廃止」と添える = テーブル VS の VS6。知らない id は字のまま・色なし) */
+export const chosenOptions = (f: Field, v: unknown): { label: string; color: string | null }[] =>
+  (Array.isArray(v) ? v : [v]).map((id) => {
+    const o = f.options.find((x) => x.id === id)
+    return o === undefined ? { label: String(id), color: null } : { label: archivedLabel(o), color: o.color }
+  })
+
+/** 値を表示の文字にする(relation は値に入らない。指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6)。複数の選択肢は sep でつなぐ。数は単位を添える */
 export function displayValue(f: Field, v: unknown, sep = '、'): string {
   switch (f.type) {
     case 'rating':
@@ -122,17 +140,14 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
       return TRISTATE_LABELS[v as keyof typeof TRISTATE_LABELS] ?? String(v)
     case 'date':
       return typeof v === 'string' ? v.replaceAll('-', '/') : String(v)
+    case 'integer':
     case 'decimal':
-      return valueText(v)
+      return `${numberShown(f, v)}${f.unit ?? ''}`
     case 'enum':
-      return (Array.isArray(v) ? v : [v])
-        .map((id) => {
-          const o = f.options.find((x) => x.id === id)
-          return o === undefined ? String(id) : archivedLabel(o)
-        })
+      return chosenOptions(f, v)
+        .map((o) => o.label)
         .join(sep)
     case 'text':
-    case 'integer':
     case 'relation': // vals に入らない(呼び手が refs で出す)
       return String(v)
     default:
@@ -141,9 +156,8 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
 }
 
 /** 一覧の列(有効なフィールドで list_order のあるもの。テーブル VS の VS3) */
-export const listColumns = (fields: readonly Field[]) =>
-  // relation は一覧の API が関連を返さないので列に出さない(テーブル VS の脚注)
-  fields.filter((f) => !f.archived && f.listOrder !== null && f.type !== 'relation').sort((a, b) => (a.listOrder ?? 0) - (b.listOrder ?? 0) || a.id - b.id)
+// relation は一覧の API が関連を返さないので列に出さない(テーブル VS の脚注)。列の決め方は行に出すフィールドの読み(shared/row-layout.ts)と 1 つ
+export const listColumns = (fields: readonly Field[]) => rowFieldsOf(null, fields)
 
 /** フィールドをブロックごとに分ける(ブロックの外 → ブロックの並び。フィールドが無いブロックは出さない = データモデル §2 の 3) */
 export function blockGroups(fields: readonly Field[], blocks: readonly Block[]): { block: Block | null; fields: Field[] }[] {
@@ -158,11 +172,3 @@ export const withTag = (tags: readonly string[], raw: string) => {
   const name = raw.trim()
   return name === '' || tags.includes(name) ? [...tags] : [...tags, name]
 }
-
-/** 行の一覧の列の値(列 = listColumns の結果。値の無い列は飛ばす。関連は一覧の行に値を持たない = データモデル §2 の 6) */
-export const columnValues = (columns: readonly Field[], vals: Readonly<Record<string, unknown>>) =>
-  columns.flatMap((f) => (vals[String(f.id)] === undefined ? [] : [{ field: f, text: displayValue(f, vals[String(f.id)]) }]))
-/** ホームのウィジェットの行の 2 行目に出す一覧の列の数(今は固定。ウィジェットごとに選べるようにするのは後 = 見た目.md のホーム) */
-const WIDGET_COLUMNS = 5
-/** ウィジェットの列(一覧の列の先頭 WIDGET_COLUMNS 個) */
-export const widgetColumns = (fields: readonly Field[]) => listColumns(fields).slice(0, WIDGET_COLUMNS)

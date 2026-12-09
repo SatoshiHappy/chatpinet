@@ -19,5 +19,3 @@ export function menuGroups<M extends MenuModule>(modules: readonly M[], hiddenId
   return [...groups].map(([category, ms]) => ({ category, modules: ms }))
 }
 
-/** モジュールの id から表示名(横断の一覧の行に添える) */
-export const labelsById = (modules: readonly { id: number; label: string }[]): ReadonlyMap<number, string> => new Map(modules.map((m) => [m.id, m.label]))

@@ -10,6 +10,8 @@ const moduleRow = z.strictObject({
   category: z.string(),
   icon: z.string().nullable(),
   color: z.string().nullable(),
+  /** JSON の文字列か null(DB の CHECK がオブジェクトを守る。形は契約の rowLayout) */
+  row_layout: z.string().nullable(),
   sort_order: z.number(),
   archived_at: z.string().nullable(),
 })
@@ -26,15 +28,17 @@ const fieldRow = z.strictObject({
   config: z.string(),
   sort_order: z.number(),
   list_order: z.number().nullable(),
+  unit: z.string().nullable(),
+  short_label: z.string().nullable(),
   archived_at: z.string().nullable(),
 })
 const blockRow = z.strictObject({ id: z.number(), module_id: z.number(), name: z.string(), sort_order: z.number() })
-const optionRow = z.strictObject({ id: z.number(), field_id: z.number(), label: z.string(), sort_order: z.number(), archived_at: z.string().nullable() })
+const optionRow = z.strictObject({ id: z.number(), field_id: z.number(), label: z.string(), color: z.string().nullable(), sort_order: z.number(), archived_at: z.string().nullable() })
 
-const MODULE_COLS = 'id, name, label, description, category, icon, color, sort_order, archived_at'
-const FIELD_COLS = 'id, module_id, block_id, name, label, description, type, config, sort_order, list_order, archived_at'
+const MODULE_COLS = 'id, name, label, description, category, icon, color, row_layout, sort_order, archived_at'
+const FIELD_COLS = 'id, module_id, block_id, name, label, description, type, config, sort_order, list_order, unit, short_label, archived_at'
 const BLOCK_COLS = 'id, module_id, name, sort_order'
-const OPTION_COLS = 'id, field_id, label, sort_order, archived_at'
+const OPTION_COLS = 'id, field_id, label, color, sort_order, archived_at'
 
 export const allModules = read(`SELECT ${MODULE_COLS} FROM module ORDER BY sort_order, id`, moduleRow)
 export const moduleById = read(`SELECT ${MODULE_COLS} FROM module WHERE id = ?`, moduleRow, (id: number) => [id])
@@ -46,7 +50,7 @@ export const blockById = read(`SELECT ${BLOCK_COLS} FROM block WHERE id = ?`, bl
 export const allOptions = read(`SELECT ${OPTION_COLS} FROM field_option ORDER BY field_id, sort_order, id`, optionRow)
 /** そのモジュールのフィールドの選択肢の全部(廃止を含む。値の検査 = テーブル VL の VL9〜VL12) */
 export const optionsOfModule = read(
-  'SELECT o.id, o.field_id, o.label, o.sort_order, o.archived_at FROM field_option o JOIN field f ON f.id = o.field_id WHERE f.module_id = ? ORDER BY o.field_id, o.sort_order, o.id',
+  'SELECT o.id, o.field_id, o.label, o.color, o.sort_order, o.archived_at FROM field_option o JOIN field f ON f.id = o.field_id WHERE f.module_id = ? ORDER BY o.field_id, o.sort_order, o.id',
   optionRow,
   (moduleId: number) => [moduleId],
 )
@@ -87,9 +91,20 @@ export const insertOption = write(
 // ---- 定義を直す・ブロックと選択肢を足す(テーブル DF)。直すは呼び手が行を読んで変える列を重ね、全部の列を書く ----
 
 export const updateModule = write(
-  'UPDATE module SET name = ?, label = ?, description = ?, category = ?, icon = ?, color = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  'UPDATE module SET name = ?, label = ?, description = ?, category = ?, icon = ?, color = ?, row_layout = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
   (
-    v: { id: number; name: string; label: string; description: string; category: string; icon: string | null; color: string | null; sort_order: number; archived_at: string | null },
+    v: {
+      id: number
+      name: string
+      label: string
+      description: string
+      category: string
+      icon: string | null
+      color: string | null
+      row_layout: string | null
+      sort_order: number
+      archived_at: string | null
+    },
     now: string,
   ) => [
     v.name,
@@ -98,6 +113,7 @@ export const updateModule = write(
     v.category,
     v.icon,
     v.color,
+    v.row_layout,
     v.sort_order,
     v.archived_at,
     now,
@@ -121,11 +137,22 @@ export const updateBlock = write('UPDATE block SET name = ?, sort_order = ?, upd
 export const fieldById = read(`SELECT ${FIELD_COLS} FROM field WHERE id = ?`, fieldRow, (id: number) => [id])
 /** 型と config は書かない(変えられない定義 = データモデル §2 の 8) */
 export const updateField = write(
-  'UPDATE field SET name = ?, label = ?, description = ?, block_id = ?, sort_order = ?, list_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  'UPDATE field SET name = ?, label = ?, description = ?, block_id = ?, sort_order = ?, list_order = ?, unit = ?, short_label = ?, archived_at = ?, updated_at = ? WHERE id = ?',
   (
-    v: { id: number; name: string; label: string; description: string; block_id: number | null; sort_order: number; list_order: number | null; archived_at: string | null },
+    v: {
+      id: number
+      name: string
+      label: string
+      description: string
+      block_id: number | null
+      sort_order: number
+      list_order: number | null
+      unit: string | null
+      short_label: string | null
+      archived_at: string | null
+    },
     now: string,
-  ) => [v.name, v.label, v.description, v.block_id, v.sort_order, v.list_order, v.archived_at, now, v.id],
+  ) => [v.name, v.label, v.description, v.block_id, v.sort_order, v.list_order, v.unit, v.short_label, v.archived_at, now, v.id],
 )
 
 export const optionById = read(`SELECT ${OPTION_COLS} FROM field_option WHERE id = ?`, optionRow, (id: number) => [id])
@@ -133,6 +160,6 @@ export const optionsOfField = read(`SELECT ${OPTION_COLS} FROM field_option WHER
   fieldId,
 ])
 export const updateOption = write(
-  'UPDATE field_option SET label = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
-  (v: { id: number; label: string; sort_order: number; archived_at: string | null }, now: string) => [v.label, v.sort_order, v.archived_at, now, v.id],
+  'UPDATE field_option SET label = ?, color = ?, sort_order = ?, archived_at = ?, updated_at = ? WHERE id = ?',
+  (v: { id: number; label: string; color: string | null; sort_order: number; archived_at: string | null }, now: string) => [v.label, v.color, v.sort_order, v.archived_at, now, v.id],
 )

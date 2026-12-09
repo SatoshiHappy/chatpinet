@@ -80,6 +80,15 @@ describe('テーブル RD レコードのつながりを読む', () => {
       },
     ])
   })
+  it('RD5 行の形のあるモジュールは、行の形のフィールド(廃止を除く)の値だけ。一覧の列は効かない(データモデル §2.24)', async () => {
+    const s = await setup('rd5l')
+    const f = s.target.fieldIds
+    const layout = { lines: [[{ field: f.hidden }, { field: f.gone }]] }
+    expect((await request(`/api/modules/${s.target.moduleId}`, json('PATCH', { rowLayout: layout }))).status).toBe(200)
+    const to = await create(s.target.moduleId, { title: '指す先', vals: s.vals })
+    const from = await create(s.moduleId, { title: '指す側', refs: { [String(s.link)]: [to] } })
+    expect((await detail(from)).refs[0]?.vals).toEqual({ [String(f.hidden)]: '出さない' })
+  })
   it('RD2 指す先(refs)が消された: 同じ形で deleted = true・vals は空', async () => {
     const s = await setup('rd2')
     const to = await create(s.target.moduleId, {

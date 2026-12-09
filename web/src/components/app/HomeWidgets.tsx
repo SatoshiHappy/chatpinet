@@ -8,7 +8,6 @@ import type { Res } from '../../../shared/contracts'
 import { nextAnnouncement } from '../../lib/announce'
 import { api } from '../../lib/api'
 import { homeWidgets, moveTo, sortOrderPatches } from '../../lib/home'
-import { labelsById } from '../../lib/menu'
 import type { SavedSearch } from '../../lib/saved-search'
 import { Button } from '../ui/button'
 import { HomeWidget } from './HomeWidget'
@@ -44,7 +43,7 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
   if (widgets.length === 0) return <p className="empty">ホームに出す保存条件はまだありません(AI に頼むと作れます)。</p>
 
   const byId = new Map(widgets.map((w) => [w.saved.id, w]))
-  const labels = labelsById(modules)
+  const modulesById = new Map(modules.map((m) => [m.id, m]))
   const shown = order === null ? widgets : order.flatMap((id) => byId.get(id) ?? [])
   const nameOf = (id: number) => byId.get(id)?.saved.name ?? ''
   const told = (id: number, list: readonly number[]) => setAnnounce((prev) => nextAnnouncement(prev, `${nameOf(id)}を ${list.indexOf(id) + 1} 番目に動かしました`))
@@ -149,7 +148,7 @@ export function HomeWidgets({ saved, modules, hiddenIds }: { saved: readonly Sav
             <HomeWidget
               saved={s}
               module={module}
-              labels={labels}
+              modules={modulesById}
               onRemove={() => void remove(s)}
               grip={
                 order === null ? undefined : (

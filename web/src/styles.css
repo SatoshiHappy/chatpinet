@@ -475,6 +475,8 @@ h2:has(> .tile) {
   [data-module-color='pink'] { --mc-bg: var(--mc-pink-bg); --mc-fg: var(--mc-pink-fg); }
   [data-module-color='brown'] { --mc-bg: var(--mc-brown-bg); --mc-fg: var(--mc-brown-fg); }
   [data-module-color='unset'] { --mc-bg: var(--mc-unset-bg); --mc-fg: var(--mc-unset-fg); }
+  /* 選択肢の色の gray(目立たせない = 選んでいないモジュールと同じ灰。shared/module-looks.ts の OPTION_COLORS) */
+  [data-module-color='gray'] { --mc-bg: var(--mc-unset-bg); --mc-fg: var(--mc-unset-fg); }
   .module-mark { color: var(--mc-fg); }
   .module-initial { background: var(--mc-bg); }
   .module-initial::before { content: attr(data-initial); }

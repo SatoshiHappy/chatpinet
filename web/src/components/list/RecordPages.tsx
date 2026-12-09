@@ -10,7 +10,6 @@ import { useFitAboveTabs } from '../../lib/fit-above-tabs'
 import { rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
 import { onScrollSettle, pageIndex } from '../../lib/scroll-settle'
-import { listColumns } from '../../lib/vals'
 import { Button } from '../ui/button'
 import { Loading } from '../Shell'
 import type { Module } from '../../lib/filter'
@@ -84,13 +83,12 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
   const pending = useRef<number | null>(null)
   // 行の中身はページを替えても(今のページ・読み上げが替わっても)作り直さない
   const list = useMemo(() => {
-    const byId = new Map(modules.map((m) => [m.id, { module: m, columns: listColumns(m.fields) }]))
+    const byId = new Map(modules.map((m) => [m.id, m]))
     return pages.map((p, i) => (
       <div key={i} className="page" role="group" aria-roledescription="ページ" aria-label={`${i + 1} / ${pages.length}`}>
         <ul aria-label="レコード" className="m-0 list-none rounded-surface bg-background p-0 shadow-card [&>li+li]:[border-block-start:var(--dash)]">
           {p.map((r) => {
-            const m = byId.get(r.moduleId)
-            return <RecordRow key={r.id} row={r} module={m?.module} columns={m?.columns ?? []} cross={cross} />
+            return <RecordRow key={r.id} row={r} module={byId.get(r.moduleId)} cross={cross} />
           })}
         </ul>
       </div>

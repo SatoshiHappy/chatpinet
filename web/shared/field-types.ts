@@ -132,3 +132,10 @@ export function tagName(raw: string): string | null {
 
 /** 共通項目の名前(フィールドの name に使えない。データモデル §2 の 5。migrations の field の CHECK と同じ並び) */
 export const COMMON_ITEM_NAMES = ['id', 'title', 'body', 'tags', 'created_at', 'updated_at'] as const
+
+/**
+ * 単位と短い名前を、使わない型のフィールドに書こうとしているか(テーブル DF の DF4。データモデル §2.24)。
+ * 単位 = integer・decimal、短い名前 = tristate だけ。null(消す)と送らない(undefined)はどの型でもよい
+ */
+export const unitOrShortLabelMisplaced = (type: string, patch: { unit?: string | null; shortLabel?: string | null }) =>
+  (patch.unit != null && type !== 'integer' && type !== 'decimal') || (patch.shortLabel != null && type !== 'tristate')

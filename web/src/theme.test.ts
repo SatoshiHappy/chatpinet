@@ -62,4 +62,7 @@ describe('テーマのコントラスト', () => {
     expect(contrast(m![2]!, m![1]!)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(m![2]!, tokens.get('bg')!)).toBeGreaterThanOrEqual(4.5)
   })
+  it('選択肢の色 gray は unset と同じ組を指す', () => {
+    expect(styles).toContain(`[data-module-color='gray'] { --mc-bg: var(--mc-unset-bg); --mc-fg: var(--mc-unset-fg); }`)
+  })
 })

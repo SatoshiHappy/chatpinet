@@ -188,12 +188,12 @@ function leafValueText(f: Field | undefined, v: string | number): string {
   if (f === undefined) return valueText(v)
   switch (f.type) {
     case 'enum':
+    case 'integer': // 桁区切りと単位(表 RV の RV7)
+    case 'decimal':
       return displayValue(f, v)
     case 'rating':
       return `★${v}`
     case 'text':
-    case 'integer':
-    case 'decimal':
     case 'date':
     case 'tristate': // state の葉(ここには来ない)
     case 'relation': // 条件にできない(ここには来ない)

@@ -28,7 +28,7 @@ export type ErrorBody = { error: ErrorCode; detail?: unknown }
 
 /** unknown_field の detail(テーブル RW の RW4)。fields = そのモジュールのフィールドの全部(GET /api/modules と同じ形。廃止を含む) */
 export type UnknownFieldDetail = { unknown: string[]; fields: unknown[] }
-/** invalid_value の detail(テーブル RW の RW5)。fieldIds = 合わなかったフィールドの id(10 進の文字)、tags = 断ったタグ(送った文字のまま) */
+/** invalid_value の detail(テーブル RW の RW5)。fieldIds = 合わなかったフィールドの id(10 進の文字)、tags = 断ったタグ(送った文字のまま)。行の形の断り(テーブル LY の LY3〜LY6)は別の形 { rowLayout: 理由 }(MCP の update_module がそのまま返す) */
 export type InvalidValueDetail = { fieldIds: string[]; tags: string[] }
 /** invalid_condition の detail(テーブル CD)。path = 体の中の場所(例 `condition.children.0.field`・`sortField`)。木の全部の葉を見て全部入れる */
 export type InvalidConditionDetail = { issues: { path: string; reason: 'unknown_field' | 'unknown_tag' | 'op_not_allowed' | 'invalid_value' }[] }

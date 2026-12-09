@@ -44,12 +44,6 @@ export const referrersOf = read(
   z.strictObject({ field_id: z.number(), id: z.number(), module_id: z.number(), title: z.string(), vals: z.string() }),
   (recordId: number) => [recordId],
 )
-/** 一覧の列(list_order のある有効なフィールド。関連を除く = テーブル VS の VS3・VS4)。つながったレコードの短い説明の値を絞る(テーブル RD の RD5) */
-export const listColumnFields = read(
-  "SELECT id, module_id FROM field WHERE list_order IS NOT NULL AND archived_at IS NULL AND type <> 'relation'",
-  z.strictObject({ id: z.number(), module_id: z.number() }),
-  () => [],
-)
 /** 関連の指す先の候補の検査(VL14〜VL16): 指す先のモジュールのレコードか(消したものを含む) */
 export const recordModuleOf = read('SELECT module_id FROM record WHERE id = ?', z.strictObject({ module_id: z.number() }), (id: number) => [id])
 

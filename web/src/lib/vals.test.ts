@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { field } from './field.fixture'
-import { blockGroups, bodyOf, displayValue, formValues, columnValues, listColumns, valOf, widgetColumns, withTag } from './vals'
+import { blockGroups, bodyOf, displayValue, formValues, listColumns, valOf, withTag } from './vals'
 
 describe('小数(VL22・VL23 の画面の分)', () => {
-  it('入力欄と表示は指数を使わない字。15 桁を超える字と数でない字は字のまま送り、サーバーが断る', () => {
+  it('入力欄と表示は指数を使わない字(表示は桁区切り = 表 RV の RV7)。15 桁を超える字と数でない字は字のまま送り、サーバーが断る', () => {
     const f = field(1, 'decimal')
     expect(formValues([f], { vals: { 1: 1e-7 }, notes: {}, refs: [] }).inputs).toEqual({ 1: '0.0000001' })
-    expect(displayValue(f, 123456789.012345)).toBe('123456789.012345')
+    expect(displayValue(f, 123456789.012345)).toBe('123,456,789.012345')
+    expect(displayValue(f, 1e-7)).toBe('0.0000001')
     expect(valOf(f, ' -0.5 ')).toBe(-0.5)
     expect(valOf(f, '0.0000001')).toBe(1e-7)
     expect(valOf(f, '1.0000000000000001')).toBe('1.0000000000000001')
@@ -91,8 +92,8 @@ describe('displayValue', () => {
     expect(displayValue(field(1, 'rating'), 3)).toBe('★★★☆☆')
     expect(displayValue(field(1, 'tristate'), 'no')).toBe('なし')
     const options = [
-      { id: 1, label: '赤', sortOrder: 0, archived: false },
-      { id: 2, label: '青', sortOrder: 1, archived: true },
+      { id: 1, label: '赤', color: null, sortOrder: 0, archived: false },
+      { id: 2, label: '青', color: null, sortOrder: 1, archived: true },
     ]
     expect(displayValue(field(1, 'enum', { options }), 2)).toBe('青(廃止)')
     expect(displayValue(field(1, 'enum', { options, config: { multiple: true } }), [1, 2])).toBe('赤、青(廃止)')
@@ -123,12 +124,5 @@ describe('withTag', () => {
     expect(withTag(['a'], ' b ')).toEqual(['a', 'b'])
     expect(withTag(['a'], 'a')).toEqual(['a'])
     expect(withTag(['a'], '  ')).toEqual(['a'])
-  })
-})
-
-describe('widgetColumns と columnValues(ホームのウィジェットの行の値)', () => {
-  it('一覧の列の先頭 5 つの値だけを並べ、値の無い列は飛ばす', () => {
-    const fs = [1, 2, 3, 4, 5, 6].map((id) => field(id, 'text', { listOrder: id }))
-    expect(columnValues(widgetColumns(fs), { '1': 'a', '3': 'c', '5': 'e', '6': 'f' }).map((v) => v.text)).toEqual(['a', 'c', 'e'])
   })
 })

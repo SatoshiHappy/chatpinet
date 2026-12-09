@@ -24,7 +24,9 @@ import {
   updateOption,
 } from '../db/modules'
 import { ok, transact, transactOk } from '../db/run'
-import { fieldView, optionsByField } from '../services/fields'
+import { fieldView, optionsByField, rowLayoutOf } from '../services/fields'
+import { unitOrShortLabelMisplaced } from '../../shared/field-types'
+import { layoutProblem } from '../../shared/row-layout'
 
 export const moduleRoutes = [
   route('GET /api/modules', (c) => {
@@ -44,6 +46,7 @@ export const moduleRoutes = [
         category: m.category,
         icon: m.icon,
         color: m.color,
+        rowLayout: rowLayoutOf(m),
         sortOrder: m.sort_order,
         archived: m.archived_at !== null,
         blocks: blocks.filter((b) => b.module_id === m.id).map((b) => ({ id: b.id, name: b.name, sortOrder: b.sort_order })),
@@ -90,6 +93,10 @@ export const moduleRoutes = [
       if (!m) return t.refuse('not_found') // DF2
       const same = body.name === undefined ? null : t.first(moduleByName(body.name))
       if (same && same.id !== m.id) return t.refuse('duplicate_name') // DF3
+      // テーブル LY の LY3〜LY6(行の形のフィールドがそのモジュールのものか。廃止を含む = LY7)
+      const problem = body.rowLayout == null ? null : layoutProblem(body.rowLayout, t.all(fieldsOfModule(m.id)))
+      // 理由(LY3〜LY6)を detail に添える(AI が直す所を選べるように)
+      if (problem !== null) return t.refuse('invalid_value', { rowLayout: problem })
       const now = nowIso()
       t.run(
         updateModule(
@@ -101,6 +108,7 @@ export const moduleRoutes = [
             category: keep(body.category, m.category),
             icon: keep(body.icon, m.icon),
             color: keep(body.color, m.color),
+            row_layout: body.rowLayout === undefined ? m.row_layout : body.rowLayout === null ? null : JSON.stringify(body.rowLayout),
             sort_order: keep(body.sortOrder, m.sort_order),
             archived_at: nextArchivedAt(m.archived_at, body.archived, now),
           },
@@ -138,6 +146,8 @@ export const moduleRoutes = [
       if (body.name !== undefined && t.all(fieldsOfModule(f.module_id)).some((x) => x.id !== f.id && x.name === body.name)) return t.refuse('duplicate_name') // DF3
       // DF4: 置くブロックはそのモジュールのもの(null = ブロックの外)
       if (body.blockId != null && t.first(blockById(body.blockId))?.module_id !== f.module_id) return t.refuse('invalid_value')
+      // DF4: 単位と短い名前を使わない型に書く
+      if (unitOrShortLabelMisplaced(f.type, body)) return t.refuse('invalid_value')
       const now = nowIso()
       t.run(
         updateField(
@@ -149,6 +159,8 @@ export const moduleRoutes = [
             block_id: keep(body.blockId, f.block_id),
             sort_order: keep(body.sortOrder, f.sort_order),
             list_order: keep(body.listOrder, f.list_order),
+            unit: keep(body.unit, f.unit),
+            short_label: keep(body.shortLabel, f.short_label),
             archived_at: nextArchivedAt(f.archived_at, body.archived, now),
           },
           now,
@@ -175,7 +187,7 @@ export const moduleRoutes = [
       if (!o) return t.refuse('not_found') // DF2
       if (body.label !== undefined && t.all(optionsOfField(o.field_id)).some((x) => x.id !== o.id && x.label === body.label)) return t.refuse('duplicate_name') // DF3
       const now = nowIso()
-      t.run(updateOption({ id: o.id, label: keep(body.label, o.label), sort_order: keep(body.sortOrder, o.sort_order), archived_at: nextArchivedAt(o.archived_at, body.archived, now) }, now))
+      t.run(updateOption({ id: o.id, label: keep(body.label, o.label), color: keep(body.color, o.color), sort_order: keep(body.sortOrder, o.sort_order), archived_at: nextArchivedAt(o.archived_at, body.archived, now) }, now))
       return ok({ id: o.id }) // DF5
     }),
   ),

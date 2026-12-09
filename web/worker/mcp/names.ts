@@ -2,6 +2,7 @@
 // 候補(一覧・断りの detail)に出すのは有効なものだけ(廃止は候補から外す = テーブル VS)。定義を直すツールだけが廃止したものを名前で受ける(廃止をやめるため)
 import type { Res } from '../../shared/contracts'
 import type { SnapshotLabels } from '../../shared/contracts/snapshot'
+import { layoutFieldIds, type RowItem } from '../../shared/row-layout'
 import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
 import { tagName } from '../../shared/field-types'
 import { must, unreachable } from '../../shared/must'
@@ -94,6 +95,7 @@ export class Defs {
 
   /** 定義を AI に渡す形(名前で選べるようにする。有効な選択肢だけ) */
   describeField(f: Field) {
+    const colored = f.options.filter((o) => !o.archived && o.color !== null)
     const m = this.fieldsById.get(f.id)?.module
     const block = m?.blocks.find((b) => b.id === f.blockId)?.name
     return {
@@ -104,6 +106,9 @@ export class Defs {
       ...(f.type === 'enum' || f.type === 'relation' ? { multiple: f.config.multiple === true } : {}),
       ...(f.type === 'relation' && f.config.targetModuleId !== undefined ? { targetModule: this.moduleById(f.config.targetModuleId).name } : {}),
       ...(f.type === 'enum' ? { options: f.options.filter((o) => !o.archived).map((o) => o.label) } : {}),
+      ...(colored.length === 0 ? {} : { optionColors: Object.fromEntries(colored.map((o) => [o.label, o.color])) }),
+      ...(f.unit === null ? {} : { unit: f.unit }),
+      ...(f.shortLabel === null ? {} : { shortLabel: f.shortLabel }),
       ...(block === undefined ? {} : { block }),
       ...(f.archived ? { archived: true } : {}),
     }
@@ -119,9 +124,27 @@ export class Defs {
       category: m.category,
       ...(m.icon === null ? {} : { icon: m.icon }),
       ...(m.color === null ? {} : { color: m.color }),
+      ...(m.rowLayout === null ? {} : { rowLayout: { lines: m.rowLayout.lines.map((line) => line.map((item) => this.rowItemName(item))) } }),
+      ...this.archivedInLayout(m),
       ...(m.archived ? { archived: true } : {}),
       fields: this.activeFields(m).map((f) => this.describeField(f)),
     }
+  }
+
+  /** 行の形の項目を名前で(update_module の rowLayout と同じ形) */
+  rowItemName(item: RowItem): string | { range: [string, string] } {
+    const nameOf = (id: number) => this.fieldById(id)?.name ?? String(id)
+    return 'field' in item ? nameOf(item.field) : { range: [nameOf(item.range[0]), nameOf(item.range[1])] }
+  }
+  /** 行の形が指す廃止したフィールド(候補の fields から外れるので、同じ形で別に返す = データモデル §2.24) */
+  private archivedInLayout(m: Mod) {
+    const ids = new Set(m.rowLayout === null ? [] : layoutFieldIds(m.rowLayout))
+    const gone = m.fields.filter((f) => f.archived && ids.has(f.id))
+    return gone.length === 0 ? {} : { rowLayoutArchivedFields: gone.map((f) => this.describeField(f)) }
+  }
+  /** 行の形の項目を id で(無い名前は unknown_field。廃止したフィールドも受ける = テーブル LY の LY7) */
+  rowItem(m: Mod, item: string | { range: [string, string] }): RowItem {
+    return typeof item === 'string' ? { field: this.definedField(m, item).id } : { range: [this.definedField(m, item.range[0]).id, this.definedField(m, item.range[1]).id] }
   }
 
   /** 名前と型の付いた、合わなかったフィールド(invalid_value の detail) */
@@ -139,7 +162,7 @@ export class Defs {
       const m = first?.id === undefined ? undefined : this.fieldsById.get(first.id)?.module
       return { unknown: d.unknown, fields: m ? this.activeFields(m).map((f) => this.describeField(f)) : [] }
     }
-    if (error === 'invalid_value') {
+    if (error === 'invalid_value' && typeof detail === 'object' && detail !== null && 'fieldIds' in detail) {
       const d = detail as InvalidValueDetail
       return { fields: d.fieldIds.map((k) => this.fieldById(k)).flatMap((f) => (f ? [this.invalidField(f)] : [])), tags: d.tags }
     }

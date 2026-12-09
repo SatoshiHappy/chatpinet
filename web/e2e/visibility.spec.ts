@@ -141,7 +141,7 @@ test('VS3 有効なフィールドは詳細とフォームに出る(全部の型
   await expect(page.getByRole('heading', { name: 'しきじ' })).toBeVisible()
   const detail = page.locator('main dl')
   await expect(detail.getByText('静岡', exact)).toBeVisible()
-  await expect(detail.getByText('1300', exact)).toBeVisible()
+  await expect(detail.getByText('1,300', exact)).toBeVisible()
   await expect(detail.getByLabel('4 / 5', exact)).toBeVisible()
   await expect(detail.getByText('あり', exact)).toBeVisible()
   await expect(detail.getByText('東海', exact)).toBeVisible()
@@ -161,7 +161,7 @@ test('VS3 有効なフィールドは詳細とフォームに出る(全部の型
 
   // 一覧の列(list_order の順。短い値(数)は 2 行目、テキストは 3 行目)
   await page.goto(`/m/${moduleId}`)
-  await expect(page.getByRole('link', { name: /しきじ/ })).toContainText('しきじ料金1300メモ静岡')
+  await expect(page.getByRole('link', { name: /しきじ/ })).toContainText('しきじ料金1,300メモ静岡')
 })
 
 test('VS4 廃止したフィールドは詳細とフォームに出ず、保存しても値が残る', async ({ page, request }) => {
