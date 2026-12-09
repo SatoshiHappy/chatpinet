@@ -1,13 +1,13 @@
 // レコードの一覧のページ(見た目.md の「画面: 一覧とレコード」・modern-web-guidance の carousel):
-// ページの帯(左 = 追加、右 = n / m ページ(k 件)と ‹ ›)→ 10 件ずつのページを横に並べた帯(横にスワイプか ‹ › で替える。scroll-snap)→ ページの下の帯。
-// 行の高さ = 一覧の頭から画面下部のメニューまで ÷ 10(縦の scroll-snap で一覧の頭に止まり、10 件がちょうど画面に入る)。
+// ページの帯(左 = 追加、右 = n / m ページ(k 件)と ‹ ›)→ 9 件(PAGE_SIZE)ずつのページを横に並べた帯(横にスワイプか ‹ › で替える。scroll-snap)→ ページの下の帯。
+// 行の高さ = 一覧の頭から画面下部のメニューまで ÷ PAGE_SIZE(縦の scroll-snap で一覧の頭に止まり、1 ページの件数がちょうど画面に入る)。
 // ページを替えたとき一覧の頭より下まで読んでいたら、一覧の頭へ戻す。替わったページは読み上げる(落ち着いてから)
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useFitAboveTabs } from '../../lib/fit-above-tabs'
-import { rowHeight, toPages } from '../../lib/list-rows'
+import { PAGE_SIZE, rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
 import { onScrollSettle, pageIndex } from '../../lib/scroll-settle'
 import { Button } from '../ui/button'
@@ -18,7 +18,11 @@ import { RowMenu } from './RowMenu'
 
 /** 一覧の頭を止める位置(画面の上の安全な領域 = styles.css の .pager の scroll-margin-top) */
 const snapTop = (el: Element) => Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0
-const fitRows = (el: HTMLElement, avail: number) => el.style.setProperty('--rowh', `${rowHeight(avail)}px`)
+const fitRows = (el: HTMLElement, avail: number) => {
+  el.style.setProperty('--rowh', `${rowHeight(avail)}px`)
+  // 見えていないページの場所取りの高さ(styles.css の .pager > .page)も同じ行の数で
+  el.style.setProperty('--page-rows', String(PAGE_SIZE))
+}
 
 type Props = {
   /** undefined = 条件を読めなかった(一覧は出さず、追加だけ出す) */
@@ -95,7 +99,7 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
     ))
   }, [pages, modules, cross])
 
-  // 行の高さ(一覧の頭を止める位置から画面下部のメニューまでを 10 で割る = 表 LH)
+  // 行の高さ(一覧の頭を止める位置から画面下部のメニューまでを 1 ページの行の数で割る = 表 LH)
   useFitAboveTabs(track, snapTop, fitRows)
 
   // 今のページを帯の位置から読む(動いている間は印だけ、落ち着いたら読み上げと一覧の頭への戻し)
@@ -175,13 +179,13 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
       </div>
       {pages.length > 1 && (
         <div data-pagebar className="pager-foot mt-2 flex items-center">
-          {arrow(-1, '‹ 前の 10 件')}
+          {arrow(-1, `‹ 前の ${PAGE_SIZE} 件`)}
           <span className="flex-1" />
           <span className="text-label text-muted-foreground">
             <b className="text-body text-foreground">{page + 1}</b> / {pages.length}
           </span>
           <span className="flex-1" />
-          {arrow(1, '次の 10 件 ›')}
+          {arrow(1, `次の ${PAGE_SIZE} 件 ›`)}
         </div>
       )}
       <p className="visually-hidden" role="status" aria-live="polite">

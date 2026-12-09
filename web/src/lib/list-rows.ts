@@ -6,9 +6,9 @@ import { rowFieldsOf, type RowItem, type RowLayout } from '../../shared/row-layo
 import { unreachable } from '../../shared/must'
 import { chosenOptions, displayValue, listColumns, numberShown, type Field } from './vals'
 
-/** 1 ページの行の数 */
-const PAGE_SIZE = 10
-/** 行の高さの下限(px)。小さい画面は 10 行が入らず少しスクロールする */
+/** 1 ページの行の数(2026-12-10 利用者「1レコード少なくしよう」で 10 から替えた = 3 段の行が画面に入りきらなかった) */
+export const PAGE_SIZE = 9
+/** 行の高さの下限(px)。小さい画面は 1 ページの行が入らず少しスクロールする */
 const ROW_MIN = 64
 const SHORT_MAX = 3
 const TEXT_MAX = 2

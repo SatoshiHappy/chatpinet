@@ -8,7 +8,7 @@ import { ViewTabs } from '../components/views/ViewTabs'
 import { useModule, useQueryRecords, useRecords } from '../lib/queries'
 import { filterOfState, listModuleOf, queryOfState, showsSearch, useSavedFilter } from '../lib/saved-filter'
 
-/** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): ビューの切り替えのピル(「画面: ビュー」の表 VT)→ 検索 → 保存条件のチップ → ページの帯と 10 件ずつのページ */
+/** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): ビューの切り替えのピル(「画面: ビュー」の表 VT)→ 検索 → 保存条件のチップ → ページの帯と 9 件(PAGE_SIZE)ずつのページ */
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
   const definitions = useModule(moduleId)
