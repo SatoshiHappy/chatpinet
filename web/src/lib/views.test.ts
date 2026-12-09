@@ -72,7 +72,7 @@ describe('表 VN viewNotes', () => {
   })
 })
 
-describe('表 VF 開いたまま固まったときの印', () => {
+describe('表 VF 開いたまま固まったときのフラグ', () => {
   const store = () => {
     const m = new Map<string, string>()
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }
@@ -84,13 +84,13 @@ describe('表 VF 開いたまま固まったときの印', () => {
     clearOpen(s)
     expect(s.m.has(OPEN_VIEW_KEY)).toBe(false)
   })
-  it('VF3 アプリを開いたとき印があれば返して消す', () => {
+  it('VF3 アプリを開いたときフラグがあれば返して消す', () => {
     const s = store()
     markOpen(s, { viewId: 3, name: '選考ボード' })
     expect(takeOpenMark(s)).toEqual({ viewId: 3, name: '選考ボード' })
     expect(s.m.has(OPEN_VIEW_KEY)).toBe(false)
   })
-  it('VF4 印が無い・形が崩れていれば null(崩れた印も消す)', () => {
+  it('VF4 フラグが無い・形が崩れていれば null(崩れたフラグも消す)', () => {
     const s = store()
     expect(takeOpenMark(s)).toBeNull()
     for (const raw of ['{', '1', 'null', '{"viewId":"3","name":"x"}', '{"viewId":3}']) {

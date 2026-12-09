@@ -23,10 +23,10 @@ export const useSearch = (q: string, moduleId: number | null) =>
     queryFn: () => api('GET /api/search', { query: moduleId === null ? { q } : { q, moduleId: String(moduleId) } }),
     enabled: q.trim() !== '',
   })
-/** タグの一覧(絞り込みのタグの条件の候補)。enabled = false の間は読まない */
 /** ビューの一覧(全部のモジュールの分。廃止を含む = 画面が選ぶ)。ビューの画面が開き直すときに読み直す鍵 */
 export const VIEWS_KEY = ['GET /api/views']
 export const useViews = () => useQuery({ queryKey: VIEWS_KEY, queryFn: () => api('GET /api/views') })
+/** タグの一覧(絞り込みのタグの条件の候補)。enabled = false の間は読まない */
 export const useTags = (enabled = true) => useQuery({ queryKey: ['GET /api/tags'], queryFn: () => api('GET /api/tags'), enabled })
 export const useSavedSearches = (enabled = true) => useQuery({ queryKey: ['GET /api/saved-searches'], queryFn: () => api('GET /api/saved-searches'), enabled })
 type QueryBody = Body<'POST /api/records/query'>

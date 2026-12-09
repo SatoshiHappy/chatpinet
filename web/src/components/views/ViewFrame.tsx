@@ -12,13 +12,15 @@ const MIN_HEIGHT = 320
 /**
  * ビューの枠(基盤 §13): `<iframe sandbox="allow-scripts">` に枠の API の HTML を読み、読み込むたびに MessageChannel のポートを 1 本渡す。
  * ポートは開いたビューと version に結び付けたブリッジ(表 VB)につなぐ。読み込み直す・閉じると前のポートを閉じ、処理中の応答を捨てる。
- * 出している間は端末に印を残す(表 VF。ビューが PWA ごと固めたとき、次に開いたアプリが知らせる)。
+ * 出している間は端末にフラグを残す(表 VF。ビューが PWA ごと固めたとき、次に開いたアプリが知らせる)。
  * 呼び手は key に id と version を渡す(替わったら枠ごと作り直す)
  */
 export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict: () => void }) {
   const navigate = useNavigate()
   const frame = useRef<HTMLIFrameElement>(null)
   const current = useRef<{ close: () => void } | null>(null)
+  // 処理中の要求の数は、枠が読み込み直しても数え続ける(ビューが読み込み直して上限を逃れない)
+  const slots = useRef({ inFlight: 0 })
   // 開いたブリッジから呼ぶので、最新の関数を読む(呼び手が毎回新しい関数を渡しても枠を開き直さない)
   const latest = useRef({ navigate, onConflict })
   useLayoutEffect(() => {
@@ -35,7 +37,7 @@ export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict:
       version: view.version,
       open: (recordId) => void latest.current.navigate(`/r/${recordId}`),
       onConflict: () => latest.current.onConflict(),
-    })
+    }, slots.current)
     channel.port1.onmessage = (e: MessageEvent<unknown>) =>
       void bridge.handle(e.data).then((reply) => {
         if (reply !== null) channel.port1.postMessage(reply)
@@ -59,7 +61,7 @@ export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict:
     [],
   )
 
-  // 開いている印(VF1・VF2): 枠を出すと付け、離れる・裏に回ると消す(表に戻れば付け直す)
+  // 開いているフラグ(VF1・VF2): 枠を出すと付け、離れる・裏に回ると消す(表に戻れば付け直す)
   useEffect(() => {
     const mark = () => markOpen(localStorage, { viewId: view.id, name: view.name })
     const onVisibility = () => (document.visibilityState === 'hidden' ? clearOpen(localStorage) : mark())
@@ -82,12 +84,16 @@ export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict:
     fit()
     addEventListener('resize', fit)
     // 画面下部のメニューは自分の行を読み終えてから描かれる(main の隣に足される)
-    const root = el.closest('main')?.parentElement
+    const main = el.closest('main')
     const watch = new MutationObserver(fit)
-    if (root) watch.observe(root, { childList: true })
+    if (main?.parentElement) watch.observe(main.parentElement, { childList: true })
+    // 枠の上に「直されました」の知らせが出入りすると枠の頭が動くので、main の大きさが変わったら合わせ直す(高さが同じなら再び呼ばれない)
+    const resize = new ResizeObserver(fit)
+    if (main) resize.observe(main)
     return () => {
       removeEventListener('resize', fit)
       watch.disconnect()
+      resize.disconnect()
     }
   }, [])
 

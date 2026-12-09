@@ -1,5 +1,5 @@
 // 実行時のビュー(基盤 §13・見た目.md の「画面: ビュー」): 切り替えのピルで開く・枠がブリッジで読む・枠から開いたレコードから戻る・直されたら開き直す・
-// 開いたまま固まったときの印・枠から外へ持ち出せないこと(試作 = docs の work/2026120801_実行時のビュー/outputs/試作_ビューの隔離 の持ち出しの試みを守りにした)
+// 開いたまま固まったときのフラグ・枠から外へ持ち出せないこと(試作 = docs の work/2026120801_実行時のビュー/outputs/試作_ビューの隔離 の持ち出しの試みを守りにした)
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import dgram from 'node:dgram'
 import fs from 'node:fs'
@@ -101,6 +101,8 @@ test('VT2 VT3 VO5 VN2 VB9 ピルでビューを開き、枠がブリッジで読
   await frame.locator('#list button').first().click()
   await expect(page).toHaveURL(`/r/${a}`)
   await expect(page.getByRole('heading', { name: `${word} あ` })).toBeVisible()
+  // ふつうに離れたときは、固まった知らせを出さない(VF2)
+  await expect(page.getByText('アプリが止まったようです')).toHaveCount(0)
   await page.goBack()
   await expect(page).toHaveURL(`/m/${moduleId}/v/${viewId}`)
   await expect(frameOf(page).locator('#list button')).toHaveCount(2)
@@ -108,6 +110,7 @@ test('VT2 VT3 VO5 VN2 VB9 ピルでビューを開き、枠がブリッジで読
   await tabs.getByRole('link', { name: '一覧' }).click()
   await expect(page).toHaveURL(`/m/${moduleId}`)
   await expect(page.getByRole('region', { name: 'レコード' })).toBeVisible()
+  await expect(page.getByText('アプリが止まったようです')).toHaveCount(0)
 })
 
 test('VT1 VO3 ビューが無いモジュールの一覧はピルを出さず、無いビューの画面は「このビューはありません。」', async ({ page, request }) => {
@@ -135,12 +138,18 @@ test('VB10 開いている間にビューが直されたら、「このビュー
   await frame.getByRole('button', { name: '読み直す' }).click()
   await expect(frame.locator('#state')).toHaveText('version_conflict')
   await expect(page.getByText('このビューは直されました。')).toBeVisible()
+  // 知らせで枠の頭が下がっても、枠の下の端は画面下部のメニューの上のまま
+  await expect.poll(async () => {
+    const box = await page.locator('iframe.view-frame').boundingBox()
+    const tabsTop = (await page.locator('.bottom-tabs').boundingBox())?.y ?? 0
+    return box!.y + box!.height <= tabsTop
+  }).toBe(true)
   await page.getByRole('button', { name: '開き直す' }).click()
   await expect(frameOf(page).locator('h1')).toHaveText('直した')
   await expect(page.getByText('このビューは直されました。')).toHaveCount(0)
 })
 
-test('VF1 VF2 VF3 枠を出す間は端末に印を残し、離れると消す。印が残ったまま開くと知らせる', async ({ page, request }) => {
+test('VF1 VF2 VF3 枠を出す間は端末にフラグを残し、離れると消す。フラグが残ったまま開くと知らせる', async ({ page, request }) => {
   const { moduleId, viewId, viewName } = await setup(request)
   await page.goto(`/m/${moduleId}/v/${viewId}`)
   await expect(frameOf(page).locator('#list button')).toHaveCount(2)
@@ -149,7 +158,7 @@ test('VF1 VF2 VF3 枠を出す間は端末に印を残し、離れると消す�
   await page.getByRole('navigation', { name: '見方' }).getByRole('link', { name: '一覧' }).click()
   await expect(page).toHaveURL(`/m/${moduleId}`)
   await expect.poll(mark).toBeNull()
-  // 固まって閉じられた(印が残った)ことにして、アプリを開き直す(前の文書の枠の後片付けが遅れて印を消さないよう、枠を出していない文書で印を置く)
+  // 固まって閉じられた(フラグが残った)ことにして、アプリを開き直す(前の文書の枠の後片付けが遅れてフラグを消さないよう、枠を出していない文書でフラグを置く)
   await page.goto('/settings')
   await page.evaluate((m) => localStorage.setItem('chatpinet:open_view', JSON.stringify(m)), { viewId, name: viewName })
   await page.goto('/')

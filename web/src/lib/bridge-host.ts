@@ -24,12 +24,14 @@ export const BRIDGE_IN_FLIGHT_MAX = 8
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const isId = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x > 0
 
+/** 処理中の要求の数。枠が読み込み直してブリッジを作り直しても、前のブリッジの API の呼び出しは走り続けるので、同じ画面の枠のブリッジで共有する */
+export type BridgeSlots = { inFlight: number }
+
 /**
  * 開いた枠 1 つのブリッジ。handle = 要求 1 つを処理して応答を返す(返す先の無い要求と、閉じた後の応答は null = 捨てる)。
  * close = 枠を閉じた・開き直した(処理中の応答を捨て、「開く」で移らない)
  */
-export function createBridge(host: BridgeHost) {
-  let inFlight = 0
+export function createBridge(host: BridgeHost, slots: BridgeSlots = { inFlight: 0 }) {
   let closed = false
   const api = host.api ?? callApi
   const params = { viewId: host.viewId }
@@ -63,8 +65,8 @@ export function createBridge(host: BridgeHost) {
     const id = data.id
     const args = data.args === undefined ? {} : data.args
     if (!isObject(args)) return { id, ok: false, error: 'invalid_body' }
-    if (inFlight >= BRIDGE_IN_FLIGHT_MAX) return { id, ok: false, error: 'busy' }
-    inFlight += 1
+    if (slots.inFlight >= BRIDGE_IN_FLIGHT_MAX) return { id, ok: false, error: 'busy' }
+    slots.inFlight += 1
     try {
       const reply = await run(data.op, args)
       return closed ? null : { id, ...reply }
@@ -74,7 +76,7 @@ export function createBridge(host: BridgeHost) {
       if (error === 'version_conflict') host.onConflict?.()
       return { id, ok: false, error }
     } finally {
-      inFlight -= 1
+      slots.inFlight -= 1
     }
   }
 

@@ -1,5 +1,5 @@
 // 実行時のビューの親の画面(基盤 §13・見た目.md の「画面: ビュー」): 切り替えのピル(表 VT)・ビューの画面の中身(表 VO)・枠の上の知らせ(表 VN)・
-// 開いたまま固まったときの印(表 VF)
+// 開いたまま固まったときのフラグ(表 VF)
 import type { Res } from '../../shared/contracts'
 
 export type ViewSummary = Res<'GET /api/views'>['views'][number]
@@ -41,7 +41,7 @@ export function viewNotes(view: Pick<ViewSummary, 'undeclaredFieldCount' | 'arch
   return notes
 }
 
-/** 開いたまま固まったときの印(表 VF)。端末に残す(ビューが PWA ごと固めると、親は消せないまま閉じられる = 基盤 §13 の代償) */
+/** 開いたまま固まったときのフラグ(表 VF)。端末に残す(ビューが PWA ごと固めると、親は消せないまま閉じられる = 基盤 §13 の代償) */
 export const OPEN_VIEW_KEY = 'chatpinet:open_view'
 
 export type OpenViewMark = { viewId: number; name: string }
@@ -51,7 +51,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export const markOpen = (store: Store, mark: OpenViewMark) => store.setItem(OPEN_VIEW_KEY, JSON.stringify(mark))
 export const clearOpen = (store: Store) => store.removeItem(OPEN_VIEW_KEY)
 
-/** アプリを開いたときに 1 回読む: 印があれば消して返す(形の崩れた印は無いものとする) */
+/** アプリを開いたときに 1 回読む: フラグがあれば消して返す(形の崩れたフラグは無いものとする) */
 export function takeOpenMark(store: Store): OpenViewMark | null {
   const raw = store.getItem(OPEN_VIEW_KEY)
   if (raw === null) return null
@@ -60,7 +60,7 @@ export function takeOpenMark(store: Store): OpenViewMark | null {
     const v: unknown = JSON.parse(raw)
     if (typeof v === 'object' && v !== null && 'viewId' in v && 'name' in v && typeof v.viewId === 'number' && typeof v.name === 'string') return { viewId: v.viewId, name: v.name }
   } catch {
-    // 壊れた印は捨てる(知らせを出さない)
+    // 壊れたフラグは捨てる(知らせを出さない)
   }
   return null
 }
