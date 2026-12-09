@@ -18,6 +18,9 @@
   font-family: var(--font-body);
   font-weight: 400;
   line-height: 1.55;
+  /* 画面の上の端の余白(上のバーの中身と、一覧の頭を止める位置)。iOS 26 のホーム画面のアプリは画面の上から時刻の帯の下まで少しぼかすので、題をその下に出す。
+     開き方によらず同じ値(kakeibo の --top-gap と同じ。safe-area に連動させると、画面が時刻の帯の下から始まる開き方で 0 になり効かない)(2026-12-10 利用者「画面上部の余裕増やして欲しい」) */
+  --top-gap: 2rem;
 }
 
 /* Tailwind の名前(bg-primary・text-label・rounded-control など)は上のトークンだけを指す。既定の色・字の大きさ・角は消す(見た目.md の外の値を使わせない) */
@@ -121,7 +124,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 0.125rem;
-  padding: env(safe-area-inset-top, 0px) max(0.375rem, env(safe-area-inset-right, 0px)) 1rem max(0.375rem, env(safe-area-inset-left, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(0.375rem, env(safe-area-inset-right, 0px)) 1rem max(0.375rem, env(safe-area-inset-left, 0px));
   background: linear-gradient(var(--soft) 0 0) top / 100% calc(100% - 14px) no-repeat, radial-gradient(circle at 50% 0, var(--soft) 70%, transparent 71%) bottom / 28px 14px repeat-x;
 }
 .topbar h1 {
@@ -539,7 +542,7 @@ h2:has(> .tile) {
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-snap-align: start;
-    scroll-margin-top: env(safe-area-inset-top, 0px);
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--top-gap));
     scrollbar-width: none;
     touch-action: manipulation;
     margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));

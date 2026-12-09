@@ -43,6 +43,13 @@ test('LP5 9 件ずつのページ: ‹ › と下の帯で替える・端では�
   await expect(pager.getByRole('button', { name: '次のページ' })).toBeDisabled()
   await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link')).toHaveCount(3)
   await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link').first()).toBeInViewport()
+  // 下まで読んでからページを替えると一覧の頭へ戻す。頭は画面の上の端から 32px(--top-gap)の所に止める(iOS 26 の上の端のぼかしを避ける)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await pager.getByRole('button', { name: '前のページ' }).click()
+  await expect(pager.getByRole('status')).toHaveText('2 / 3 ページ')
+  await expect.poll(async () => Math.round((await page.locator('.pager').boundingBox())!.y)).toBe(32)
+  // 上のバーの中身も上の端から 32px 下げる
+  expect(await page.locator('.topbar').evaluate((el) => getComputedStyle(el).paddingTop)).toBe('32px')
 })
 
 test('LM1 LM3 LM4 LM5 LM6 LM7 LM9 長押し(右クリック)のメニュー: 編集・複製へ移る・確かめてから削除すると一覧から消える', async ({ page, request }) => {

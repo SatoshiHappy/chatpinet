@@ -16,7 +16,7 @@ import type { Module } from '../../lib/filter'
 import { RecordRow, type Row } from './RecordRow'
 import { RowMenu } from './RowMenu'
 
-/** 一覧の頭を止める位置(画面の上の安全な領域 = styles.css の .pager の scroll-margin-top) */
+/** 一覧の頭を止める位置(画面の上の安全な領域と上の端の余白 --top-gap = styles.css の .pager の scroll-margin-top) */
 const snapTop = (el: Element) => Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0
 const fitRows = (el: HTMLElement, avail: number) => {
   el.style.setProperty('--rowh', `${rowHeight(avail)}px`)
