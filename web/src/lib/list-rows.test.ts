@@ -1,4 +1,4 @@
-// 見た目.md の表 LV(既定の行の形)・表 RV(書いた行の形)・表 LH(行の高さ)と、10 件ずつのページ(表 LP の LP4・LP5 の分け方)
+// 見た目.md の表 LV(既定の行の形)・表 RV(書いた行の形)・表 LH(行の高さ)と、9 件ずつのページ(表 LP の LP4・LP5 の分け方)
 import { describe, expect, it } from 'vitest'
 import { field } from './field.fixture'
 import { rowCells, rowFields, rowHeight, rowLines, toPages, type Cell } from './list-rows'
@@ -142,20 +142,22 @@ describe('rowFields(行に出すフィールド = 表 PK の PK1・テーブル 
 })
 
 describe('toPages(表 LP の分け方)', () => {
-  it('LP4 LP5 10 件ずつに分ける(10 件までは 1 ページ・端数は最後のページ・行が無ければページも無い)', () => {
-    expect(toPages(Array.from({ length: 10 }, (_, i) => i)).map((p) => p.length)).toEqual([10])
-    expect(toPages(Array.from({ length: 21 }, (_, i) => i)).map((p) => p.length)).toEqual([10, 10, 1])
+  it('LP4 LP5 9 件ずつに分ける(9 件までは 1 ページ・端数は最後のページ・行が無ければページも無い)', () => {
+    expect(toPages(Array.from({ length: 9 }, (_, i) => i)).map((p) => p.length)).toEqual([9])
+    expect(toPages(Array.from({ length: 10 }, (_, i) => i)).map((p) => p.length)).toEqual([9, 1])
+    expect(toPages(Array.from({ length: 19 }, (_, i) => i)).map((p) => p.length)).toEqual([9, 9, 1])
     expect(toPages([])).toEqual([])
   })
 })
 
 describe('表 LH rowHeight', () => {
-  it('LH1 使える高さの 10 分の 1(切り捨て)', () => {
-    expect(rowHeight(745)).toBe(74)
-    expect(rowHeight(640)).toBe(64)
+  it('LH1 使える高さの 9 分の 1(切り捨て)', () => {
+    expect(rowHeight(745)).toBe(82)
+    expect(rowHeight(576)).toBe(64)
+    expect(rowHeight(585)).toBe(65)
   })
-  it('LH2 10 分の 1 が 64 未満なら 64', () => {
-    expect(rowHeight(639)).toBe(64)
+  it('LH2 9 分の 1 が 64 未満なら 64', () => {
+    expect(rowHeight(575)).toBe(64)
     expect(rowHeight(500)).toBe(64)
   })
 })

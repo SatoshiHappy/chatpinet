@@ -10,7 +10,7 @@ async function listField(request: APIRequestContext, moduleId: number, data: Rec
   return id
 }
 
-test('LP5 10 件ずつのページ: ‹ › と下の帯で替える・端では押せない・行は 題 / 短い値 / テキスト', async ({ page, request }) => {
+test('LP5 9 件ずつのページ: ‹ › と下の帯で替える・端では押せない・行は 題 / 短い値 / テキスト', async ({ page, request }) => {
   const word = `ぺーじ${unique()}`
   const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `ページ ${word}` })
   const area = await listField(request, moduleId, { label: '地域', type: 'enum', config: { multiple: false }, options: ['静岡'] }, 1)
@@ -27,7 +27,7 @@ test('LP5 10 件ずつのページ: ‹ › と下の帯で替える・端では
   await expect(pager.getByText('/ 3 ページ')).toBeVisible()
   await expect(pager.getByText('(21 件)')).toBeVisible()
   const first = pager.getByRole('group', { name: '1 / 3' })
-  await expect(first.getByRole('link')).toHaveCount(10)
+  await expect(first.getByRole('link')).toHaveCount(9)
   // 行 = 題・項目名と値の組
   const row = first.getByRole('link').first()
   await expect(row).toContainText(`${word} 21`)
@@ -38,11 +38,11 @@ test('LP5 10 件ずつのページ: ‹ › と下の帯で替える・端では
   await expect(pager.getByRole('button', { name: '前のページ' })).toBeDisabled()
   await pager.getByRole('button', { name: '次のページ' }).click()
   await expect(pager.getByRole('status')).toHaveText('2 / 3 ページ')
-  await pager.getByRole('button', { name: '次の 10 件 ›' }).click()
+  await pager.getByRole('button', { name: '次の 9 件 ›' }).click()
   await expect(pager.getByRole('status')).toHaveText('3 / 3 ページ')
   await expect(pager.getByRole('button', { name: '次のページ' })).toBeDisabled()
-  await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link')).toHaveCount(1)
-  await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link')).toBeInViewport()
+  await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link')).toHaveCount(3)
+  await expect(pager.getByRole('group', { name: '3 / 3' }).getByRole('link').first()).toBeInViewport()
 })
 
 test('LM1 LM3 LM4 LM5 LM6 LM7 LM9 長押し(右クリック)のメニュー: 編集・複製へ移る・確かめてから削除すると一覧から消える', async ({ page, request }) => {
@@ -190,15 +190,15 @@ test('LP1 LP2 LP3 LP4 読み込み中・読めない・0 件・1 ページ: ど�
   await expect(add).toBeVisible()
   await page.unroute(list)
 
-  // LP4: 1〜10 件は 1 ページ。下の帯を出さず、‹ › は押せない
-  await Promise.all(Array.from({ length: 10 }, (_, i) => post(request, `/api/modules/${moduleId}/records`, { title: `${word} ${i + 1}`, vals: {} })))
+  // LP4: 1〜9 件は 1 ページ。下の帯を出さず、‹ › は押せない
+  await Promise.all(Array.from({ length: 9 }, (_, i) => post(request, `/api/modules/${moduleId}/records`, { title: `${word} ${i + 1}`, vals: {} })))
   await page.reload()
   const pager = page.getByRole('region', { name: 'レコード' })
   await expect(pager.getByText('/ 1 ページ')).toBeVisible()
-  await expect(pager.getByText('(10 件)')).toBeVisible()
+  await expect(pager.getByText('(9 件)')).toBeVisible()
   await expect(pager.getByRole('button', { name: '前のページ' })).toBeDisabled()
   await expect(pager.getByRole('button', { name: '次のページ' })).toBeDisabled()
-  await expect(pager.getByRole('button', { name: '次の 10 件 ›' })).toHaveCount(0)
+  await expect(pager.getByRole('button', { name: '次の 9 件 ›' })).toHaveCount(0)
 
   // LP3: 絞り込みを当てて 0 件
   await page.goto(`/m/${moduleId}?f=${encodeURIComponent(JSON.stringify({ l: [{ op: 'text', value: `無い${word}` }], s: null, d: 'desc' }))}`)

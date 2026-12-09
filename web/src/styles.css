@@ -523,7 +523,7 @@ h2:has(> .tile) {
   /* 並べ替えの間は、指がつまみを離れても掴んだ形の矢印を出す */
   html[data-dragging], html[data-dragging] * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 
-  /* 一覧(見た目.md の「画面: 一覧とレコード」・components/list/RecordPages.tsx): 10 件ずつのページを横に並べ、1 ページずつ止める。
+  /* 一覧(見た目.md の「画面: 一覧とレコード」・components/list/RecordPages.tsx): 9 件ずつのページを横に並べ、1 ページずつ止める。
      縦は画面ごとスクロールし、一覧の頭で止まる(proximity なので途中でも止められる)。帯は画面の端まで広げ、ページの中で余白を戻す */
   /* 画面の端から中身までの余白(帯を画面の端まで広げるとき、その分だけ外へ出して中で戻す) */
   :root { --gutter-l: max(0.75rem, env(safe-area-inset-left, 0px)); --gutter-r: max(0.75rem, env(safe-area-inset-right, 0px)); }
@@ -544,8 +544,8 @@ h2:has(> .tile) {
     touch-action: manipulation;
     margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
   }
-  /* 見えていないページは描かない(モジュールの一覧は件数の上限が無い)。高さは 10 行分として場所を取る */
-  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: var(--gutter-l) var(--gutter-r); scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rowh, 72px) * 10); }
+  /* 見えていないページは描かない(モジュールの一覧は件数の上限が無い)。高さは 9 行分として場所を取る */
+  .pager > .page { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding-inline: var(--gutter-l) var(--gutter-r); scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rowh, 72px) * 9); }
   @media (prefers-reduced-motion: no-preference) { .pager { scroll-behavior: smooth; } }
   /* 長押しでメニューを開く行: iPhone のリンクの吹き出しと字の選択を出さない */
   .record-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
