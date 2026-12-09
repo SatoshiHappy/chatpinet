@@ -50,7 +50,9 @@ test('LP5 9 件ずつのページ: ‹ › と下の帯で替える・端では�
   await expect.poll(async () => Math.round((await page.locator('.pager').boundingBox())!.y)).toBe(32)
   // 上のバーの中身も上の端から 32px 下げる
   expect(await page.locator('.topbar').evaluate((el) => getComputedStyle(el).paddingTop)).toBe('32px')
-  // 設定のメニューは歯車のボタンの下に開く(上の端の余白の分だけ下げる。ボタンに重ねない)
+  // 設定のメニューは歯車のボタンの下に開く(上の端の余白の分だけ下げる。ボタンに重ねない)。メニューは画面の頭に対して置くので、画面の頭へ戻してから
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect.poll(async () => (await page.locator('.topbar').boundingBox())!.y).toBe(0)
   await page.getByRole('button', { name: '管理と設定' }).click()
   const gear = (await page.getByRole('button', { name: '管理と設定' }).boundingBox())!
   expect((await page.locator('.popover-menu').boundingBox())!.y).toBeGreaterThanOrEqual(gear.y + gear.height)

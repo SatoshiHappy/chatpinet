@@ -16,14 +16,14 @@ import { BottomTabs } from './app/BottomTabs'
  * tabs を渡した画面(ホーム・モジュールの一覧・レコード = lib/tabs.ts の TabScreen)は画面下部のメニューを出す
  */
 export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: TabScreen; tone?: 'soft'; children: ReactNode }) {
-  // 上のバーの中身の高さ 44 と上の端の余白 32(styles.css の --top-gap)を過ぎてから隠す
-  const hidden = useHideOnScroll(76) && tabs !== undefined && tone === 'soft'
+  const bar = useRef<HTMLElement>(null)
+  const hidden = useHideOnScroll(bar) && tabs !== undefined && tone === 'soft'
   const drawer = useRef<HTMLDialogElement>(null)
   // 開いている間だけ中身を出す(閉じたままなら、メニューの読み込みを画面ごとにしない)
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <>
-      <header className="topbar" data-hidden={hidden} data-tone={tone}>
+      <header ref={bar} className="topbar" data-hidden={hidden} data-tone={tone}>
         <button type="button" className="icon" data-variant="icon" aria-label="メニュー" aria-haspopup="dialog" aria-controls="module-menu" onClick={() => {
             setMenuOpen(true)
             drawer.current?.showModal()
