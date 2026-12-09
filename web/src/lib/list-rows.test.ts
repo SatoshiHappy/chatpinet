@@ -80,7 +80,7 @@ describe('表 RV rowLines(書いた行の形。項目名を出さない)', () =>
       ],
       [
         ['5-6', '680〜900', 'number'],
-        ['3', '◯上場', 'mark-yes'],
+        ['3', '◯上場', 'yes'],
       ],
     ])
     expect(got.flat().every((c) => c.caption === null)).toBe(true)
@@ -102,9 +102,9 @@ describe('表 RV rowLines(書いた行の形。項目名を出さない)', () =>
     expect(one({ field: 2 }, { 2: 2 })).toMatchObject({ text: '★★☆☆☆', look: 'stars' })
   })
   it('RV4 RV5 RV6 あり・なし・不明は ◯✕? と短い名前(無ければ label)', () => {
-    expect(one({ field: 3 }, { 3: 'yes' })).toMatchObject({ text: '◯上場', look: 'mark-yes' })
-    expect(one({ field: 3 }, { 3: 'no' })).toMatchObject({ text: '✕上場', look: 'mark-no' })
-    expect(one({ field: 4 }, { 4: 'unknown' })).toMatchObject({ text: '?大手子会社', look: 'mark-unknown' })
+    expect(one({ field: 3 }, { 3: 'yes' })).toMatchObject({ text: '◯上場', look: 'yes', badges: null })
+    expect(one({ field: 3 }, { 3: 'no' })).toMatchObject({ text: '✕上場', look: 'option', badges: [{ text: '✕上場', color: 'gray' }] })
+    expect(one({ field: 4 }, { 4: 'unknown' })).toMatchObject({ text: '?大手子会社', look: 'option', badges: [{ text: '?大手子会社', color: 'yellow' }] })
   })
   it('RV7 数は桁区切りと単位', () => {
     expect(one({ field: 5 }, { 5: 1200 })).toMatchObject({ text: '1,200', look: 'number', unit: '万円' })

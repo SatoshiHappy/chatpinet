@@ -37,7 +37,7 @@ export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: 
       </div>
       {grip === undefined && (
         <>
-          <Shelf saved={saved} module={module} modules={modules} />
+          <Shelf saved={saved} cross={module === null} modules={modules} />
           <div className="dotted-top">
             <span className="my-2 inline-flex">
               <Button variant="tonal" asChild>
@@ -55,7 +55,7 @@ export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: 
 }
 
 /** 当たるレコードの棚(3 件ずつ縦に束ね、束を横にスライドする。1 束ずつ止まる) */
-function Shelf({ saved, module, modules }: { saved: SavedSearch; module: Module | null; modules: ReadonlyMap<number, Module> }) {
+function Shelf({ saved, cross, modules }: { saved: SavedSearch; cross: boolean; modules: ReadonlyMap<number, Module> }) {
   // homeCount は API と取り込みの両方で 1〜50 に止めてある(データモデル §2.12・§4)
   const result = useQueryRecords(queryOf(saved, saved.homeCount))
   if (result.isPending) return <p className="hint m-0 py-3 text-label">読み込み中…</p>
@@ -65,11 +65,11 @@ function Shelf({ saved, module, modules }: { saved: SavedSearch; module: Module 
     <ul aria-label="レコード" className="shelf m-0 list-none p-0">
       {result.data.records.map((r) => {
         // 行は一覧と同じ形(見た目.md の「レコードの行の形」)。横断のウィジェットは 2 段目の頭にモジュール名
-        const m = module ?? modules.get(r.moduleId)
+        const m = modules.get(r.moduleId)
         return (
           <li key={r.id} className="min-w-0" data-module-color={m?.color ?? 'unset'}>
             <Link to={`/r/${r.id}`} className="flex min-h-15 items-center gap-2 py-2 text-foreground no-underline">
-              <RowBody title={r.title} vals={r.vals} module={m} cross={module === null} />
+              <RowBody title={r.title} vals={r.vals} module={m} cross={cross} />
               <RowChevron />
             </Link>
           </li>

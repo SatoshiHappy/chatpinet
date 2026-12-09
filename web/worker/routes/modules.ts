@@ -93,7 +93,9 @@ export const moduleRoutes = [
       const same = body.name === undefined ? null : t.first(moduleByName(body.name))
       if (same && same.id !== m.id) return t.refuse('duplicate_name') // DF3
       // テーブル LY の LY3〜LY6(行の形のフィールドがそのモジュールのものか。廃止を含む = LY7)
-      if (body.rowLayout != null && layoutProblem(body.rowLayout, t.all(fieldsOfModule(m.id))) !== null) return t.refuse('invalid_value')
+      const problem = body.rowLayout == null ? null : layoutProblem(body.rowLayout, t.all(fieldsOfModule(m.id)))
+      // 理由(LY3〜LY6)を detail に添える(AI が直す所を選べるように)
+      if (problem !== null) return t.refuse('invalid_value', { rowLayout: problem })
       const now = nowIso()
       t.run(
         updateModule(

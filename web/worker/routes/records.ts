@@ -7,7 +7,7 @@ import { ok, transact, transactOk } from '../db/run'
 import { searchQuery } from '../db/search'
 import { deleteRecord, writeRecord } from '../services/records'
 import { rowLayoutOf } from '../services/fields'
-import { rowFieldIds } from '../../shared/row-layout'
+import { rowFieldsOf } from '../../shared/row-layout'
 import type { Tx } from '../db/run'
 
 const listItem = (r: { id: number; module_id: number; title: string; vals: string; updated_at: string }) => ({
@@ -20,8 +20,13 @@ const listItem = (r: { id: number; module_id: number; title: string; vals: strin
 
 /** つながったレコードの値を、そのモジュールの行に出すフィールドだけに絞る(テーブル RD の RD5・データモデル §2.24。フィールドはモジュールごとにまとめておく) */
 const rowValsOf = (t: Tx) => {
-  const fields = t.all(allFields()).map((f) => ({ id: f.id, moduleId: f.module_id, type: f.type, listOrder: f.list_order, archived: f.archived_at !== null }))
-  const byModule = new Map(t.all(allModules()).map((m) => [m.id, rowFieldIds(rowLayoutOf(m), fields.filter((f) => f.moduleId === m.id))]))
+  const fieldsOf = new Map<number, { id: number; type: string; listOrder: number | null; archived: boolean }[]>()
+  for (const f of t.all(allFields())) {
+    const list = fieldsOf.get(f.module_id) ?? []
+    list.push({ id: f.id, type: f.type, listOrder: f.list_order, archived: f.archived_at !== null })
+    fieldsOf.set(f.module_id, list)
+  }
+  const byModule = new Map(t.all(allModules()).map((m) => [m.id, rowFieldsOf(rowLayoutOf(m), fieldsOf.get(m.id) ?? []).map((f) => f.id)]))
   return (x: { module_id: number; vals: string }) => {
     const vals = JSON.parse(x.vals) as Record<string, unknown>
     return Object.fromEntries((byModule.get(x.module_id) ?? []).filter((id) => String(id) in vals).map((id) => [String(id), vals[String(id)]]))
@@ -98,6 +103,6 @@ export const recordRoutes = [
     const moduleId = query.moduleId === undefined ? null : Number(query.moduleId)
     // 横断で入口が画面なら、そのユーザーが非表示にしたモジュールを除く(テーブル VS の VS9。MCP は除かない = §2 の 15)
     const hiddenFor = moduleId === null && c.get('via') === 'screen' ? c.get('user').id : null
-    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, { moduleId, hiddenFor }))).map((r) => ({ ...r, vals: JSON.parse(r.vals) as Record<string, unknown> })) })
+    return ok({ records: transactOk(c.get('db'), (t) => t.all(searchQuery(query.q, { moduleId, hiddenFor }))).map(listItem) })
   }),
 ]

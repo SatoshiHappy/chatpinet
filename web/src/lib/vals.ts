@@ -1,6 +1,6 @@
 // レコードの値と画面の入力・表示の変換(データモデル §2 の 6: 未記入はキーを消す = null を送る。値の検査はサーバーの 1 か所 = テーブル VL)
 import { DECIMAL_DIGITS, isDecimal, isInteger, RATING_MAX, TRISTATE_VALUES } from '../../shared/field-types'
-import { rowFieldIds } from '../../shared/row-layout'
+import { rowFieldsOf } from '../../shared/row-layout'
 import type { Res } from '../../shared/contracts'
 import { unreachable } from '../../shared/must'
 
@@ -114,13 +114,22 @@ export const archivedLabel = (d: { label: string; archived: boolean }) => (d.arc
 /** 消した指す先の題に「削除済み」と添える(テーブル VS の VS8) */
 export const deletedTitle = (title: string) => `${title}(削除済み)`
 
+const INTEGER_FORMAT = new Intl.NumberFormat('ja-JP')
+const DECIMAL_FORMAT = new Intl.NumberFormat('ja-JP', { maximumSignificantDigits: DECIMAL_DIGITS })
 /** 数を見せる字(桁区切り。小数は書いた桁のまま。単位は添えない = 呼び手が添える。見た目.md の表 RV の RV7) */
 export function numberShown(f: Pick<Field, 'type'>, v: unknown): string {
   if (typeof v !== 'number') return valueText(v)
-  if (f.type === 'integer') return v.toLocaleString('ja-JP')
-  if (f.type === 'decimal') return v.toLocaleString('ja-JP', { maximumSignificantDigits: DECIMAL_DIGITS })
+  if (f.type === 'integer') return INTEGER_FORMAT.format(v)
+  if (f.type === 'decimal') return DECIMAL_FORMAT.format(v)
   return valueText(v)
 }
+
+/** 選んだ選択肢(選んだ順。廃止した選択肢は「廃止」と添える = テーブル VS の VS6。知らない id は字のまま・色なし) */
+export const chosenOptions = (f: Field, v: unknown): { label: string; color: string | null }[] =>
+  (Array.isArray(v) ? v : [v]).map((id) => {
+    const o = f.options.find((x) => x.id === id)
+    return o === undefined ? { label: String(id), color: null } : { label: archivedLabel(o), color: o.color }
+  })
 
 /** 値を表示の文字にする(relation は値に入らない。指す先の題で出す)。廃止した選択肢は「廃止」と添える(テーブル VS の VS6)。複数の選択肢は sep でつなぐ。数は単位を添える */
 export function displayValue(f: Field, v: unknown, sep = '、'): string {
@@ -135,11 +144,8 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
     case 'decimal':
       return `${numberShown(f, v)}${f.unit ?? ''}`
     case 'enum':
-      return (Array.isArray(v) ? v : [v])
-        .map((id) => {
-          const o = f.options.find((x) => x.id === id)
-          return o === undefined ? String(id) : archivedLabel(o)
-        })
+      return chosenOptions(f, v)
+        .map((o) => o.label)
         .join(sep)
     case 'text':
     case 'relation': // vals に入らない(呼び手が refs で出す)
@@ -150,11 +156,8 @@ export function displayValue(f: Field, v: unknown, sep = '、'): string {
 }
 
 /** 一覧の列(有効なフィールドで list_order のあるもの。テーブル VS の VS3) */
-export function listColumns(fields: readonly Field[]): Field[] {
-  // relation は一覧の API が関連を返さないので列に出さない(テーブル VS の脚注)。列の決め方は行に出すフィールドの読み(shared/row-layout.ts)と 1 つ
-  const byId = new Map(fields.map((f) => [f.id, f]))
-  return rowFieldIds(null, fields).flatMap((id) => byId.get(id) ?? [])
-}
+// relation は一覧の API が関連を返さないので列に出さない(テーブル VS の脚注)。列の決め方は行に出すフィールドの読み(shared/row-layout.ts)と 1 つ
+export const listColumns = (fields: readonly Field[]) => rowFieldsOf(null, fields)
 
 /** フィールドをブロックごとに分ける(ブロックの外 → ブロックの並び。フィールドが無いブロックは出さない = データモデル §2 の 3) */
 export function blockGroups(fields: readonly Field[], blocks: readonly Block[]): { block: Block | null; fields: Field[] }[] {

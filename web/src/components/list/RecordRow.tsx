@@ -16,18 +16,12 @@ const LOOKS: Record<Cell['look'], string> = {
   option: `${PILL} bg-(--mc-bg) text-(--mc-fg)`,
   yes: `${PILL} bg-secondary text-primary`,
   no: `${PILL} bg-chip text-muted-foreground`,
-  'mark-yes': `${PILL} bg-secondary text-primary`,
-  'mark-no': `${PILL} bg-(--mc-bg) text-(--mc-fg)`,
-  'mark-unknown': `${PILL} bg-(--mc-bg) text-(--mc-fg)`,
   stars: 'text-note text-(--mc-fg)',
   number: 'tabular-nums',
   plain: '',
 }
-/** ◯✕? のバッジの色(✕ = 灰・? = 黄。ほかは行のモジュールの色のまま) */
-const MARK_COLORS: Partial<Record<Cell['look'], string>> = { 'mark-no': 'gray', 'mark-unknown': 'yellow' }
-
 function Value({ cell }: { cell: Cell }) {
-  // 選択肢は選んだ順に 1 つずつのバッジ(選択肢の色。無ければ行のモジュールの色 = 表 LV の LV1・表 RV の RV2)
+  // 色のバッジ(選択肢は選んだ順に 1 つずつ・選択肢の色。無ければ行のモジュールの色 = 表 LV の LV1・表 RV の RV2・✕? = 表 RV の RV5・RV6)
   if (cell.badges !== null)
     return (
       <span className="inline-flex gap-1">
@@ -39,7 +33,7 @@ function Value({ cell }: { cell: Cell }) {
       </span>
     )
   return (
-    <span className={LOOKS[cell.look]} data-module-color={MARK_COLORS[cell.look]}>
+    <span className={LOOKS[cell.look]}>
       {cell.text}
       {cell.unit !== null && <small className="ml-px text-note font-normal text-muted-foreground">{cell.unit}</small>}
     </span>
@@ -66,26 +60,24 @@ function Item({ cell, wide }: { cell: Cell; wide: boolean }) {
 /** 行の中身(題と段)。module = 行のモジュール(横断のときは cross = true で 2 段目の頭にモジュール名) */
 export function RowBody({ title, vals, module, cross }: { title: string; vals: Row['vals']; module: Module | undefined; cross: boolean }) {
   const [second = [], third = []] = module === undefined ? [] : rowLines(module, vals)
-  // 項目名を出す段は間を広くとる(値の組どうしを見分ける)
-  const gap = (line: Cell[]) => (line.some((c) => c.caption !== null) ? 'gap-x-3' : 'gap-x-2')
   return (
     <span className="grid min-w-0 flex-1 gap-0.5 leading-[1.3]">
       <span className="truncate text-body font-bold">{title}</span>
-      {(cross || second.length > 0) && (
-        <span className={`flex items-center overflow-hidden whitespace-nowrap ${gap(second)}`}>
-          {cross && <span className="flex-none text-label font-bold text-(--mc-fg)">{module?.label ?? ''}</span>}
-          {second.map((c) => (
-            <Item key={c.key} cell={c} wide={c.look === 'plain'} />
-          ))}
-        </span>
-      )}
-      {third.length > 0 && (
-        <span className={`flex items-center overflow-hidden whitespace-nowrap ${gap(third)}`}>
-          {third.map((c) => (
-            <Item key={c.key} cell={c} wide={c.look === 'plain'} />
-          ))}
-        </span>
-      )}
+      {[second, third].map((line, i) => {
+        // 横断の 2 段目は項目が無くてもモジュール名を出す
+        const name = i === 0 && cross
+        if (!name && line.length === 0) return null
+        // 項目名を出す段は間を広くとる(値の組どうしを見分ける)
+        const gap = line.some((c) => c.caption !== null) ? 'gap-x-3' : 'gap-x-2'
+        return (
+          <span key={i} className={`flex items-center overflow-hidden whitespace-nowrap ${gap}`}>
+            {name && <span className="flex-none text-label font-bold text-(--mc-fg)">{module?.label ?? ''}</span>}
+            {line.map((c) => (
+              <Item key={c.key} cell={c} wide={c.look === 'plain'} />
+            ))}
+          </span>
+        )
+      })}
     </span>
   )
 }

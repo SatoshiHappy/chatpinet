@@ -95,6 +95,7 @@ export class Defs {
 
   /** 定義を AI に渡す形(名前で選べるようにする。有効な選択肢だけ) */
   describeField(f: Field) {
+    const colored = f.options.filter((o) => !o.archived && o.color !== null)
     const m = this.fieldsById.get(f.id)?.module
     const block = m?.blocks.find((b) => b.id === f.blockId)?.name
     return {
@@ -105,9 +106,7 @@ export class Defs {
       ...(f.type === 'enum' || f.type === 'relation' ? { multiple: f.config.multiple === true } : {}),
       ...(f.type === 'relation' && f.config.targetModuleId !== undefined ? { targetModule: this.moduleById(f.config.targetModuleId).name } : {}),
       ...(f.type === 'enum' ? { options: f.options.filter((o) => !o.archived).map((o) => o.label) } : {}),
-      ...(f.type === 'enum' && f.options.some((o) => !o.archived && o.color !== null)
-        ? { optionColors: Object.fromEntries(f.options.filter((o) => !o.archived && o.color !== null).map((o) => [o.label, o.color])) }
-        : {}),
+      ...(colored.length === 0 ? {} : { optionColors: Object.fromEntries(colored.map((o) => [o.label, o.color])) }),
       ...(f.unit === null ? {} : { unit: f.unit }),
       ...(f.shortLabel === null ? {} : { shortLabel: f.shortLabel }),
       ...(block === undefined ? {} : { block }),
@@ -134,14 +133,14 @@ export class Defs {
 
   /** 行の形の項目を名前で(update_module の rowLayout と同じ形) */
   rowItemName(item: RowItem): string | { range: [string, string] } {
-    const nameOf = (id: number) => this.fieldsById.get(id)?.field.name ?? String(id)
+    const nameOf = (id: number) => this.fieldById(id)?.name ?? String(id)
     return 'field' in item ? nameOf(item.field) : { range: [nameOf(item.range[0]), nameOf(item.range[1])] }
   }
-  /** 行の形が指す廃止したフィールド(候補の fields から外れるので、名前・ラベル・型を別に返す = データモデル §2.24) */
+  /** 行の形が指す廃止したフィールド(候補の fields から外れるので、同じ形で別に返す = データモデル §2.24) */
   private archivedInLayout(m: Mod) {
     const ids = new Set(m.rowLayout === null ? [] : layoutFieldIds(m.rowLayout))
     const gone = m.fields.filter((f) => f.archived && ids.has(f.id))
-    return gone.length === 0 ? {} : { rowLayoutArchivedFields: gone.map((f) => ({ name: f.name, label: f.label, type: f.type, archived: true })) }
+    return gone.length === 0 ? {} : { rowLayoutArchivedFields: gone.map((f) => this.describeField(f)) }
   }
   /** 行の形の項目を id で(無い名前は unknown_field。廃止したフィールドも受ける = テーブル LY の LY7) */
   rowItem(m: Mod, item: string | { range: [string, string] }): RowItem {

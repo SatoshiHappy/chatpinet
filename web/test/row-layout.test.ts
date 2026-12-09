@@ -13,6 +13,8 @@ type Def = {
 const def = async (moduleId: number) => must((await (await request('/api/modules')).json<{ modules: Def[] }>()).modules.find((m) => m.id === moduleId), 'モジュールがある')
 const patch = (path: string, body: unknown) => request(path, json('PATCH', body))
 const errorOf = async (res: Response) => ({ status: res.status, error: (await res.json<{ error: string }>()).error })
+/** 行の形の断りの理由(detail の rowLayout) */
+const layoutRefusal = async (res: Response) => ({ status: res.status, ...(await res.json<{ error: string; detail?: unknown }>()) })
 const setLayout = (moduleId: number, rowLayout: unknown) => patch(`/api/modules/${moduleId}`, { rowLayout })
 
 /** 企業に似たモジュール: 評価・選択肢・三値・下限と上限の整数・テキスト・関連 */
@@ -55,27 +57,27 @@ describe('テーブル LY 行の形を書く', () => {
   it('LY3 そのモジュールのフィールドでない(無い・ほかのモジュール)→ 400 invalid_value', async () => {
     const c = await company('ly3')
     const other = await addModule('ly3_other', ['x'])
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ field: 999999 }]] }))).toEqual({ status: 400, error: 'invalid_value' })
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ field: must(other.fieldIds.x, '足した') }]] }))).toEqual({ status: 400, error: 'invalid_value' })
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, 999999] }]] }))).toEqual({ status: 400, error: 'invalid_value' })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ field: 999999 }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'not_in_module' } })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ field: must(other.fieldIds.x, '足した') }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'not_in_module' } })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, 999999] }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'not_in_module' } })
   })
 
   it('LY4 relation → 400 invalid_value', async () => {
     const c = await company('ly4')
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ field: c.link }]] }))).toEqual({ status: 400, error: 'invalid_value' })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ field: c.link }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'relation' } })
   })
 
   it('LY5 同じフィールドが 2 回(段をまたぐ・range の中を含む)→ 400 invalid_value', async () => {
     const c = await company('ly5')
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ field: c.memo }], [{ field: c.memo }]] }))).toEqual({ status: 400, error: 'invalid_value' })
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, c.lo] }]] }))).toEqual({ status: 400, error: 'invalid_value' })
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, c.hi] }, { field: c.hi }]] }))).toEqual({ status: 400, error: 'invalid_value' })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ field: c.memo }], [{ field: c.memo }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'duplicate' } })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, c.lo] }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'duplicate' } })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, c.hi] }, { field: c.hi }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'duplicate' } })
   })
 
   it('LY6 range のどちらかが integer でない → 400 invalid_value', async () => {
     const c = await company('ly6')
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, c.priority] }]] }))).toEqual({ status: 400, error: 'invalid_value' })
-    expect(await errorOf(await setLayout(c.moduleId, { lines: [[{ range: [c.memo, c.hi] }]] }))).toEqual({ status: 400, error: 'invalid_value' })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ range: [c.lo, c.priority] }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'range_type' } })
+    expect(await layoutRefusal(await setLayout(c.moduleId, { lines: [[{ range: [c.memo, c.hi] }]] }))).toEqual({ status: 400, error: 'invalid_value', detail: { rowLayout: 'range_type' } })
   })
 
   it('LY7 合う → 200(廃止したフィールドを含んでよい)。応答の rowLayout は書いた形のまま', async () => {

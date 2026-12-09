@@ -225,7 +225,7 @@ describe('行の形を MCP で書く(データモデル §2.24。名前で受け
     // 行の形が指す廃止したフィールドは、名前・ラベル・型を別に返す
     await ok('update_field', { module: 'mn_row', field: 'hi', archived: true })
     const after = (await ok<{ modules: { name: string; rowLayoutArchivedFields?: unknown }[] }>('list_modules', {})).modules.find((m) => m.name === 'mn_row')
-    expect(after?.rowLayoutArchivedFields).toEqual([{ name: 'hi', label: 'hi', type: 'integer', archived: true }])
+    expect(after?.rowLayoutArchivedFields).toEqual([expect.objectContaining({ name: 'hi', label: 'hi', type: 'integer', archived: true })])
     expect(await ok('update_module', { module: 'mn_row', rowLayout: null })).not.toHaveProperty('module.rowLayout')
   })
 })

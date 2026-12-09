@@ -2,9 +2,9 @@
 // 行 = 題 / 2 段目 / 3 段目。段の項目は、行の形(module.rowLayout)があればその項目(項目名を出さない = 表 RV)、無ければ既定の行の形(一覧の列から作る。項目名を出す = 表 LV)。
 // 描く処理は 1 つ(RecordRow の RowBody)で、項目ごとの caption で項目名を出すかを決める
 import { isShortType } from '../../shared/field-types'
-import { rowFieldIds, type RowItem, type RowLayout } from '../../shared/row-layout'
+import { rowFieldsOf, type RowItem, type RowLayout } from '../../shared/row-layout'
 import { unreachable } from '../../shared/must'
-import { archivedLabel, displayValue, listColumns, numberShown, type Field } from './vals'
+import { chosenOptions, displayValue, listColumns, numberShown, type Field } from './vals'
 
 /** 1 ページの行の数 */
 const PAGE_SIZE = 10
@@ -13,13 +13,13 @@ const ROW_MIN = 64
 const SHORT_MAX = 3
 const TEXT_MAX = 2
 
-/** 値の見せ方: バッジ(選択肢 = 選択肢の色かモジュールの色)・あり/なしのバッジ・◯✕? の小さなバッジ・星・数(単位を小さく添える)・ただの字 */
-type CellLook = 'option' | 'yes' | 'no' | 'mark-yes' | 'mark-no' | 'mark-unknown' | 'stars' | 'number' | 'plain'
-/** 選択肢のバッジ(color = 選択肢の色。null = モジュールの色) */
+/** 値の見せ方: 色のバッジ(badges の色)・あり/なしのバッジ・星・数(単位を小さく添える)・ただの字 */
+type CellLook = 'option' | 'yes' | 'no' | 'stars' | 'number' | 'plain'
+/** 色のバッジ(color = 選択肢の色か ✕ の灰・? の黄。null = モジュールの色) */
 export type Badge = { text: string; color: string | null }
 /**
  * 段の 1 つの項目。key = 段の中で重ならない名前。caption = 項目名(出さないなら null)。text = 字の全部(関連の短い説明に使う)。
- * badges = 選択肢のバッジ(選んだ順に 1 つずつ。選択肢でなければ null)。unit = 数の後ろに小さく添える単位
+ * badges = 色のバッジ(look = option のとき。選択肢は選んだ順に 1 つずつ)。unit = 数の後ろに小さく添える単位
  */
 export type Cell = { key: string; caption: string | null; text: string; look: CellLook; badges: Badge[] | null; unit: string | null }
 export type RowModule = { fields: readonly Field[]; rowLayout: RowLayout | null }
@@ -27,20 +27,13 @@ type Vals = Readonly<Record<string, unknown>>
 
 const valueOf = (f: Field, vals: Vals) => (f.archived ? undefined : vals[String(f.id)])
 
-/** 選んだ選択肢のバッジ(選んだ順。廃止した選択肢は「廃止」と添える = テーブル VS の VS6) */
-function optionBadges(f: Field, v: unknown): Badge[] {
-  return (Array.isArray(v) ? v : [v]).map((id) => {
-    const o = f.options.find((x) => x.id === id)
-    return o === undefined ? { text: String(id), color: null } : { text: archivedLabel(o), color: o.color }
-  })
-}
 
 /** 既定の行の形の項目(表 LV。項目名を出す) */
 function captionCell(f: Field, v: unknown): Cell {
   const base = { key: String(f.id), caption: f.label, badges: null, unit: null }
   switch (f.type) {
     case 'enum':
-      return { ...base, text: displayValue(f, v), look: 'option', badges: optionBadges(f, v) }
+      return { ...base, text: displayValue(f, v), look: 'option', badges: chosenOptions(f, v).map((o) => ({ text: o.label, color: o.color })) }
     case 'rating':
       return { ...base, text: displayValue(f, v), look: 'stars' }
     case 'tristate':
@@ -61,9 +54,11 @@ function captionCell(f: Field, v: unknown): Cell {
 function layoutCell(f: Field, v: unknown): Cell {
   const cell = { ...captionCell(f, v), caption: null }
   if (f.type !== 'tristate') return cell
-  // RV4〜RV6: ◯✕? と短い名前
+  // RV4〜RV6: ◯✕? と短い名前(◯ = あり のバッジ・✕ = 灰・? = 黄のバッジ)
   const name = f.shortLabel ?? f.label
-  return v === 'yes' ? { ...cell, text: `◯${name}`, look: 'mark-yes' } : v === 'no' ? { ...cell, text: `✕${name}`, look: 'mark-no' } : { ...cell, text: `?${name}`, look: 'mark-unknown' }
+  if (v === 'yes') return { ...cell, text: `◯${name}`, look: 'yes' }
+  const [text, color] = v === 'no' ? [`✕${name}`, 'gray'] : [`?${name}`, 'yellow']
+  return { ...cell, text, look: 'option', badges: [{ text, color }] }
 }
 
 /** range の項目(表 RV の RV10〜RV13) */
@@ -116,10 +111,7 @@ export function rowLines(module: RowModule, vals: Vals): Cell[][] {
 }
 
 /** 行に出すフィールド(のぞき見の主な項目 = 表 PK の PK1。範囲は 2 つとも) */
-export function rowFields(module: RowModule): Field[] {
-  const byId = new Map(module.fields.map((f) => [f.id, f]))
-  return rowFieldIds(module.rowLayout, module.fields).flatMap((id) => byId.get(id) ?? [])
-}
+export const rowFields = (module: RowModule) => rowFieldsOf(module.rowLayout, module.fields)
 
 /** 項目を 1 つの字にする(関連の箱の短い説明。単位を添える) */
 export const cellText = (c: Cell) => `${c.text}${c.unit ?? ''}`
