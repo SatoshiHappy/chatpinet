@@ -22,7 +22,7 @@ button { font: inherit; color: inherit; }
 .cp-box { margin: 0 0 14px; padding: 20px; border-radius: var(--surface-radius); background: var(--bg); box-shadow: var(--card-shadow); }
 .cp-title { margin: 0 0 4px; font-size: var(--size-title); font-weight: 700; line-height: 1.35; }
 .cp-sec { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: var(--size-head); font-weight: 700; }
-/* 真ん中に置く四角(タイル・知らせの頭・段階と ✓✕? の印) */
+/* 真ん中に置く四角(タイル・知らせの頭・段階と ✓✕? の記号) */
 .cp-tile, .cp-alert > .cp-ico, .cp-steps em, .cp-tri em { display: grid; flex: none; place-items: center; font-style: normal; }
 .cp-tile, .cp-alert > .cp-ico { inline-size: 30px; block-size: 30px; }
 .cp-steps em, .cp-tri em { inline-size: 26px; block-size: 26px; }

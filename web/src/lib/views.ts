@@ -44,15 +44,15 @@ export function viewNotes(view: Pick<ViewSummary, 'undeclaredFieldCount' | 'arch
 /** 開いたまま固まったときのフラグ(表 VF)。端末に残す(ビューが PWA ごと固めると、親は消せないまま閉じられる = 基盤 §13 の代償) */
 export const OPEN_VIEW_KEY = 'chatpinet:open_view'
 
-export type OpenViewMark = { viewId: number; name: string }
+export type OpenViewFlag = { viewId: number; name: string }
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-export const markOpen = (store: Store, mark: OpenViewMark) => store.setItem(OPEN_VIEW_KEY, JSON.stringify(mark))
-export const clearOpen = (store: Store) => store.removeItem(OPEN_VIEW_KEY)
+export const setOpenFlag = (store: Store, flag: OpenViewFlag) => store.setItem(OPEN_VIEW_KEY, JSON.stringify(flag))
+export const clearOpenFlag = (store: Store) => store.removeItem(OPEN_VIEW_KEY)
 
 /** アプリを開いたときに 1 回読む: フラグがあれば消して返す(形の崩れたフラグは無いものとする) */
-export function takeOpenMark(store: Store): OpenViewMark | null {
+export function takeOpenFlag(store: Store): OpenViewFlag | null {
   const raw = store.getItem(OPEN_VIEW_KEY)
   if (raw === null) return null
   store.removeItem(OPEN_VIEW_KEY)
@@ -66,4 +66,4 @@ export function takeOpenMark(store: Store): OpenViewMark | null {
 }
 
 /** 固まった知らせの文 */
-export const frozenNote = (mark: OpenViewMark) => `前に「${mark.name}」を開いている間に、アプリが止まったようです。ビューを直すときは Claude に頼んでください。`
+export const frozenNote = (flag: OpenViewFlag) => `前に「${flag.name}」を開いている間に、アプリが止まったようです。ビューを直すときは Claude に頼んでください。`

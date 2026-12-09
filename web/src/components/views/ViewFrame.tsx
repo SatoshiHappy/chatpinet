@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { pathOf } from '../../../shared/contracts/paths'
 import { createBridge } from '../../lib/bridge-host'
-import { clearOpen, markOpen, type ViewSummary } from '../../lib/views'
+import { clearOpenFlag, setOpenFlag, type ViewSummary } from '../../lib/views'
 
 /** 枠と画面下部のメニューの間のすき間(px) */
 const GAP = 8
@@ -63,13 +63,13 @@ export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict:
 
   // 開いているフラグ(VF1・VF2): 枠を出すと付け、離れる・裏に回ると消す(表に戻れば付け直す)
   useEffect(() => {
-    const mark = () => markOpen(localStorage, { viewId: view.id, name: view.name })
-    const onVisibility = () => (document.visibilityState === 'hidden' ? clearOpen(localStorage) : mark())
-    mark()
+    const raise = () => setOpenFlag(localStorage, { viewId: view.id, name: view.name })
+    const onVisibility = () => (document.visibilityState === 'hidden' ? clearOpenFlag(localStorage) : raise())
+    raise()
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
-      clearOpen(localStorage)
+      clearOpenFlag(localStorage)
     }
   }, [view.id, view.name])
 
@@ -87,13 +87,19 @@ export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict:
     const main = el.closest('main')
     const watch = new MutationObserver(fit)
     if (main?.parentElement) watch.observe(main.parentElement, { childList: true })
-    // 枠の上に「直されました」の知らせが出入りすると枠の頭が動くので、main の大きさが変わったら合わせ直す(高さが同じなら再び呼ばれない)
-    const resize = new ResizeObserver(fit)
+    // 枠の上に「直されました」の知らせが出入りすると枠の頭が動くので、main の大きさが変わったら次の描画で合わせ直す
+    // (合わせ直すと main の大きさがまた変わるので、同じ描画の中で直さない = ResizeObserver の繰り返しの警告を出さない)
+    let raf = 0
+    const resize = new ResizeObserver(() => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(fit)
+    })
     if (main) resize.observe(main)
     return () => {
       removeEventListener('resize', fit)
       watch.disconnect()
       resize.disconnect()
+      cancelAnimationFrame(raf)
     }
   }, [])
 

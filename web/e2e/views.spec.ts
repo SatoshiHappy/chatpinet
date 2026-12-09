@@ -129,6 +129,9 @@ test('VT1 VO3 ビューが無いモジュールの一覧はピルを出さず、
 
 test('VB10 開いている間にビューが直されたら、「このビューは直されました。」と「開き直す」で新しい version を開く', async ({ page, request }) => {
   const { moduleId, viewId, viewName, uses } = await setup(request)
+  // 枠の高さを合わせ直す処理が、ResizeObserver の繰り返しの誤りを出さない
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`/m/${moduleId}/v/${viewId}`)
   const frame = frameOf(page)
   await expect(frame.locator('h1')).toHaveText('はじめ')
@@ -138,15 +141,19 @@ test('VB10 開いている間にビューが直されたら、「このビュー
   await frame.getByRole('button', { name: '読み直す' }).click()
   await expect(frame.locator('#state')).toHaveText('version_conflict')
   await expect(page.getByText('このビューは直されました。')).toBeVisible()
-  // 知らせで枠の頭が下がっても、枠の下の端は画面下部のメニューの上のまま
-  await expect.poll(async () => {
+  // 知らせで枠の頭が下がっても、枠の下の端は画面下部のメニューの 8px 上のまま(縮めすぎない)
+  const gapToTabs = async () => {
     const box = await page.locator('iframe.view-frame').boundingBox()
-    const tabsTop = (await page.locator('.bottom-tabs').boundingBox())?.y ?? 0
-    return box!.y + box!.height <= tabsTop
-  }).toBe(true)
+    const tabs = await page.locator('.bottom-tabs').boundingBox()
+    if (box === null || tabs === null) throw new Error('枠か画面下部のメニューが無い')
+    return Math.round(tabs.y - (box.y + box.height))
+  }
+  await expect.poll(gapToTabs).toBeGreaterThanOrEqual(7)
+  expect(await gapToTabs()).toBeLessThanOrEqual(9)
   await page.getByRole('button', { name: '開き直す' }).click()
   await expect(frameOf(page).locator('h1')).toHaveText('直した')
   await expect(page.getByText('このビューは直されました。')).toHaveCount(0)
+  expect(errors).toEqual([])
 })
 
 test('VF1 VF2 VF3 枠を出す間は端末にフラグを残し、離れると消す。フラグが残ったまま開くと知らせる', async ({ page, request }) => {

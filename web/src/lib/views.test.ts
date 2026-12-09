@@ -1,6 +1,6 @@
 // 実行時のビューの親の画面(見た目.md の「画面: ビュー」の表 VT・VO・VN・VF)
 import { describe, expect, it } from 'vitest'
-import { clearOpen, markOpen, OPEN_VIEW_KEY, takeOpenMark, viewNotes, viewScreen, viewTabs, type ViewSummary } from './views'
+import { clearOpenFlag, setOpenFlag, OPEN_VIEW_KEY, takeOpenFlag, viewNotes, viewScreen, viewTabs, type ViewSummary } from './views'
 
 const view = (over: Partial<ViewSummary>): ViewSummary => ({
   id: 1,
@@ -79,23 +79,23 @@ describe('表 VF 開いたまま固まったときのフラグ', () => {
   }
   it('VF1 VF2 枠を出すと付け、離れると消す', () => {
     const s = store()
-    markOpen(s, { viewId: 3, name: '選考ボード' })
+    setOpenFlag(s, { viewId: 3, name: '選考ボード' })
     expect(JSON.parse(s.m.get(OPEN_VIEW_KEY)!)).toEqual({ viewId: 3, name: '選考ボード' })
-    clearOpen(s)
+    clearOpenFlag(s)
     expect(s.m.has(OPEN_VIEW_KEY)).toBe(false)
   })
   it('VF3 アプリを開いたときフラグがあれば返して消す', () => {
     const s = store()
-    markOpen(s, { viewId: 3, name: '選考ボード' })
-    expect(takeOpenMark(s)).toEqual({ viewId: 3, name: '選考ボード' })
+    setOpenFlag(s, { viewId: 3, name: '選考ボード' })
+    expect(takeOpenFlag(s)).toEqual({ viewId: 3, name: '選考ボード' })
     expect(s.m.has(OPEN_VIEW_KEY)).toBe(false)
   })
   it('VF4 フラグが無い・形が崩れていれば null(崩れたフラグも消す)', () => {
     const s = store()
-    expect(takeOpenMark(s)).toBeNull()
+    expect(takeOpenFlag(s)).toBeNull()
     for (const raw of ['{', '1', 'null', '{"viewId":"3","name":"x"}', '{"viewId":3}']) {
       s.setItem(OPEN_VIEW_KEY, raw)
-      expect(takeOpenMark(s)).toBeNull()
+      expect(takeOpenFlag(s)).toBeNull()
       expect(s.m.has(OPEN_VIEW_KEY)).toBe(false)
     }
   })
