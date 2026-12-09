@@ -18,6 +18,9 @@
   font-family: var(--font-body);
   font-weight: 400;
   line-height: 1.55;
+  /* 画面の上の端の余白(上のバーの中身・一覧の頭を止める位置・ドロワーの頭・設定のメニューと固まった知らせの上の位置)。iOS 26 のホーム画面のアプリは画面の上から時刻の帯の下まで少しぼかすので、題をその下に出す。
+     開き方によらず同じ値(kakeibo の --top-gap と同じ。safe-area に連動させると、画面が時刻の帯の下から始まる開き方で 0 になり効かない)(2026-12-10 利用者「画面上部の余裕増やして欲しい」) */
+  --top-gap: 32px;
 }
 
 /* Tailwind の名前(bg-primary・text-label・rounded-control など)は上のトークンだけを指す。既定の色・字の大きさ・角は消す(見た目.md の外の値を使わせない) */
@@ -121,7 +124,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 0.125rem;
-  padding: env(safe-area-inset-top, 0px) max(0.375rem, env(safe-area-inset-right, 0px)) 1rem max(0.375rem, env(safe-area-inset-left, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(0.375rem, env(safe-area-inset-right, 0px)) 1rem max(0.375rem, env(safe-area-inset-left, 0px));
   background: linear-gradient(var(--soft) 0 0) top / 100% calc(100% - 14px) no-repeat, radial-gradient(circle at 50% 0, var(--soft) 70%, transparent 71%) bottom / 28px 14px repeat-x;
 }
 .topbar h1 {
@@ -435,7 +438,7 @@ h2:has(> .tile) {
   box-sizing: border-box;
   block-size: 100%;
   overflow-y: auto;
-  padding: max(0.5rem, env(safe-area-inset-top, 0px)) 0.75rem calc(1rem + env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) 0.75rem calc(1rem + env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
 }
 .drawer-head {
   display: flex;
@@ -452,7 +455,7 @@ h2:has(> .tile) {
 .popover-menu {
   position: fixed;
   inset: auto max(0.75rem, env(safe-area-inset-right, 0px)) auto auto;
-  inset-block-start: calc(var(--target-size) + 1rem + env(safe-area-inset-top, 0px));
+  inset-block-start: calc(var(--target-size) + 1rem + env(safe-area-inset-top, 0px) + var(--top-gap));
   margin: 0;
   padding: 0;
   border: 0;
@@ -539,7 +542,7 @@ h2:has(> .tile) {
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-snap-align: start;
-    scroll-margin-top: env(safe-area-inset-top, 0px);
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + var(--top-gap));
     scrollbar-width: none;
     touch-action: manipulation;
     margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
@@ -601,7 +604,7 @@ h2:has(> .tile) {
   .view-notes { margin: 0 0 0.5rem; padding: 0 0.25rem; color: var(--muted); font-size: var(--size-note); }
   .view-notes p { margin: 0; }
   /* 開いたまま固まったときの知らせ(表 VF の VF3): どの画面でも上に浮かべる白い箱(ホームの上の帯と検索の面をつないだまま) */
-  .frozen-notice { position: fixed; z-index: 30; inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); inset-inline: 12px; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); color: var(--danger); font-size: var(--size-label); }
+  .frozen-notice { position: fixed; z-index: 30; inset-block-start: calc(env(safe-area-inset-top, 0px) + var(--top-gap)); inset-inline: 12px; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); color: var(--danger); font-size: var(--size-label); }
   .frozen-notice p { flex: 1; margin: 0; }
   .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
