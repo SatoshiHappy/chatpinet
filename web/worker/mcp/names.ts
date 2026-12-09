@@ -2,7 +2,7 @@
 // 候補(一覧・断りの detail)に出すのは有効なものだけ(廃止は候補から外す = テーブル VS)。定義を直すツールだけが廃止したものを名前で受ける(廃止をやめるため)
 import type { Res } from '../../shared/contracts'
 import type { SnapshotLabels } from '../../shared/contracts/snapshot'
-import type { RowItem } from '../../shared/row-layout'
+import { layoutFieldIds, type RowItem } from '../../shared/row-layout'
 import type { InvalidRecordsDetail, InvalidValueDetail, UnknownFieldDetail } from '../../shared/errors'
 import { tagName } from '../../shared/field-types'
 import { must, unreachable } from '../../shared/must'
@@ -126,6 +126,7 @@ export class Defs {
       ...(m.icon === null ? {} : { icon: m.icon }),
       ...(m.color === null ? {} : { color: m.color }),
       ...(m.rowLayout === null ? {} : { rowLayout: { lines: m.rowLayout.lines.map((line) => line.map((item) => this.rowItemName(item))) } }),
+      ...this.archivedInLayout(m),
       ...(m.archived ? { archived: true } : {}),
       fields: this.activeFields(m).map((f) => this.describeField(f)),
     }
@@ -135,6 +136,12 @@ export class Defs {
   rowItemName(item: RowItem): string | { range: [string, string] } {
     const nameOf = (id: number) => this.fieldsById.get(id)?.field.name ?? String(id)
     return 'field' in item ? nameOf(item.field) : { range: [nameOf(item.range[0]), nameOf(item.range[1])] }
+  }
+  /** 行の形が指す廃止したフィールド(候補の fields から外れるので、名前・ラベル・型を別に返す = データモデル §2.24) */
+  private archivedInLayout(m: Mod) {
+    const ids = new Set(m.rowLayout === null ? [] : layoutFieldIds(m.rowLayout))
+    const gone = m.fields.filter((f) => f.archived && ids.has(f.id))
+    return gone.length === 0 ? {} : { rowLayoutArchivedFields: gone.map((f) => ({ name: f.name, label: f.label, type: f.type, archived: true })) }
   }
   /** 行の形の項目を id で(無い名前は unknown_field。廃止したフィールドも受ける = テーブル LY の LY7) */
   rowItem(m: Mod, item: string | { range: [string, string] }): RowItem {

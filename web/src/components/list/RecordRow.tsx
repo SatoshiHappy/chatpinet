@@ -23,13 +23,23 @@ const LOOKS: Record<Cell['look'], string> = {
   number: 'tabular-nums',
   plain: '',
 }
-/** バッジの色(選択肢の色・✕ = 灰・? = 黄。null = 行のモジュールの色のまま) */
-const colorOf = (c: Cell) => (c.look === 'mark-no' ? 'gray' : c.look === 'mark-unknown' ? 'yellow' : c.color)
+/** ◯✕? のバッジの色(✕ = 灰・? = 黄。ほかは行のモジュールの色のまま) */
+const MARK_COLORS: Partial<Record<Cell['look'], string>> = { 'mark-no': 'gray', 'mark-unknown': 'yellow' }
 
 function Value({ cell }: { cell: Cell }) {
-  const color = colorOf(cell)
+  // 選択肢は選んだ順に 1 つずつのバッジ(選択肢の色。無ければ行のモジュールの色 = 表 LV の LV1・表 RV の RV2)
+  if (cell.badges !== null)
+    return (
+      <span className="inline-flex gap-1">
+        {cell.badges.map((b, i) => (
+          <span key={i} className={LOOKS[cell.look]} data-module-color={b.color ?? undefined}>
+            {b.text}
+          </span>
+        ))}
+      </span>
+    )
   return (
-    <span className={LOOKS[cell.look]} data-module-color={color ?? undefined}>
+    <span className={LOOKS[cell.look]} data-module-color={MARK_COLORS[cell.look]}>
       {cell.text}
       {cell.unit !== null && <small className="ml-px text-note font-normal text-muted-foreground">{cell.unit}</small>}
     </span>
@@ -65,7 +75,7 @@ export function RowBody({ title, vals, module, cross }: { title: string; vals: R
         <span className={`flex items-center overflow-hidden whitespace-nowrap ${gap(second)}`}>
           {cross && <span className="flex-none text-label font-bold text-(--mc-fg)">{module?.label ?? ''}</span>}
           {second.map((c) => (
-            <Item key={c.key} cell={c} wide={false} />
+            <Item key={c.key} cell={c} wide={c.look === 'plain'} />
           ))}
         </span>
       )}

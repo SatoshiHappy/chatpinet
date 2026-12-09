@@ -1,7 +1,7 @@
 // 見た目.md の表 LV(既定の行の形)・表 RV(書いた行の形)・表 LH(行の高さ)と、10 件ずつのページ(表 LP の LP4・LP5 の分け方)
 import { describe, expect, it } from 'vitest'
 import { field } from './field.fixture'
-import { rowCells, rowHeight, rowLines, toPages, type Cell } from './list-rows'
+import { rowCells, rowFields, rowHeight, rowLines, toPages, type Cell } from './list-rows'
 import type { RowLayout } from '../../shared/row-layout'
 
 const option = { id: 9, label: '東京', color: null, sortOrder: 0, archived: false }
@@ -17,10 +17,12 @@ describe('表 LV rowCells(既定の行の形。項目名を出す)', () => {
     ])
     expect(rowCells([field(4, 'integer', { label: '人数' })], { 4: 0 }).short[0]).toMatchObject({ caption: '人数', text: '0', look: 'number', unit: null })
   })
-  it('LV1 選択肢の札は選択肢の色(無ければ null = モジュールの色)', () => {
+  it('LV1 選択肢の札は選択肢の色(無ければ null = モジュールの色)。複数は選んだ順に 1 つずつ', () => {
     const colored = field(1, 'enum', { options: [option, { ...option, id: 10, label: 'A軸', color: 'blue' }] })
-    expect(rowCells([colored], { 1: 10 }).short[0]?.color).toBe('blue')
-    expect(rowCells([colored], { 1: 9 }).short[0]?.color).toBeNull()
+    expect(rowCells([colored], { 1: 10 }).short[0]?.badges).toEqual([{ text: 'A軸', color: 'blue' }])
+    expect(rowCells([colored], { 1: 9 }).short[0]?.badges).toEqual([{ text: '東京', color: null }])
+    const multi = { ...colored, config: { multiple: true } }
+    expect(rowCells([multi], { 1: [10, 9] }).short[0]).toMatchObject({ text: 'A軸、東京', badges: [{ text: 'A軸', color: 'blue' }, { text: '東京', color: null }] })
   })
   it('LV6 数は桁区切りで、単位を添える', () => {
     expect(rowCells([field(1, 'integer', { unit: '円' })], { 1: 12000 }).short[0]).toMatchObject({ text: '12,000', unit: '円' })
@@ -87,9 +89,14 @@ describe('表 RV rowLines(書いた行の形。項目名を出さない)', () =>
     expect(lines({ lines: [[{ field: 2 }], [{ field: 8 }]] }, { 8: 'x' })[0]).toEqual([])
     expect(one({ field: 8 }, { 8: 'x' }, [{ ...note, archived: true }])).toBeUndefined()
   })
-  it('RV2 選択肢は選択肢の色のバッジ(色が無ければ null = モジュールの色)', () => {
-    expect(one({ field: 1 }, { 1: 11 })).toMatchObject({ text: 'A軸公共', look: 'option', color: 'blue' })
-    expect(one({ field: 1 }, { 1: 12 })).toMatchObject({ text: 'その他', color: null })
+  it('RV2 選択肢は選択肢の色のバッジ(色が無ければ null = モジュールの色。複数は選んだ順に 1 つずつ・廃止は添える)', () => {
+    expect(one({ field: 1 }, { 1: 11 })).toMatchObject({ text: 'A軸公共', look: 'option', badges: [{ text: 'A軸公共', color: 'blue' }] })
+    expect(one({ field: 1 }, { 1: 12 })).toMatchObject({ badges: [{ text: 'その他', color: null }] })
+    const multi = { ...axis, config: { multiple: true }, options: [axis.options[0]!, { ...axis.options[1]!, archived: true }] }
+    expect(one({ field: 1 }, { 1: [12, 11] }, [multi])?.badges).toEqual([
+      { text: 'その他(廃止)', color: null },
+      { text: 'A軸公共', color: 'blue' },
+    ])
   })
   it('RV3 評価は星', () => {
     expect(one({ field: 2 }, { 2: 2 })).toMatchObject({ text: '★★☆☆☆', look: 'stars' })
@@ -121,6 +128,16 @@ describe('表 RV rowLines(書いた行の形。項目名を出さない)', () =>
   })
   it('RV13 範囲: どちらも無ければ出さない', () => {
     expect(one({ range: [5, 6] }, {})).toBeUndefined()
+  })
+})
+
+describe('rowFields(行に出すフィールド = 表 PK の PK1・テーブル RD の RD5 と同じ読み)', () => {
+  const fs = [field(1, 'integer', { listOrder: 2 }), field(2, 'integer', { listOrder: 1 }), field(3, 'text'), field(4, 'text', { listOrder: 3, archived: true }), field(5, 'relation', { listOrder: 4 })]
+  it('行の形が無ければ一覧の列(list_order の順・廃止と関連を除く)', () => {
+    expect(rowFields({ fields: fs, rowLayout: null }).map((f) => f.id)).toEqual([2, 1])
+  })
+  it('行の形があればその項目の順(範囲は下限・上限の 2 つ・廃止を除く)。list_order は効かない', () => {
+    expect(rowFields({ fields: fs, rowLayout: { lines: [[{ field: 3 }], [{ range: [1, 2] }, { field: 4 }]] } }).map((f) => f.id)).toEqual([3, 1, 2])
   })
 })
 

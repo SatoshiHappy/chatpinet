@@ -4,7 +4,7 @@
 import { isShortType } from '../../shared/field-types'
 import { rowFieldIds, type RowItem, type RowLayout } from '../../shared/row-layout'
 import { unreachable } from '../../shared/must'
-import { displayValue, listColumns, numberShown, type Field } from './vals'
+import { archivedLabel, displayValue, listColumns, numberShown, type Field } from './vals'
 
 /** 1 ページの行の数 */
 const PAGE_SIZE = 10
@@ -15,28 +15,32 @@ const TEXT_MAX = 2
 
 /** 値の見せ方: バッジ(選択肢 = 選択肢の色かモジュールの色)・あり/なしのバッジ・◯✕? の小さなバッジ・星・数(単位を小さく添える)・ただの字 */
 type CellLook = 'option' | 'yes' | 'no' | 'mark-yes' | 'mark-no' | 'mark-unknown' | 'stars' | 'number' | 'plain'
+/** 選択肢のバッジ(color = 選択肢の色。null = モジュールの色) */
+export type Badge = { text: string; color: string | null }
 /**
- * 段の 1 つの項目。key = 段の中で重ならない名前。caption = 項目名(出さないなら null)。
- * color = バッジの色(選択肢の色。null = モジュールの色)。unit = 数の後ろに小さく添える単位
+ * 段の 1 つの項目。key = 段の中で重ならない名前。caption = 項目名(出さないなら null)。text = 字の全部(関連の短い説明に使う)。
+ * badges = 選択肢のバッジ(選んだ順に 1 つずつ。選択肢でなければ null)。unit = 数の後ろに小さく添える単位
  */
-export type Cell = { key: string; caption: string | null; text: string; look: CellLook; color: string | null; unit: string | null }
+export type Cell = { key: string; caption: string | null; text: string; look: CellLook; badges: Badge[] | null; unit: string | null }
 export type RowModule = { fields: readonly Field[]; rowLayout: RowLayout | null }
 type Vals = Readonly<Record<string, unknown>>
 
 const valueOf = (f: Field, vals: Vals) => (f.archived ? undefined : vals[String(f.id)])
 
-/** 選択肢の色(1 つ目の選んだ選択肢の色。無ければ null = モジュールの色) */
-function optionColor(f: Field, v: unknown): string | null {
-  const first = Array.isArray(v) ? v[0] : v
-  return f.options.find((o) => o.id === first)?.color ?? null
+/** 選んだ選択肢のバッジ(選んだ順。廃止した選択肢は「廃止」と添える = テーブル VS の VS6) */
+function optionBadges(f: Field, v: unknown): Badge[] {
+  return (Array.isArray(v) ? v : [v]).map((id) => {
+    const o = f.options.find((x) => x.id === id)
+    return o === undefined ? { text: String(id), color: null } : { text: archivedLabel(o), color: o.color }
+  })
 }
 
 /** 既定の行の形の項目(表 LV。項目名を出す) */
 function captionCell(f: Field, v: unknown): Cell {
-  const base = { key: String(f.id), caption: f.label, color: null, unit: null }
+  const base = { key: String(f.id), caption: f.label, badges: null, unit: null }
   switch (f.type) {
     case 'enum':
-      return { ...base, text: displayValue(f, v), look: 'option', color: optionColor(f, v) }
+      return { ...base, text: displayValue(f, v), look: 'option', badges: optionBadges(f, v) }
     case 'rating':
       return { ...base, text: displayValue(f, v), look: 'stars' }
     case 'tristate':
@@ -68,7 +72,7 @@ function rangeCell(lo: Field, hi: Field, vals: Vals): Cell | null {
   const b = valueOf(hi, vals)
   if (a === undefined && b === undefined) return null // RV13
   const key = `${lo.id}-${hi.id}`
-  const base = { key, caption: null, look: 'number' as const, color: null }
+  const base = { key, caption: null, look: 'number' as const, badges: null }
   if (a === undefined) return { ...base, text: `〜${numberShown(hi, b)}`, unit: hi.unit } // RV12
   if (b === undefined) return { ...base, text: `${numberShown(lo, a)}〜`, unit: lo.unit } // RV11
   // RV10: 単位が同じか片方だけなら後ろに 1 つ、違えばそれぞれの値の後ろ

@@ -217,7 +217,11 @@ describe('行の形を MCP で書く(データモデル §2.24。名前で受け
     expect(listed?.fields.find((f) => f.name === 'listed')).toMatchObject({ shortLabel: '上場' })
     expect(listed?.fields.find((f) => f.name === 'axis')).toMatchObject({ optionColors: { A: 'blue' } })
     expect(await refused('update_module', { module: 'mn_row', rowLayout: { lines: [['nothing']] } })).toMatchObject({ error: 'unknown_field', detail: { unknown: ['nothing'] } })
-    expect(await refused('update_module', { module: 'mn_row', rowLayout: { lines: [[{ range: ['lo', 'memo'] }]] } })).toMatchObject({ error: 'invalid_value' })
+    expect(await refused('update_module', { module: 'mn_row', rowLayout: { lines: [[{ range: ['lo', 'memo'] }]] } })).toMatchObject({ error: 'invalid_value', hint: expect.stringContaining('range') })
+    // 行の形が指す廃止したフィールドは、名前・ラベル・型を別に返す
+    await ok('update_field', { module: 'mn_row', field: 'hi', archived: true })
+    const after = (await ok<{ modules: { name: string; rowLayoutArchivedFields?: unknown }[] }>('list_modules', {})).modules.find((m) => m.name === 'mn_row')
+    expect(after?.rowLayoutArchivedFields).toEqual([{ name: 'hi', label: 'hi', type: 'integer', archived: true }])
     expect(await ok('update_module', { module: 'mn_row', rowLayout: null })).not.toHaveProperty('module.rowLayout')
   })
 })

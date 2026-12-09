@@ -143,6 +143,9 @@ export const moduleRoutes = [
       if (body.name !== undefined && t.all(fieldsOfModule(f.module_id)).some((x) => x.id !== f.id && x.name === body.name)) return t.refuse('duplicate_name') // DF3
       // DF4: 置くブロックはそのモジュールのもの(null = ブロックの外)
       if (body.blockId != null && t.first(blockById(body.blockId))?.module_id !== f.module_id) return t.refuse('invalid_value')
+      // DF4: 単位は数の型・短い名前は tristate だけ(null で消すのはどの型でも = データモデル §2.24)
+      if (body.unit != null && f.type !== 'integer' && f.type !== 'decimal') return t.refuse('invalid_value')
+      if (body.shortLabel != null && f.type !== 'tristate') return t.refuse('invalid_value')
       const now = nowIso()
       t.run(
         updateField(

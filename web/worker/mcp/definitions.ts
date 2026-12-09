@@ -7,7 +7,7 @@ import { pathOf } from '../../shared/contracts/paths'
 import { AI_TYPES, FIELD_TYPE_NAMES } from '../../shared/field-types'
 import { MODULE_COLORS, MODULE_ICONS, OPTION_COLORS } from '../../shared/module-looks'
 import { ROW_ITEMS_MAX, ROW_LINES_MAX } from '../../shared/row-layout'
-import { ADD, READ, REPLACE, refuse, tool, type Call } from './call'
+import { ADD, isOk, READ, REPLACE, refuse, tool, type ApiError, type Call } from './call'
 import { Defs, okBody, similarFields, type Field, type Mod } from './names'
 
 const moduleArg = z.string().describe('モジュールの name')
@@ -102,7 +102,11 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       const m = defs.module(module, { archived: true })
       // 名前を id に直す(無い名前は unknown_field。フィールドの型・重なりの検査は API = テーブル LY)
       const layout = rowLayout == null ? rowLayout : { lines: rowLayout.lines.map((line) => line.map((item) => defs.rowItem(m, item))) }
-      okBody(defs, await call(pathOf('PATCH /api/modules/:moduleId', { moduleId: m.id }), { method: 'PATCH', json: { ...patch, rowLayout: layout } }))
+      const reply = await call(pathOf('PATCH /api/modules/:moduleId', { moduleId: m.id }), { method: 'PATCH', json: { ...patch, rowLayout: layout } })
+      // 行の形の断り(テーブル LY の LY3〜LY6)は API が理由を返さないので、書ける形を添える
+      if (layout != null && !isOk(reply) && (reply.body as ApiError).error === 'invalid_value')
+        refuse('invalid_value', undefined, 'rowLayout に relation は書けない・同じフィールドは 1 回だけ・range は別々の 2 つの integer。list_modules で型を確かめて直す')
+      okBody(defs, reply)
       const after = await Defs.load(call)
       return { module: after.describeModule(after.moduleById(m.id)) }
     }),

@@ -6,11 +6,11 @@ import type { QueryClient } from '@tanstack/react-query'
  * except = 読み直さないレコード(消したもの。読み直すと 404 を出す)。
  * list = そのモジュールの一覧の読み直し(今の画面に出ていないので既定では読み直されず、戻ると古い一覧が出るため、出ていなくても読み直す)。
  * query = 条件で探す(ホームのウィジェット・保存条件と絞り込みを当てた一覧・横断の一覧)の、出ている画面の分の読み直し(出ていない分は古い目じるしだけ付け、次に開いたときに読む)。
- * 検索は読み直しを始めるだけ(待つ呼び手はいない)。呼び手は移る先・今の画面に要るものだけを待つ
+ * search = 検索の結果の読み直し(検索の結果の画面の行の長押しで消したときに待つ)。呼び手は移る先・今の画面に要るものだけを待つ
  */
 export function refreshAfterWrite(client: QueryClient, moduleId: number, except?: number) {
-  void client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' })
   return {
+    search: client.invalidateQueries({ queryKey: ['GET /api/search'], refetchType: 'all' }),
     query: client.invalidateQueries({ queryKey: ['POST /api/records/query'] }),
     records: client.invalidateQueries({ queryKey: ['GET /api/records/:recordId'], predicate: (q) => q.queryKey[1] !== except }),
     list: client.invalidateQueries({ queryKey: ['GET /api/modules/:moduleId/records', moduleId], refetchType: 'all' }),

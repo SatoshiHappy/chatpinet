@@ -111,4 +111,13 @@ describe('フィールドの単位・短い名前と選択肢の色(データモ
     expect(await errorOf(await patch(`/api/fields/${c.lo}`, { unit: '  ' }))).toEqual({ status: 400, error: 'invalid_body' })
     expect(await errorOf(await patch(`/api/options/${option.id}`, { color: 'green' }))).toEqual({ status: 400, error: 'invalid_body' })
   })
+  it('DF4 単位を数でない型に・短い名前を tristate でない型に送る → 400 invalid_value(null で消すのはどの型でも 200)', async () => {
+    const c = await company('looks_df4')
+    expect(await errorOf(await patch(`/api/fields/${c.memo}`, { unit: '円' }))).toEqual({ status: 400, error: 'invalid_value' })
+    expect(await errorOf(await patch(`/api/fields/${c.lo}`, { shortLabel: '下' }))).toEqual({ status: 400, error: 'invalid_value' })
+    expect((await patch(`/api/fields/${c.memo}`, { unit: null, shortLabel: null })).status).toBe(200)
+    const d = await def(c.moduleId)
+    expect(d.fields.find((f) => f.id === c.memo)).toMatchObject({ unit: null, shortLabel: null })
+    expect(d.fields.find((f) => f.id === c.lo)?.shortLabel).toBeNull()
+  })
 })

@@ -4,7 +4,7 @@
 import type { Body, Res } from '../../shared/contracts'
 import type { CONDITION_OPS, ConditionItem } from '../../shared/contracts/condition'
 import { conditionTargetOf, isDay, isSortableType } from '../../shared/field-types'
-import { decimalOf, displayValue, integerOf, type Field, TRISTATE_LABELS, valueText } from './vals'
+import { decimalOf, displayValue, integerOf, numberShown, type Field, TRISTATE_LABELS, valueText } from './vals'
 import { listPath, queryOf, type SavedSearch } from './saved-search'
 import { unreachable } from '../../shared/must'
 
@@ -191,9 +191,10 @@ function leafValueText(f: Field | undefined, v: string | number): string {
       return displayValue(f, v)
     case 'rating':
       return `★${v}`
-    case 'text':
     case 'integer':
     case 'decimal':
+      return `${numberShown(f, v)}${f.unit ?? ''}`
+    case 'text':
     case 'date':
     case 'tristate': // state の葉(ここには来ない)
     case 'relation': // 条件にできない(ここには来ない)

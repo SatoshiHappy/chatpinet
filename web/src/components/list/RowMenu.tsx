@@ -21,9 +21,9 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
         if (!(e instanceof ApiError && e.body?.error === 'not_found')) throw e
       }
       client.removeQueries({ queryKey: ['GET /api/records/:recordId', r.id] })
-      // 今の一覧が条件で探す一覧(保存条件・絞り込み・横断)でも、消した行が残らないように両方を待つ(表 LM の LM7)
-      const { list, query } = refreshAfterWrite(client, r.moduleId, r.id)
-      await Promise.all([list, query])
+      // 今の一覧が条件で探す一覧(保存条件・絞り込み・横断)や検索の結果でも、消した行が残らないように全部を待つ(表 LM の LM7)
+      const { list, query, search } = refreshAfterWrite(client, r.moduleId, r.id)
+      await Promise.all([list, query, search])
     },
     // 閉じる(行が無くなればシートが閉じる)
     onSuccess: onClose,
