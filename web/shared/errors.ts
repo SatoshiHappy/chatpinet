@@ -13,6 +13,7 @@ export const ERROR_STATUS = {
   version_conflict: 409, // 読んだ後にほかの人が書いた(データモデル §2 の 12)
   duplicate_request: 409, // 同じリクエスト ID で違う体を送った(テーブル BK の BK3)
   duplicate_name: 409, // 同じ親の中で名前・ラベルが重なる(モジュール・ブロック・フィールド・選択肢。廃止したものを含む = §2 の 5・テーブル DF3)
+  view_outdated: 409, // ビューを保存したときのブリッジのバージョンが今と違う(テーブル BR の BR3。作り直しが要る)
   internal: 500,
 } as const
 
@@ -22,7 +23,7 @@ export type ErrorCode = keyof typeof ERROR_STATUS
  * MCP のツールだけが返す断りのコード(HTTP の状態の番号を持たない。ツールの応答の isError で返す)。
  * 名前を id に直すときの断り(データモデル テーブル MN)と、引数の組み合わせの断り(テーブル SR・ツールの型に合わない引数)
  */
-export type McpOnlyErrorCode = 'unknown_module' | 'unknown_option' | 'unknown_tag' | 'unknown_saved_search' | 'invalid_arguments'
+export type McpOnlyErrorCode = 'unknown_module' | 'unknown_option' | 'unknown_tag' | 'unknown_saved_search' | 'unknown_view' | 'invalid_arguments'
 export type ErrorBody = { error: ErrorCode; detail?: unknown }
 
 /** unknown_field の detail(テーブル RW の RW4)。fields = そのモジュールのフィールドの全部(GET /api/modules と同じ形。廃止を含む) */

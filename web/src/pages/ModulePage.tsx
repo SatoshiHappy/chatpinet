@@ -4,10 +4,11 @@ import { RecordPages } from '../components/list/RecordPages'
 import { SavedChips } from '../components/list/SavedChips'
 import { Screen } from '../components/Shell'
 import { SearchBox } from '../components/SearchBox'
+import { ViewTabs } from '../components/views/ViewTabs'
 import { useModule, useQueryRecords, useRecords } from '../lib/queries'
 import { filterOfState, listModuleOf, queryOfState, showsSearch, useSavedFilter } from '../lib/saved-filter'
 
-/** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): 検索 → 保存条件のチップ → ページの帯と 10 件ずつのページ */
+/** モジュールの一覧(見た目.md の「画面: 一覧とレコード」): ビューの切り替えのピル(「画面: ビュー」の表 VT)→ 検索 → 保存条件のチップ → ページの帯と 10 件ずつのページ */
 export function ModulePage() {
   const moduleId = Number(useParams().moduleId)
   const definitions = useModule(moduleId)
@@ -19,6 +20,7 @@ export function ModulePage() {
   const filtered = useQueryRecords(filter.kind === 'none' ? undefined : queryOfState(filter, moduleId))
   return (
     <Screen title={mod?.label ?? ''} back="/" tabs={{ kind: 'list', module: moduleId }}>
+      <ViewTabs moduleId={moduleId} open={null} />
       {/* 廃止したモジュールのレコードは検索に出ない(テーブル VS の VS2)ので、検索の箱と保存条件のチップを出さない(定義を読むまでも = 表 FL の FL7・FL8) */}
       {showsSearch(listModule) && (
         <>

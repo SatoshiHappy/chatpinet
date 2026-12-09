@@ -10,6 +10,7 @@ import { EditRecord, NewRecord } from './pages/RecordForm'
 import { RecordPage } from './pages/RecordPage'
 import { SearchPage } from './pages/SearchPage'
 import { Settings } from './pages/Settings'
+import { ViewPage } from './pages/ViewPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Home /> },
@@ -17,6 +18,8 @@ export const router = createBrowserRouter([
   // 横断の一覧(ホームの横断のウィジェットの「すべて見る」)
   { path: '/all', element: <AllRecords /> },
   { path: '/m/:moduleId/new', element: <NewRecord /> },
+  // 実行時のビュー(基盤 §13・見た目.md の「画面: ビュー」)
+  { path: '/m/:moduleId/v/:viewId', element: <ViewPage /> },
   { path: '/r/:recordId', element: <RecordPage /> },
   { path: '/r/:recordId/edit', element: <EditRecord /> },
   { path: '/search', element: <SearchPage /> },

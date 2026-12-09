@@ -15,6 +15,8 @@ export default defineConfig({
   ],
   test: {
     include: ['test/**/*.test.ts'],
+    // Vitest は既定で CSS を空の文字列に置き換える。枠の応答に入るトークンとビューの部品の CSS(shared の .css)は中身を読む
+    css: { include: [/\/shared\/[a-z-]+\.css/] },
     setupFiles: ['./test/apply-migrations.ts'],
     // 結合テストは HTTP と DO の往復を何度も含む
     // 並列の線が同じ PC で走ると遅くなる(負荷の高い時に 20 秒を超えた)

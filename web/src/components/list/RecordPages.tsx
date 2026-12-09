@@ -4,8 +4,9 @@
 // ページを替えたとき一覧の頭より下まで読んでいたら、一覧の頭へ戻す。替わったページは読み上げる(落ち着いてから)
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
+import { useFitAboveTabs } from '../../lib/fit-above-tabs'
 import { rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
 import { onScrollSettle, pageIndex } from '../../lib/scroll-settle'
@@ -16,10 +17,9 @@ import type { Module } from '../../lib/filter'
 import { RecordRow, type Row } from './RecordRow'
 import { RowMenu } from './RowMenu'
 
-/** 一覧の頭と画面下部のメニューの間のすき間(px) */
-const GAP = 8
 /** 一覧の頭を止める位置(画面の上の安全な領域 = styles.css の .pager の scroll-margin-top) */
 const snapTop = (el: Element) => Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0
+const fitRows = (el: HTMLElement, avail: number) => el.style.setProperty('--rowh', `${rowHeight(avail)}px`)
 
 type Props = {
   /** undefined = 条件を読めなかった(一覧は出さず、追加だけ出す) */
@@ -97,25 +97,8 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
     ))
   }, [pages, modules, cross])
 
-  // 行の高さ(画面の大きさが変わるたび・画面下部のメニューが後から出たときに測り直す)
-  useLayoutEffect(() => {
-    const el = track.current
-    if (el === null) return
-    const fit = () => {
-      const bottom = document.querySelector('.bottom-tabs')?.getBoundingClientRect().top ?? innerHeight
-      el.style.setProperty('--rowh', `${rowHeight(bottom - snapTop(el) - GAP)}px`)
-    }
-    fit()
-    addEventListener('resize', fit)
-    // 画面下部のメニューは自分の行を読み終えてから描かれる(main の隣に足される)
-    const frame = el.closest('main')?.parentElement
-    const watch = new MutationObserver(fit)
-    if (frame) watch.observe(frame, { childList: true })
-    return () => {
-      removeEventListener('resize', fit)
-      watch.disconnect()
-    }
-  }, [])
+  // 行の高さ(一覧の頭を止める位置から画面下部のメニューまでを 10 で割る = 表 LH)
+  useFitAboveTabs(track, snapTop, fitRows)
 
   // 今のページを帯の位置から読む(動いている間は印だけ、落ち着いたら読み上げと一覧の頭への戻し)
   useEffect(() => {

@@ -3,6 +3,8 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
+/* トークン(アプリの画面と AI のビューの枠が同じものを読む) */
+@import '../shared/theme.css';
 /* utilities は Tailwind で書いた所(components/ui)だけを読んで作る。今の画面の class(block・inline など)を読むと、同じ名前の utility が今の画面の規則に勝って見た目を変えるため。載せ替えた画面の置き場はここに足す */
 @source './components/ui';
 @source './components/app';
@@ -11,58 +13,9 @@
 
 :root {
   color-scheme: light; /* ライト固定(端末がダークでもライトで出す) */
-  --page: #f6f7f4; /* 画面の地(生成りに近い白) */
-  --bg: #ffffff; /* 白(部品の Tailwind の bg-background) */
-  --surface: #ffffff; /* 今の画面の白(載せ替えで --bg にまとめる) */
-  --soft: #e1efe5; /* 薄い緑(利用者): 波の上の帯・要点の面・タグの縁・色を選ばない見出しのタイル */
-  --chip: #eef5f0; /* さらに薄い緑: 小さな部品の地(丸いアイコンボタン・切り替え・札) */
-  --hero-pink: #f3e6ea; /* ホームの頭の右下ににじませる桃 */
-  --hero-blue: #e5e9f2; /* ホームの頭の左下ににじませる青 */
-  --sparkle: #8fb9a2; /* ホームの頭の星(飾り) */
-  --fg: #232a27; /* 主の字 */
-  --muted: #5e6a64; /* 補助の字 */
-  --line: #e0e7e2; /* 区切りの線 */
-  --field: rgb(118 118 128 / 0.12); /* 入力欄・選択の欄の地(iOS のシステムの塗り。縁は付けない = 2026-12-08 利用者「入力欄はiOSにしよう」) */
-  --accent: #36745a; /* 緑(利用者): 主ボタンの地・緑の字・選んだタブ */
-  --accent-fg: #ffffff; /* 主ボタンの上の字 */
-  --danger: #9b3b2c; /* 危険の字 */
-  /* Soft Cute の影: 緑を透かしたふんわりした影だけ(縁の線の代わりに浮かせる) */
-  --card-shadow: 0 10px 28px rgb(54 116 90 / 0.1), 0 2px 4px rgb(54 116 90 / 0.05); /* 面(一覧・レコード・ウィジェット・設定の一覧) */
-  --puffy: 0 4px 12px rgb(54 116 90 / 0.1); /* 部品(控えめのボタン・危険のボタン・チップ) */
-  --puffy-primary: 0 4px 12px rgb(54 116 90 / 0.25); /* 主ボタン */
-  --segment-shadow: 0 2px 8px rgb(54 116 90 / 0.14); /* 切り替えの選んだピル */
-  --dash: 2px dotted var(--line); /* 崩しの 3 = 点線: 区切り */
-  --tabs-shadow: 0 8px 24px rgb(54 116 90 / 0.16); /* 画面下部のメニュー(浮いたピル)の影 */
-  --dialog-shadow: 0 12px 40px rgb(20 60 40 / 0.2); /* 真ん中のモーダルの影 */
-  --sheet-shadow: 0 -8px 30px rgb(20 60 40 / 0.18); /* 下から出るシートの影 */
-  --backdrop: rgb(0 0 0 / 0.35); /* 重ねる画面の後ろの暗がり */
-  /* 崩しの 1 = 波(.wave の下の縁。1 画面に 1 つ): 波の形と、波の上までを塗る形(マスクなので色の値は見えない) */
-  --wave: radial-gradient(circle at 50% 0, #000 70%, transparent 71%) bottom / 28px 14px repeat-x;
-  --wave-body: linear-gradient(#000 0 0) top / 100% calc(100% - 14px) no-repeat;
-  /* モジュールの色(値は :root の --mc-*)。キーは shared/module-looks.ts の一式 */
-  --mc-orange-bg: #f8e7de; --mc-orange-fg: #965126;
-  --mc-blue-bg: #e1ecfa; --mc-blue-fg: #436896;
-  --mc-red-bg: #fae5e5; --mc-red-fg: #974c50;
-  --mc-teal-bg: #daf0f2; --mc-teal-fg: #1f737b;
-  --mc-purple-bg: #e8e9fa; --mc-purple-fg: #605f95;
-  --mc-yellow-bg: #f1eada; --mc-yellow-fg: #7a6325;
-  --mc-pink-bg: #f7e5ee; --mc-pink-fg: #875371;
-  --mc-brown-bg: #f3e9de; --mc-brown-fg: #786149;
-  --mc-unset-bg: #e6ece9; --mc-unset-fg: #5d6561; /* 選んでいない = 灰色の丸に頭文字 */
-  /* 字の大きさと角(Tailwind の名前と今の画面の規則が同じ値を使う) */
-  --size-title: 20px; /* レコードの題(太字) */
-  --size-head: 15px; /* 上の帯の題・まとまりの見出し(太字) */
-  --size-body: 14px; /* 本文・一覧の題・値 */
-  --size-label: 12px; /* 補足・ボタン・タブ・値の札 */
-  --size-note: 10.5px; /* 注記・項目名・タグ・画面下部のメニュー */
-  --surface-radius: 28px; /* 面 */
-  --avatar-radius: 18px; /* レコードの頭のアバター */
-  --control-radius: 16px; /* 絞り込みの条件の行 */
-  --radius: 10px; /* 入力欄・アイコンのタイル・コード */
-  --target-size: 44px;
   accent-color: var(--accent);
-  /* 端末のゴシック(字で可愛くしない = Soft Cute の原則 1。外から字を読まない)。太さは本文 400・値 500・札とボタンとチップ 600・題と見出し 700 */
-  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', system-ui, sans-serif;
+  /* 字の族は shared/theme.css の --font-body。太さは本文 400・値 500・札とボタンとチップ 600・題と見出し 700 */
+  font-family: var(--font-body);
   font-weight: 400;
   line-height: 1.55;
 }
@@ -635,10 +588,19 @@ h2:has(> .tile) {
   /* ブロックのタブ・関連のモジュールのタブ = 切り替え: さらに薄い緑のピルの中で、選んだタブを白のピルに緑の字(表 RX の RX1)。
      押す所は 44 の高さのまま(HIG)、見える白のピルは上下を 4 ずつ空けた 36(::before) */
   .rtabs { display: flex; gap: 2px; margin: 0.75rem 0 0; padding: 0 4px; border-radius: 999px; background: var(--chip); overflow-x: auto; scrollbar-width: none; }
-  .rtabs > [role='tab'] { flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
-  .rtabs > [aria-selected='true'] { position: relative; isolation: isolate; color: var(--accent); }
+  /* ビューの切り替えのピル(見た目.md の「画面: ビュー」)はページを替えるリンクで、選んだものは aria-current */
+  .rtabs > :is([role='tab'], a) { flex: 1 0 auto; gap: 0.3rem; margin: 0; padding: 0 0.75rem; border-radius: 999px; background: transparent; color: var(--muted); --btn-shadow: none; --btn-scale: 1; }
+  .rtabs > :is([aria-selected='true'], [aria-current='page']) { position: relative; isolation: isolate; color: var(--accent); }
   .rtabs > [aria-selected='true'] .count { background: var(--chip); }
-  .rtabs > [aria-selected='true']::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
+  .rtabs > :is([aria-selected='true'], [aria-current='page'])::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px; background: var(--surface); box-shadow: var(--segment-shadow); }
+  .view-tabs { margin-block-end: 0.5rem; }
+  /* ビューの枠: 縁と地を持たず、画面の端から端まで(中身の余白は枠の中の body = モックと同じ)。高さは ViewFrame が画面下部のメニューの上までに合わせる */
+  .view-frame { display: block; box-sizing: border-box; inline-size: calc(100% + var(--gutter-l) + var(--gutter-r)); margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r)); border: 0; background: transparent; }
+  .view-notes { margin: 0 0 0.5rem; padding: 0 0.25rem; color: var(--muted); font-size: var(--size-note); }
+  .view-notes p { margin: 0; }
+  /* 開いたまま固まったときの知らせ(表 VF の VF3): どの画面でも上に浮かべる白い箱(ホームの上の帯と検索の面をつないだまま) */
+  .frozen-notice { position: fixed; z-index: 30; inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); inset-inline: 12px; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); color: var(--danger); font-size: var(--size-label); }
+  .frozen-notice p { flex: 1; margin: 0; }
   .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
   .swiper { display: flex; margin-inline: calc(-1 * var(--box-pad)); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }

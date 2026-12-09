@@ -98,11 +98,14 @@ describe('取り込み(まっさらな DO は取り込みファイルからだ�
 })
 
 describe('書き出し → 次の番号の DO に取り込み(復元の試しの道)', () => {
-  it('件数・指紋が同じで、検索用の文字列も作り直される', async () => {
+  it('件数・指紋が同じで、検索用の文字列も作り直される(ビューとその履歴も入る)', async () => {
     const { moduleId, fieldIds } = await addModule('restore', ['area'])
     const created = await request(`/api/modules/${moduleId}/records`, json('POST', { title: 'サウナ北欧', body: '本文', vals: { [String(fieldIds.area)]: '上野' } }))
     const { id } = await created.json<{ id: number }>()
     await request(`/api/records/${id}`, json('PUT', { title: 'サウナ北欧 上野', body: '本文2', vals: {}, notes: {}, tags: [], refs: {}, baseVersion: 1 }))
+    // ビュー(今の version の履歴への外部キーは tx の終わりに見るので、取り込みの表の並びに依らない = データモデル §1)
+    const view = await (await request(`/api/modules/${moduleId}/views`, json('POST', { name: 'restore', intent: '', html: '<p>v</p>', uses: { area: fieldIds.area }, bridgeVersion: 1 }))).json<{ id: number }>()
+    await request(`/api/views/${view.id}`, json('PUT', { name: 'restore', intent: '2', html: '<p>v</p>', uses: { area: fieldIds.area }, bridgeVersion: 1, archived: false, baseVersion: 1 }))
     const exported = await storeStub(env, CURRENT_STORE).exportNow()
     const snap = await latestOf(CURRENT_STORE)
     expect(snap.head.fingerprint).toBe(exported.fingerprint)
@@ -113,7 +116,7 @@ describe('書き出し → 次の番号の DO に取り込み(復元の試しの
     expect(again.fingerprint).toBe(exported.fingerprint)
     const counts = async (name: string) =>
       Object.fromEntries(
-        await Promise.all(['user', 'module', 'field', 'record', 'record_revision'].map(async (t) => [t, (await queryIn(name, `SELECT count(*) AS n FROM ${t}`))[0]?.n])),
+        await Promise.all(['user', 'module', 'field', 'record', 'record_revision', 'saved_view', 'saved_view_revision'].map(async (t) => [t, (await queryIn(name, `SELECT count(*) AS n FROM ${t}`))[0]?.n])),
       )
     expect(await counts(next)).toEqual(await counts(CURRENT_STORE))
     expect(await queryIn(next, `SELECT rowid FROM record_search WHERE record_search MATCH '"さうな北欧"'`)).toEqual([{ rowid: id }])

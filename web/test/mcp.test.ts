@@ -32,6 +32,10 @@ const TOOLS = {
   rename_tag: 'replace',
   merge_tags: 'replace',
   delete_tag: 'replace',
+  list_views: 'read',
+  get_view: 'read',
+  create_view: 'add',
+  update_view: 'replace',
 } as const
 
 type Created = { id: number; version: number }
@@ -49,7 +53,7 @@ describe('MCP の入口', () => {
   it('POST のほかは 405', async () => {
     expect((await request('/mcp', { method: 'GET', version: null })).status).toBe(405)
   })
-  it('ツールは基盤 §10.1 の 24 個で、annotations は読む・足す・置き換える(create_records・update_records は冪等)', async () => {
+  it('ツールは基盤 §10.1 の 28 個で、annotations は読む・足す・置き換える(create_records・update_records は冪等)', async () => {
     const { result } = await (await rpc('tools/list', {})).json<{ result: { tools: { name: string; annotations?: Record<string, boolean> }[] } }>()
     expect(result.tools.map((t) => t.name).sort()).toEqual(Object.keys(TOOLS).sort())
     for (const t of result.tools) {

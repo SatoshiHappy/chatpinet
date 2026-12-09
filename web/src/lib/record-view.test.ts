@@ -4,6 +4,7 @@ import { field, module } from './field.fixture'
 import { fieldCell, recordTabs, refLabel, relatedTabs, showsTabList, summaryOf, tagPath, updatedText } from './record-view'
 import { readFilter } from './filter'
 import css from '../styles.css?raw'
+import themeCss from '../../shared/theme.css?raw'
 
 type Link = { fieldId: number; recordId: number; moduleId: number; title: string; vals: Record<string, unknown> }
 const rec = (over: { vals?: Record<string, unknown>; body?: string; refs?: (Link & { deleted: boolean })[]; referencedBy?: Link[] } = {}) => ({
@@ -111,7 +112,7 @@ describe('表 RG レコードの箱の頭', () => {
   it('RG1 題は 20 の太字で、モジュールの色の蛍光ペンを字の下 4 分の 1 に引く(styles.css の .rec-title)', () => {
     expect(css).toMatch(/\.rec-title \{[^}]*font-size: var\(--size-title\);[^}]*font-weight: 700;/)
     expect(css).toContain('.rec-title > span { padding-inline: 2px; background: linear-gradient(transparent 75%, var(--mc-bg) 75%); }')
-    expect(css).toMatch(/--size-title: 20px;/)
+    expect(themeCss).toMatch(/--size-title: 20px;/)
   })
   it('RG2 直した日は「M月D日に直した」、今年でなければ年も付ける', () => {
     expect(updatedText(new Date(2026, 11, 3, 9).toISOString(), new Date(2026, 11, 5))).toBe('12月3日に直した')
