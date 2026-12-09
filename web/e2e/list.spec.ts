@@ -293,6 +293,21 @@ test('LM7 絞った一覧(?f=)でも、消すと行が一覧から消えてメ�
   expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
 })
 
+test('LM7 検索の結果でも、消すと行が結果から消えてメニューが閉じる(検索の読み直しを待つ)', async ({ page, request }) => {
+  const word = `さがしけす${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `検索削除 ${word}` })
+  const id = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 行`, vals: {} })
+  await page.goto(`/search?${new URLSearchParams({ q: word })}`)
+  const row = page.getByRole('link', { name: new RegExp(`${word} 行`) })
+  await row.click({ button: 'right' })
+  const menu = page.getByRole('dialog', { name: `${word} 行` })
+  page.once('dialog', (d) => void d.accept())
+  await menu.getByRole('button', { name: '削除' }).click()
+  await expect(menu).toBeHidden()
+  await expect(row).toHaveCount(0)
+  expect((await request.get(`/api/records/${id}`, { headers })).status()).toBe(404)
+})
+
 test('行の形(表 RV): モジュールの一覧・ホームのウィジェット・検索の結果が同じ行(項目名なし・選択肢の色・範囲と単位・◯✕?)', async ({ page, request }) => {
   const word = `ようてん${unique()}`
   const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `要点 ${word}`, color: 'teal' })

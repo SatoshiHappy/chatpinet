@@ -23,8 +23,9 @@ async function company(name: string) {
   const listed = await addField(moduleId, { name: 'listed', type: 'tristate' })
   const lo = await addField(moduleId, { name: 'lo', type: 'integer' })
   const hi = await addField(moduleId, { name: 'hi', type: 'integer' })
+  const rate = await addField(moduleId, { name: 'rate', type: 'decimal' })
   const link = await addField(moduleId, { name: 'link', type: 'relation', config: { targetModuleId: moduleId, multiple: false } })
-  return { moduleId, memo: must(fieldIds.memo, '足した'), priority, axis, listed, lo, hi, link }
+  return { moduleId, memo: must(fieldIds.memo, '足した'), priority, axis, listed, lo, hi, rate, link }
 }
 
 describe('テーブル LY 行の形を書く', () => {
@@ -116,7 +117,12 @@ describe('フィールドの単位・短い名前と選択肢の色(データモ
     expect(await errorOf(await patch(`/api/fields/${c.memo}`, { unit: '円' }))).toEqual({ status: 400, error: 'invalid_value' })
     expect(await errorOf(await patch(`/api/fields/${c.lo}`, { shortLabel: '下' }))).toEqual({ status: 400, error: 'invalid_value' })
     expect((await patch(`/api/fields/${c.memo}`, { unit: null, shortLabel: null })).status).toBe(200)
+    // 数の型(integer・decimal)の単位と tristate の短い名前は通る
+    expect((await patch(`/api/fields/${c.rate}`, { unit: '%' })).status).toBe(200)
+    expect((await patch(`/api/fields/${c.listed}`, { shortLabel: '上場' })).status).toBe(200)
     const d = await def(c.moduleId)
+    expect(d.fields.find((f) => f.id === c.rate)?.unit).toBe('%')
+    expect(d.fields.find((f) => f.id === c.listed)?.shortLabel).toBe('上場')
     expect(d.fields.find((f) => f.id === c.memo)).toMatchObject({ unit: null, shortLabel: null })
     expect(d.fields.find((f) => f.id === c.lo)?.shortLabel).toBeNull()
   })

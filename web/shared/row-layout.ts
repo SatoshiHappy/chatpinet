@@ -41,3 +41,10 @@ export function layoutProblem(layout: RowLayout, fields: readonly Pick<FieldFact
   if (ranges.some((id) => byId.get(id)?.type !== 'integer')) return 'range_type' // LY6
   return null
 }
+
+/**
+ * 単位と短い名前を、使わない型のフィールドに書こうとしているか(テーブル DF の DF4。データモデル §2.24)。
+ * 単位 = integer・decimal、短い名前 = tristate だけ。null(消す)と送らない(undefined)はどの型でもよい
+ */
+export const looksMisplaced = (type: string, patch: { unit?: string | null; shortLabel?: string | null }) =>
+  (patch.unit != null && type !== 'integer' && type !== 'decimal') || (patch.shortLabel != null && type !== 'tristate')

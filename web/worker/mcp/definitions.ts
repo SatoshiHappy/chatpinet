@@ -6,7 +6,7 @@ import type { Res } from '../../shared/contracts'
 import { pathOf } from '../../shared/contracts/paths'
 import { AI_TYPES, FIELD_TYPE_NAMES } from '../../shared/field-types'
 import { MODULE_COLORS, MODULE_ICONS, OPTION_COLORS } from '../../shared/module-looks'
-import { ROW_ITEMS_MAX, ROW_LINES_MAX } from '../../shared/row-layout'
+import { looksMisplaced, ROW_ITEMS_MAX, ROW_LINES_MAX } from '../../shared/row-layout'
 import { ADD, isOk, READ, REPLACE, refuse, tool, type ApiError, type Call } from './call'
 import { Defs, okBody, similarFields, type Field, type Mod } from './names'
 
@@ -175,7 +175,7 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
           .optional()
           .describe('一覧の列の並び(小さい順)。null = 一覧の列から外す。モジュールに行の形(rowLayout)があれば、レコードの行には行の形が効き、一覧の列は効かない'),
         unit: z.string().nullable().optional().describe('数(integer・decimal)の値の後ろに添える単位(例: 万円)。null = 無し。単位を label に書かない'),
-        shortLabel: z.string().nullable().optional().describe('行のバッジの中に出す短い名前(例: 上場企業 → 上場)。null = label を使う'),
+        shortLabel: z.string().nullable().optional().describe('tristate の行のバッジの中に出す短い名前(例: 上場企業 → 上場)。null = label を使う'),
         archived: z.boolean().optional(),
       },
       annotations: REPLACE,
@@ -185,6 +185,8 @@ export function registerDefinitionTools(server: McpServer, call: Call) {
       const m = defs.module(module, { archived: true })
       // フィールドを先に引く(無い名前で断るときにブロックを作らない。MN7 の代償は、後のフィールドの書き込みが断られたときだけ)
       const f = defs.definedField(m, field)
+      // 単位と短い名前を使わない型に書く断り(DF4)も、ブロックを作る前に理由を添えて返す
+      if (looksMisplaced(f.type, patch)) refuse('invalid_value', undefined, 'unit は integer・decimal だけ、shortLabel は tristate だけに書ける(null で消すのはどの型でも)')
       const blockIdValue = block === undefined || block === null ? block : await blockId(call, defs, m, block)
       okBody(defs, await call(pathOf('PATCH /api/fields/:fieldId', { fieldId: f.id }), { method: 'PATCH', json: { ...patch, blockId: blockIdValue } }))
       return reloadField(f)

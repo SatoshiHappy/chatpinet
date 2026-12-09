@@ -46,6 +46,8 @@ describe('leafText', () => {
     field(1, 'enum', { label: '地域', options: [{ id: 9, label: '静岡', color: null, sortOrder: 0, archived: false }] }),
     field(2, 'rating', { label: '評価' }),
     field(3, 'tristate', { label: '外気浴' }),
+    field(4, 'integer', { label: '料金', unit: '円' }),
+    field(5, 'decimal', { label: '温度' }),
   ])
   const targets = targetsOf(m)
   it('型ごとの文(選択肢はラベル・評価は星・三値は状態)', () => {
@@ -55,6 +57,9 @@ describe('leafText', () => {
     expect(leafText({ op: 'contains', field: 'title', value: 'サウナ' }, targets, [])).toBe('題 が「サウナ」を含む')
     expect(leafText({ op: 'tag', tagId: 5 }, targets, [{ id: 5, name: '遠征', used: true }])).toBe('タグ「遠征」が付いている')
     expect(leafText({ op: 'text', value: '水風呂' }, targets, [])).toBe('どこかに「水風呂」を含む')
+    // 数は行と同じ桁区切りと単位(表 RV の RV7)
+    expect(leafText({ op: 'gte', field: 4, value: 12000 }, targets, [])).toBe('料金 以上 12,000円')
+    expect(leafText({ op: 'lte', field: 5, value: 1234.5 }, targets, [])).toBe('温度 以下 1,234.5')
   })
   it('今のモジュールに無い対象は「読めない項目」', () => {
     expect(leafText({ op: 'eq', field: 99, value: 1 }, targets, [])).toContain('(読めない項目)')

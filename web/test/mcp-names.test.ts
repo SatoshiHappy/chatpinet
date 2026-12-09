@@ -210,6 +210,10 @@ describe('行の形を MCP で書く(データモデル §2.24。名前で受け
     expect(await ok('update_module', { module: 'mn_row', rowLayout: layout })).toMatchObject({ module: { rowLayout: layout } })
     await ok('update_field', { module: 'mn_row', field: 'lo', unit: '万円' })
     await ok('update_field', { module: 'mn_row', field: 'listed', shortLabel: '上場' })
+    // DF4: 使わない型への単位・短い名前は理由を添えて断り、新しいブロックを作らない
+    expect(await refused('update_field', { module: 'mn_row', field: 'memo', unit: '円', block: 'mn_row_new_block' })).toMatchObject({ error: 'invalid_value', hint: expect.stringContaining('integer・decimal') })
+    const { modules } = await (await request('/api/modules')).json<{ modules: { id: number; blocks: { name: string }[] }[] }>()
+    expect(modules.find((m) => m.id === moduleId)?.blocks.map((b) => b.name)).not.toContain('mn_row_new_block')
     await ok('update_option', { module: 'mn_row', field: 'axis', option: 'A', color: 'blue' })
     const listed = (await ok<{ modules: { name: string; rowLayout?: unknown; fields: Record<string, unknown>[] }[] }>('list_modules', {})).modules.find((m) => m.name === 'mn_row')
     expect(listed?.rowLayout).toEqual(layout)
