@@ -1,5 +1,5 @@
 // エージェント専用の入口(データモデル テーブル AG。約束 = chatpimaru の基盤 §6。aisee の worker/agent.ts と同じ形): 家族のエージェントがサービスバインディングの名前つきの入口で呼ぶ。
-// 公開の URL と Access を通らないので、誰が入れるかを秘密の値 AGENT_EMAILS の一覧で決める。一覧を通った後は、公開の入口と同じに DO の受け付け(EN4〜EN7)を通す
+// 公開の URL と Access を通らないので、誰が入れるかを秘密の値 AGENT_EMAILS の一覧で決める。一覧を通った後は、公開の入口と同じに DO の受け付け(EN3〜EN7)を通す
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'

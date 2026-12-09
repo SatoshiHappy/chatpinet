@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { agentFront, isAgentEmail } from '../worker/agent'
 import { AGENT_MEMBER_HEADER, STORE_USER_HEADER, VIA_HEADER } from '../worker/http/via'
 import { query } from './db'
-import { BOB, ORIGIN, request, serveTestCerts } from './helpers'
+import { addModule, ORIGIN, request, serveTestCerts } from './helpers'
 
 const ALICE = 'alice@example.com'
 /** 一覧にも DO にも居ない人 */
@@ -32,7 +32,10 @@ function agentRpc(method: string, params: unknown, opts: { email?: string | null
   )
 }
 
-const users = async () => (await query('SELECT email FROM user ORDER BY id')).map((r) => r.email)
+/** 利用者の名前の一覧(名前はメールの @ の前 = EN7。運用でない API で読む) */
+const userNames = async () => (await (await request('/api/users', { as: ALICE })).json<{ users: { name: string }[] }>()).users.map((u) => u.name)
+/** この試しにだけ出る人(一覧にあり、DO にまだ居ない) */
+const DAVE = 'dave@example.com'
 
 describe('テーブル AG', () => {
   it('AG1 /mcp でないパス → 404', async () => {
@@ -79,12 +82,22 @@ describe('テーブル AG', () => {
     expect(names).toContain('search_records')
   })
 
-  it('AG4 メールは空白を除き小文字にして、その人として DO に渡す。初めての人は行を作る(EN7)。要求が付けた x-chatpinet-user・x-chatpinet-via は効かない', async () => {
-    expect(await users()).not.toContain(BOB)
-    const res = await agentRpc('tools/list', {}, { email: '  BOB@example.COM ', headers: { [STORE_USER_HEADER]: ALICE, [VIA_HEADER]: 'screen' } })
+  it('AG4 メールは空白を除き小文字にして、その人として DO に渡す。初めての人は行を作る(EN7)。要求が付けた x-chatpinet-user は効かない', async () => {
+    const res = await agentRpc('tools/list', {}, { email: `  ${DAVE.toUpperCase()} `, headers: { [STORE_USER_HEADER]: ALICE } })
     expect(res.status).toBe(200)
-    // 付けた ALICE としてでなく、見出しの BOB として DO が受けた(BOB の行ができる)
-    expect(await users()).toContain(BOB)
+    // 付けた ALICE としてでなく、見出しの DAVE として DO が受けた(DAVE の行ができる)
+    expect(await userNames()).toContain('dave')
+  })
+
+  it('AG4 書き込みの入口は MCP の中の呼び出しが付ける mcp のまま。要求が付けた x-chatpinet-via は効かない(chatpimaru の基盤 §6 の 5)', async () => {
+    await addModule('agent_notes')
+    const res = await agentRpc('tools/call', { name: 'create_record', arguments: { module: 'agent_notes', title: 'エージェントから' } }, { headers: { [VIA_HEADER]: 'screen' } })
+    expect(res.status).toBe(200)
+    const body = await res.json<{ result: { isError?: boolean; content: { text: string }[] } }>()
+    expect(body.result.isError ?? false).toBe(false)
+    const { id } = JSON.parse(body.result.content[0]!.text) as { id: number }
+    // 履歴の行は API で見えない値(test/db.ts)
+    expect(await query('SELECT via FROM record_revision WHERE record_id = ?', id)).toEqual([{ via: 'mcp' }])
   })
 })
 
@@ -109,7 +122,7 @@ describe('公開の入口から専用の入口の扱いを受けられない(cha
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
     })
     expect(res.status).toBe(200)
-    expect(await users()).toContain(ALICE)
-    expect(await users()).not.toContain(ERIN)
+    expect(await userNames()).toContain('alice')
+    expect(await userNames()).not.toContain('erin')
   })
 })
