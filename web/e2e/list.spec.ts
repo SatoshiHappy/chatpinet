@@ -50,6 +50,10 @@ test('LP5 9 件ずつのページ: ‹ › と下の帯で替える・端では�
   await expect.poll(async () => Math.round((await page.locator('.pager').boundingBox())!.y)).toBe(32)
   // 上のバーの中身も上の端から 32px 下げる
   expect(await page.locator('.topbar').evaluate((el) => getComputedStyle(el).paddingTop)).toBe('32px')
+  // 設定のメニューは歯車のボタンの下に開く(上の端の余白の分だけ下げる。ボタンに重ねない)
+  await page.getByRole('button', { name: '管理と設定' }).click()
+  const gear = (await page.getByRole('button', { name: '管理と設定' }).boundingBox())!
+  expect((await page.locator('.popover-menu').boundingBox())!.y).toBeGreaterThanOrEqual(gear.y + gear.height)
 })
 
 test('LM1 LM3 LM4 LM5 LM6 LM7 LM9 長押し(右クリック)のメニュー: 編集・複製へ移る・確かめてから削除すると一覧から消える', async ({ page, request }) => {
