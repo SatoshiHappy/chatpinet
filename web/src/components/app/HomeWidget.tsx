@@ -1,4 +1,4 @@
-// ホームのウィジェット(見た目.md のホーム): リスト名(モジュールのマーク + モジュールの色の蛍光ペン)・当たるレコードを 3 件ずつ縦に束ねて横に流す棚・「すべて見る」。
+// ホームのウィジェット(見た目.md のホーム): リスト名(モジュールのマーク + モジュールの色の蛍光ペン)・当たるレコードを 5 件ずつ縦に束ねて横に流す棚・「すべて見る」。
 // 追加と直すは AI からだけ。ごみ箱はホームから外す(保存条件は残す)。並べ替えの間は見出しだけ(つまみは呼び手が渡す)
 import { ArrowRight, Trash2 } from 'lucide-react'
 import { RowChevron } from './RowChevron'
@@ -54,7 +54,7 @@ export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: 
   )
 }
 
-/** 当たるレコードの棚(3 件ずつ縦に束ね、束を横にスライドする。1 束ずつ止まる) */
+/** 当たるレコードの棚(5 件ずつ縦に束ね、束を横にスライドする。1 束ずつ止まる) */
 function Shelf({ saved, cross, modules }: { saved: SavedSearch; cross: boolean; modules: ReadonlyMap<number, Module> }) {
   // homeCount は API と取り込みの両方で 1〜50 に止めてある(データモデル §2.12・§4)
   const result = useQueryRecords(queryOf(saved, saved.homeCount))

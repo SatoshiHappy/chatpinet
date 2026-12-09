@@ -503,12 +503,12 @@ h2:has(> .tile) {
   /* 崩しの 2 = 蛍光ペン: まとまりの見出しの下に、モジュールの色の線 */
   .highlight { background: linear-gradient(transparent 58%, var(--mc-bg) 58%); padding-inline: 2px; }
   /* 崩しの 3 = 点線: 一覧の行の区切り */
-  .dotted-top, .shelf > li:not(:nth-child(3n + 1)) { border-block-start: var(--dash); }
-  /* ウィジェットの棚: 3 件ずつ縦に束ね、束を横にスライドする(1 束ずつ止まる。横の送りでページを戻さない) */
+  .dotted-top, .shelf > li:not(:nth-child(5n + 1)) { border-block-start: var(--dash); }
+  /* ウィジェットの棚: 5 件ずつ縦に束ね、束を横にスライドする(1 束ずつ止まる。横の送りでページを戻さない) */
   .shelf {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(3, auto);
+    grid-template-rows: repeat(5, auto);
     grid-auto-columns: 88%;
     column-gap: 14px;
     overflow-x: auto;

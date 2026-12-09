@@ -1,6 +1,6 @@
 // レコードの行(見た目.md の「レコードの行の形」・表 LV・表 RV): 1 段目 = 題、2 段目と 3 段目 = 行の項目(lib/list-rows の rowLines)。
 // 項目名のある項目は 項目名(注記の字)と値の組、無い項目は値だけ(バッジ・星・数と単位)。選択肢のバッジは選択肢の色(無ければモジュールの色)。
-// 横断の一覧では左にモジュールのマーク、2 段目の頭にモジュール名(モジュールの色の字)。一覧の行の高さは一覧が決める(--rowh)。ホームのウィジェットも RowBody で同じ形を出す
+// 題の左にモジュールの色の縦線。横断の一覧では左にモジュールのマーク、2 段目の頭にモジュール名(モジュールの色の字)。一覧の行の高さは一覧が決める(--rowh)。ホームのウィジェットも RowBody で同じ形を出す
 import { RowChevron } from '../app/RowChevron'
 import { Link } from 'react-router'
 import type { Res } from '../../../shared/contracts'
@@ -62,7 +62,11 @@ export function RowBody({ title, vals, module, cross }: { title: string; vals: R
   const [second = [], third = []] = module === undefined ? [] : rowLines(module, vals)
   return (
     <span className="grid min-w-0 flex-1 gap-0.5 leading-[1.3]">
-      <span className="truncate text-body font-bold">{title}</span>
+      <span className="truncate text-body font-bold">
+        {/* 題の左にモジュールの色の縦線(行のモジュールの色。色を選んでいなければ灰) */}
+        <span aria-hidden="true" className="mr-1.75 inline-block h-[1.05em] w-1 rounded-full bg-(--mc-fg) align-[-0.15em]" />
+        {title}
+      </span>
       {[second, third].map((line, i) => {
         // 横断の 2 段目は項目が無くてもモジュール名を出す
         const name = i === 0 && cross
