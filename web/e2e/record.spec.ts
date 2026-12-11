@@ -70,7 +70,7 @@ test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱�
   )
 })
 
-test('RX2 板を横にスワイプすると 1 枚ずつ止まり、隣の板とタブに替わる', async ({ page, request }) => {
+test('RX2 RX4 板を横にスワイプすると 1 枚ずつ止まり、隣の板とタブに替わる。送っている途中の高さは見えている板の高い方', async ({ page, request }) => {
   const { word, id } = await setup(request)
   await page.goto(`/r/${id}`)
   await expect(page.getByRole('heading', { name: `${word} 本体` })).toBeVisible()
@@ -79,6 +79,14 @@ test('RX2 板を横にスワイプすると 1 枚ずつ止まり、隣の板と�
   await swiper.evaluate((el) => el.scrollBy({ left: el.clientWidth * 0.6, behavior: 'instant' }))
   await expect(page.getByRole('tab', { name: 'お風呂' })).toHaveAttribute('aria-selected', 'true')
   expect(await swiper.evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(1)
+
+  // RX4: 送っている途中は、見えている 2 枚の高い方の高さ(高い板の下を切らない)。途中で止めるため、この確かめの間だけ吸い付きを外す
+  await swiper.evaluate((el) => {
+    el.style.scrollSnapType = 'none'
+    el.scrollTo({ left: el.clientWidth * 0.5, behavior: 'instant' })
+  })
+  const tall = await swiper.evaluate((el) => Math.max(...[...el.children].slice(0, 2).map((p) => p.getBoundingClientRect().height)))
+  await expect.poll(async () => (await swiper.boundingBox())?.height).toBe(tall)
 })
 
 test('PK1 PK4 PK5 関連の札・関連の行を押すと のぞき見(モジュール・題・主な項目・閉じる・開く)。閉じる・外・Esc で閉じ、開くでそのレコードへ', async ({ page, request }) => {

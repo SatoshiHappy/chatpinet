@@ -20,3 +20,15 @@ export function onScrollSettle(el: HTMLElement, fn: () => void): () => void {
     el.removeEventListener('scroll', onScroll)
   }
 }
+
+/**
+ * 帯の位置から、いま見えている板の番号(止まっていれば 1 枚、送っている途中なら隣り合う 2 枚)。
+ * 止まった位置のわずかなずれ(小数の画素)は 1 枚に数える
+ */
+export function pagesInView(scrollLeft: number, width: number, count: number): number[] {
+  if (count <= 0) return []
+  const pos = Math.min(Math.max(scrollLeft / Math.max(1, width), 0), count - 1)
+  const near = Math.round(pos)
+  if (Math.abs(pos - near) < 0.01) return [near]
+  return [Math.floor(pos), Math.ceil(pos)]
+}
