@@ -105,9 +105,8 @@ test('ずれの検知: ビュー(切り替えのピル・枠の上の知らせ�
 
 // メニュー(2026-12-12 利用者がモックの案 B・幅 272 を選んだ。前は字が 16 の太字・幅 320 のまま取り残され、詳細画面と合っていなかった)
 test('ずれの検知: メニュー(幅・字の大きさ・行の高さ・マーク)', async ({ page, request }) => {
-  const word = `ずれ${unique()}`
-  const label = word
-  await post(request, '/api/modules', { name: `e2e_${unique()}`, label, category: `カテゴリ ${word}`, color: 'purple' })
+  const label = `ずれ${unique()}`
+  await post(request, '/api/modules', { name: `e2e_${unique()}`, label, category: `カテゴリ ${label}`, color: 'purple' })
   await page.goto('/')
   await page.getByRole('button', { name: 'メニュー' }).click()
   const menu = page.getByRole('dialog', { name: 'モジュール' })
@@ -118,6 +117,6 @@ test('ずれの検知: メニュー(幅・字の大きさ・行の高さ・マ�
   await expect(link).toHaveCSS('font-size', '14px')
   // 1 行の行は押す所の 44 ちょうど(余白を足して高くしない)
   expect(await link.evaluate((e) => e.getBoundingClientRect().height)).toBe(44)
-  await expect(menu.getByRole('heading', { name: `カテゴリ ${word}` })).toHaveCSS('font-size', '12px')
+  await expect(menu.getByRole('heading', { name: `カテゴリ ${label}` })).toHaveCSS('font-size', '12px')
   await expect(link.locator('.module-mark[data-module-color="purple"]')).toBeVisible()
 })

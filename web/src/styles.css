@@ -444,23 +444,13 @@ h2:has(> .tile) {
   block-size: 100%;
   overflow-y: auto;
   padding-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
+  font-size: var(--size-body);
 }
 .drawer-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) 0.375rem 1.25rem max(1rem, env(safe-area-inset-left, 0px));
-}
-/* ロゴと題はホームの上のバーの .brand と同じ */
-.drawer-head .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: var(--size-body);
-}
-.drawer-logo {
-  inline-size: 24px;
-  block-size: 24px;
 }
 .drawer-head button.icon {
   --icon-bg: var(--surface);
@@ -469,7 +459,7 @@ h2:has(> .tile) {
   padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) 0.75rem;
 }
 .drawer section {
-  padding-block-start: 0.5rem;
+  padding-block-start: 0.75rem;
 }
 .drawer h2 {
   margin: 0 0 0.375rem 0.5rem;
@@ -478,9 +468,8 @@ h2:has(> .tile) {
   color: var(--muted);
 }
 .drawer .list a {
-  box-sizing: border-box; /* 押す所の 44 に余白を含める(1 行の行は 44) */
+  box-sizing: border-box; /* 押す所の 44 に余白を含める(1 行の行は 44)。共有の .list a は content-box のまま(歯車のメニュー・保存した条件の行の高さを変えない) */
   padding: 0.5rem 0.75rem;
-  font-size: var(--size-body);
   font-weight: 600;
 }
 .drawer .list a::after {
@@ -497,9 +486,6 @@ h2:has(> .tile) {
   border: 0;
   background: transparent;
   min-inline-size: 14rem;
-}
-.drawer section + section {
-  margin-block-start: 0.5rem;
 }
 }
 

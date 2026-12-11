@@ -8,7 +8,7 @@ import { useModules, useMyUser } from '../lib/queries'
 import type { TabScreen } from '../lib/tabs'
 import type { Res } from '../../shared/contracts'
 import { BottomTabs } from './app/BottomTabs'
-import { Logo } from './app/Logo'
+import { BrandMark } from './app/Brand'
 import { ModuleMark } from './app/ModuleMark'
 
 /**
@@ -68,10 +68,7 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
       <div className="drawer-sheet">
         {/* 頭は上のバーと同じ薄い緑の波・ロゴと題はホームの上のバーと同じ形(2026-12-12 利用者がモックの案 B・幅 272 を選んだ) */}
         <div className="drawer-head">
-          <span className="brand">
-            <Logo className="drawer-logo" />
-            ChatPinet
-          </span>
+          <BrandMark title="ChatPinet" />
           <button type="button" className="icon" data-variant="icon" aria-label="閉じる" autoFocus onClick={close}>
             ×
           </button>
@@ -96,7 +93,9 @@ function ModuleList() {
   )
 }
 
-function Groups({ modules, hidden }: { modules: Res<'GET /api/modules'>['modules']; hidden: readonly number[] }) {
+type Module = Res<'GET /api/modules'>['modules'][number]
+
+function Groups({ modules, hidden }: { modules: readonly Module[]; hidden: readonly number[] }) {
   const groups = menuGroups(modules, hidden)
   if (groups.length === 0) return <p className="empty">出すモジュールがありません(管理の画面か AI から作れます。設定で表示を選べます)。</p>
   return groups.map((g) => (
