@@ -610,7 +610,7 @@ h2:has(> .tile) {
   /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。板は自分の高さで並べ、帯の高さは SwipeTabs が見えている板に合わせる(RX4。縦は帯の中でスクロールさせない) */
   .swiper { display: flex; align-items: flex-start; margin-inline: calc(-1 * var(--box-pad)); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .swiper > .pane { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding: 0.875rem var(--box-pad) 0.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
-  @media (prefers-reduced-motion: no-preference) { .swiper { scroll-behavior: smooth; transition: block-size 0.2s ease-out; } }
+  @media (prefers-reduced-motion: no-preference) { .swiper { scroll-behavior: smooth; } .swiper:not([data-grow]) { transition: block-size 0.2s ease-out; } }
   /* 項目の板: 2 列(長い値・URL・関連は 1 行)。項目名 = 注記の字、値 = 本文の字(表 RF) */
   .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem 0.75rem; margin: 0; }
   .rec-grid > div { min-inline-size: 0; }

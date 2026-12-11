@@ -37,7 +37,11 @@ export function SwipeTabs({ label, items, list }: { label: string; items: readon
     const fit = () => {
       const panes = [...el.children]
       const heights = pagesInView(el.scrollLeft, el.clientWidth, panes.length).map((i) => panes[i]?.getBoundingClientRect().height ?? 0)
-      if (heights.length > 0) el.style.blockSize = `${Math.max(...heights)}px`
+      if (heights.length === 0) return
+      const next = Math.max(...heights)
+      // 伸びるときは動かさずに一度で(動かすと伸びきるまで高い板の下が切れる)。縮むときだけ動かす(styles.css の .swiper[data-grow])
+      el.toggleAttribute('data-grow', next > el.getBoundingClientRect().height)
+      el.style.blockSize = `${next}px`
     }
     fit()
     let frame = 0

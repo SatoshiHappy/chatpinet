@@ -6,10 +6,12 @@ describe('pagesInView', () => {
     expect(pagesInView(0, 390, 3)).toEqual([0])
     expect(pagesInView(390, 390, 3)).toEqual([1])
   })
-  test('小数の画素のずれは 1 枚に数える(境界 0.01 の内と外)', () => {
+  test('止まった位置からのずれが 1px 未満なら 1 枚(境界 1px とその両側。幅によらない)', () => {
     expect(pagesInView(390.5, 390, 3)).toEqual([1])
-    expect(pagesInView(390 - 3.8, 390, 3)).toEqual([1])
-    expect(pagesInView(390 + 4.5, 390, 3)).toEqual([1, 2])
+    expect(pagesInView(389.5, 390, 3)).toEqual([1])
+    expect(pagesInView(391, 390, 3)).toEqual([1, 2])
+    expect(pagesInView(389, 390, 3)).toEqual([0, 1])
+    expect(pagesInView(1.5, 1200, 3)).toEqual([0, 1])
   })
   test('送っている途中なら隣り合う 2 枚', () => {
     expect(pagesInView(195, 390, 3)).toEqual([0, 1])
