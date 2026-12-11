@@ -1,7 +1,7 @@
 // 横にスワイプでも替わるタブ(見た目.md の表 RX・modern-web-guidance の tabs と carousel): タブの列 → 板を横に並べた帯(scroll-snap)。
 // タブを押す・板を横にスワイプする・タブで ← → Home End のどれでも替わる(選ぶと焦点も移る = 選びは焦点に従う。タブの列は Tab の 1 つの止まり)。
-// 板は横に並べた flex の行なので、帯の高さは一番高い板のまま(替えても下が動かない = RX4)。選んでいない板は inert(焦点と読み上げの外)
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+// 帯の高さは出している板の高さに合わせる(RX4。板の中身が変わっても追う)。選んでいない板は inert(焦点と読み上げの外)
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { onScrollSettle, pageIndex } from '../../lib/scroll-settle'
 
 type SwipeTab = { key: string; tab: ReactNode; panel: ReactNode }
@@ -27,6 +27,20 @@ export function SwipeTabs({ label, items, list }: { label: string; items: readon
       if (el.contains(document.activeElement) && !el.children[i]?.contains(document.activeElement)) tab?.focus({ preventScroll: true })
     })
   }, [])
+
+  // 帯の高さ = 出している板の高さ(描く前に合わせる。板の中身の高さが変わっても追う)
+  useLayoutEffect(() => {
+    const el = track.current
+    const pane = el?.children[current]
+    if (el === null || !(pane instanceof HTMLElement)) return
+    const fit = () => {
+      el.style.blockSize = `${pane.getBoundingClientRect().height}px`
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(pane)
+    return () => observer.disconnect()
+  }, [current, items.length])
 
   /** i の板を出す(動きは styles.css の .swiper の scroll-behavior。動きを減らす設定では動かさない) */
   const select = (i: number, focus: boolean) => {

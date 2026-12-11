@@ -607,10 +607,10 @@ h2:has(> .tile) {
   .frozen-notice { position: fixed; z-index: 30; inset-block-start: calc(env(safe-area-inset-top, 0px) + var(--top-gap)); inset-inline: 12px; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: var(--surface-radius); background: var(--surface); box-shadow: var(--card-shadow); color: var(--danger); font-size: var(--size-label); }
   .frozen-notice p { flex: 1; margin: 0; }
   .rtabs .count { min-inline-size: 1.25rem; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: var(--size-note); }
-  /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。flex の行なので高さは一番高い板のまま(RX4) */
-  .swiper { display: flex; margin-inline: calc(-1 * var(--box-pad)); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  /* 板を横に並べた帯(1 枚ずつ止まる = RX2)。板は自分の高さで並べ、帯の高さは SwipeTabs が出している板に合わせる(RX4。縦ははみ出しを隠す) */
+  .swiper { display: flex; align-items: flex-start; margin-inline: calc(-1 * var(--box-pad)); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .swiper > .pane { flex: 0 0 100%; box-sizing: border-box; min-inline-size: 0; padding: 0.875rem var(--box-pad) 0.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
-  @media (prefers-reduced-motion: no-preference) { .swiper { scroll-behavior: smooth; } }
+  @media (prefers-reduced-motion: no-preference) { .swiper { scroll-behavior: smooth; transition: block-size 0.2s ease-out; } }
   /* 項目の板: 2 列(長い値・URL・関連は 1 行)。項目名 = 注記の字、値 = 本文の字(表 RF) */
   .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem 0.75rem; margin: 0; }
   .rec-grid > div { min-inline-size: 0; }

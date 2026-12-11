@@ -32,22 +32,26 @@ async function setup(request: APIRequestContext) {
   return { word, id, eat }
 }
 
-test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱の高さは一番高い板のまま', async ({ page, request }) => {
+test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱の高さは出している板の高さ', async ({ page, request }) => {
   const { word, id } = await setup(request)
   await page.goto(`/r/${id}`)
   await expect(page.getByRole('heading', { name: `${word} 本体` })).toBeVisible()
   const tabs = page.getByRole('tablist', { name: 'ブロック' })
   await expect(tabs.getByRole('tab')).toHaveText(['基本', 'お風呂', 'メモ'])
-  const foot = page.getByRole('link', { name: '編集' })
-  const top = (await foot.boundingBox())?.y
+  const swiper = page.locator('.rec-box .swiper').first()
+  // RX4: 帯の高さ = 出している板の高さ(一番高い板に合わせない)
+  const fits = async (name: string) => {
+    const pane = await page.getByRole('tabpanel', { name }).boundingBox()
+    await expect.poll(async () => (await swiper.boundingBox())?.height).toBe(pane?.height)
+  }
+  await fits('基本')
 
   // RX1: 押すとその板。選んだタブだけ選ばれている
   await tabs.getByRole('tab', { name: 'お風呂' }).click()
   await expect(tabs.getByRole('tab', { name: 'お風呂' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tabpanel', { name: 'お風呂' })).toContainText('16')
   await expect(tabs.getByRole('tab', { name: '基本' })).toHaveAttribute('aria-selected', 'false')
-  // RX4: 低い板を出しても、下の帯は動かない
-  expect((await foot.boundingBox())?.y).toBe(top)
+  await fits('お風呂')
 
   // RX3: ← → で隣へ(焦点も移る)。端から先は反対の端。タブの列は Tab の止まりが 1 つ
   await page.keyboard.press('ArrowRight')
@@ -59,7 +63,11 @@ test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱�
   await page.keyboard.press('ArrowLeft')
   await expect(tabs.getByRole('tab', { name: 'メモ' })).toBeFocused()
   await expect(tabs.locator('[tabindex="0"]')).toHaveCount(1)
-  expect((await foot.boundingBox())?.y).toBe(top)
+  await fits('メモ')
+  // 高さの違う板を出すと帯の高さも替わる(このデータでは 基本 と お風呂 の高さが違う)
+  expect(await page.getByRole('tabpanel', { name: '基本' }).evaluate((el) => el.getBoundingClientRect().height)).not.toBe(
+    await page.getByRole('tabpanel', { name: 'お風呂' }).evaluate((el) => el.getBoundingClientRect().height),
+  )
 })
 
 test('RX2 板を横にスワイプすると 1 枚ずつ止まり、隣の板とタブに替わる', async ({ page, request }) => {
