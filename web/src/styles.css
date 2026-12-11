@@ -125,6 +125,10 @@ body::before {
   align-items: center;
   gap: 0.125rem;
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(0.375rem, env(safe-area-inset-right, 0px)) 1rem max(0.375rem, env(safe-area-inset-left, 0px));
+}
+/* 上のバーとメニューの頭: 薄い緑の面で下の縁が波(見た目.md の崩しの 5) */
+.topbar,
+.drawer-head {
   background: linear-gradient(var(--soft) 0 0) top / 100% calc(100% - 14px) no-repeat, radial-gradient(circle at 50% 0, var(--soft) 70%, transparent 71%) bottom / 28px 14px repeat-x;
 }
 .topbar h1 {
@@ -421,36 +425,68 @@ h2:has(> .tile) {
 .drawer {
   inset-block: 0;
   inset-inline: 0 auto;
-  inline-size: min(20rem, 80dvw);
+  inline-size: min(272px, 80dvw);
   max-inline-size: none;
   block-size: 100svh;
   max-block-size: none;
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--surface);
+  background: var(--page);
   color: var(--fg);
 }
 .drawer::backdrop {
   background: var(--backdrop);
 }
+/* メニュー(2026-12-12 利用者がモックの案 B・幅 272 を選んだ): 頭は上のバーと同じ波・中身は画面の地に白い面・字は本文の段・行の頭にモジュールのマーク */
 .drawer-sheet {
   box-sizing: border-box;
   block-size: 100%;
   overflow-y: auto;
-  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) 0.75rem calc(1rem + env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-block-end: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 .drawer-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-weight: 600;
-  margin-block-end: 0.5rem;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) 0.375rem 1.25rem max(1rem, env(safe-area-inset-left, 0px));
+}
+/* ロゴと題はホームの上のバーの .brand と同じ */
+.drawer-head .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--size-body);
+}
+.drawer-logo {
+  inline-size: 24px;
+  block-size: 24px;
+}
+.drawer-head button.icon {
+  --icon-bg: var(--surface);
+}
+.drawer nav {
+  padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) 0.75rem;
+}
+.drawer section {
+  padding-block-start: 0.5rem;
 }
 .drawer h2 {
-  margin: 0.75rem 0 0.375rem;
-  font-size: var(--size-body);
+  margin: 0 0 0.375rem 0.5rem;
+  font-size: var(--size-label);
+  font-weight: 600;
   color: var(--muted);
+}
+.drawer .list a {
+  box-sizing: border-box; /* 押す所の 44 に余白を含める(1 行の行は 44) */
+  padding: 0.5rem 0.75rem;
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+.drawer .list a::after {
+  inline-size: 24px;
+  block-size: 24px;
+  font-size: var(--size-body);
 }
 .popover-menu {
   position: fixed;

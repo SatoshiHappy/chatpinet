@@ -6,7 +6,10 @@ import { menuGroups } from '../lib/menu'
 import { useHideOnScroll } from '../lib/hide-on-scroll'
 import { useModules, useMyUser } from '../lib/queries'
 import type { TabScreen } from '../lib/tabs'
+import type { Res } from '../../shared/contracts'
 import { BottomTabs } from './app/BottomTabs'
+import { Logo } from './app/Logo'
+import { ModuleMark } from './app/ModuleMark'
 
 /**
  * 画面の枠: 上のバー(メニュー・戻る・題・設定のメニュー)と中身。v1 のヘッダーと同じ並び:
@@ -63,8 +66,12 @@ function ModuleMenu({ ref, open, onClose }: { ref: RefObject<HTMLDialogElement |
       onClick={lightDismiss}
     >
       <div className="drawer-sheet">
+        {/* 頭は上のバーと同じ薄い緑の波・ロゴと題はホームの上のバーと同じ形(2026-12-12 利用者がモックの案 B・幅 272 を選んだ) */}
         <div className="drawer-head">
-          <span>ChatPinet</span>
+          <span className="brand">
+            <Logo className="drawer-logo" />
+            ChatPinet
+          </span>
           <button type="button" className="icon" data-variant="icon" aria-label="閉じる" autoFocus onClick={close}>
             ×
           </button>
@@ -89,7 +96,7 @@ function ModuleList() {
   )
 }
 
-function Groups({ modules, hidden }: { modules: Parameters<typeof menuGroups>[0]; hidden: readonly number[] }) {
+function Groups({ modules, hidden }: { modules: Res<'GET /api/modules'>['modules']; hidden: readonly number[] }) {
   const groups = menuGroups(modules, hidden)
   if (groups.length === 0) return <p className="empty">出すモジュールがありません(管理の画面か AI から作れます。設定で表示を選べます)。</p>
   return groups.map((g) => (
@@ -98,7 +105,10 @@ function Groups({ modules, hidden }: { modules: Parameters<typeof menuGroups>[0]
       <ul className="list">
         {g.modules.map((m) => (
           <li key={m.id}>
-            <Link to={`/m/${m.id}`}>{m.label}</Link>
+            <Link to={`/m/${m.id}`}>
+              <ModuleMark module={m} size="row" />
+              {m.label}
+            </Link>
           </li>
         ))}
       </ul>
