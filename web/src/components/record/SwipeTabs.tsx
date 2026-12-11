@@ -29,18 +29,19 @@ export function SwipeTabs({ label, items, list }: { label: string; items: readon
   }, [])
 
   // 帯の高さ = 見えている板の高さ(止まっていればその板。送っている途中は隣り合う 2 枚の高い方 = 下を切らない)。
-  // 番号の状態でなく帯の位置と今の板の DOM から決める(板の並びが替わっても、板の中身の高さが変わっても追う)
+  // 番号の状態でなく今の板の DOM の位置から決める(板の並びが替わっても、板の中身の高さが変わっても追う)
   const keys = items.map((t) => t.key).join('\n')
   useLayoutEffect(() => {
     const el = track.current
     if (el === null) return
     const fit = () => {
-      const panes = [...el.children]
-      const heights = pagesInView(el.scrollLeft, el.clientWidth, panes.length).map((i) => panes[i]?.getBoundingClientRect().height ?? 0)
+      const box = el.getBoundingClientRect()
+      const rects = [...el.children].map((c) => c.getBoundingClientRect())
+      const heights = pagesInView(rects.map((r) => ({ left: r.left - box.left, right: r.right - box.left })), box.width).map((i) => rects[i]?.height ?? 0)
       if (heights.length === 0) return
       const next = Math.max(...heights)
       // 伸びるときは動かさずに一度で(動かすと伸びきるまで高い板の下が切れる)。縮むときだけ動かす(styles.css の .swiper[data-grow])
-      el.toggleAttribute('data-grow', next > el.getBoundingClientRect().height)
+      el.toggleAttribute('data-grow', next > box.height)
       el.style.blockSize = `${next}px`
     }
     fit()

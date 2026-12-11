@@ -64,7 +64,10 @@ test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱�
   await expect(tabs.getByRole('tab', { name: 'メモ' })).toBeFocused()
   await expect(tabs.locator('[tabindex="0"]')).toHaveCount(1)
   await fits('メモ')
-  // 端のタブへ飛ぶ(途中の板を通り、帯の高さが何度も替わる)と、その板に止まる(高さが替わっても吸い付きが途中の板に戻さない)
+  // 端のタブへ飛ぶ(途中の板を通り、帯の高さが何度も替わる)と、その板に止まる(高さが替わっても吸い付きが途中の板に戻さない)。
+  // このデータでは 基本 が一番高い(基本 → メモ は途中で縮み、メモ → 基本 は途中で伸びる)
+  const [basic, bath, memo] = await swiper.evaluate((el) => [...el.children].map((p) => p.getBoundingClientRect().height))
+  expect(basic).toBeGreaterThan(Math.max(bath ?? 0, memo ?? 0))
   await tabs.getByRole('tab', { name: '基本' }).click()
   await expect.poll(() => swiper.evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(0)
   await tabs.getByRole('tab', { name: 'メモ' }).click()
@@ -73,6 +76,13 @@ test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱�
   expect(await swiper.evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(2)
   await expect(tabs.getByRole('tab', { name: 'メモ' })).toHaveAttribute('aria-selected', 'true')
   await fits('メモ')
+  // 逆向き(途中で帯が伸びる・縮むの順が替わる)にも飛んで、その板に止まる
+  await tabs.getByRole('tab', { name: '基本' }).click()
+  await expect.poll(() => swiper.evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(0)
+  await page.waitForTimeout(500)
+  expect(await swiper.evaluate((el) => el.scrollLeft / el.clientWidth)).toBe(0)
+  await expect(tabs.getByRole('tab', { name: '基本' })).toHaveAttribute('aria-selected', 'true')
+  await fits('基本')
   // 高さの違う板を出すと帯の高さも替わる(このデータでは 基本 と お風呂 の高さが違う)
   expect(await page.getByRole('tabpanel', { name: '基本' }).evaluate((el) => el.getBoundingClientRect().height)).not.toBe(
     await page.getByRole('tabpanel', { name: 'お風呂' }).evaluate((el) => el.getBoundingClientRect().height),

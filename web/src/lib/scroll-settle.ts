@@ -22,14 +22,9 @@ export function onScrollSettle(el: HTMLElement, fn: () => void): () => void {
 }
 
 /**
- * 帯の位置から、いま見えている板の番号(止まっていれば 1 枚、送っている途中なら隣り合う 2 枚)。
- * 止まった位置からのずれが 1px 未満(小数の画素)なら 1 枚に数える
+ * いま見えている板の番号(止まっていれば 1 枚、送っている途中なら隣り合う 2 枚)。
+ * 板の左右の端は帯の見える範囲の左端からの位置(px)。見える幅が 1px 未満の板(小数の画素のずれ)は数えない
  */
-export function pagesInView(scrollLeft: number, width: number, count: number): number[] {
-  if (count <= 0) return []
-  const w = Math.max(1, width)
-  const left = Math.min(Math.max(scrollLeft, 0), (count - 1) * w)
-  const near = Math.round(left / w)
-  if (Math.abs(left - near * w) < 1) return [near]
-  return [Math.floor(left / w), Math.ceil(left / w)]
+export function pagesInView(panes: readonly { left: number; right: number }[], width: number): number[] {
+  return panes.flatMap((p, i) => (Math.min(p.right, width) - Math.max(p.left, 0) >= 1 ? [i] : []))
 }
