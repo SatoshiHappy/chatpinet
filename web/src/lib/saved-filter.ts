@@ -47,8 +47,8 @@ export function stateOf(
   return saved === undefined || saved.moduleId !== moduleId ? { kind: 'broken' } : { kind: 'on', saved }
 }
 
-/** チップの行に出す数(これより多いと「すべて(n)」) */
-const CHIPS_MAX = 6
+/** チップの行に出す数(これより多いと「すべて(n)」。1 行で横に流すので多くてよい = 2026-12-22 利用者「絞り込みのチップは30くらい折り畳まなくても大丈夫」) */
+const CHIPS_MAX = 30
 
 /** その一覧の保存条件のうち、チップの行に出すもの(表 SC。当てているものは先頭に入らなくても出す)と、「すべて(n)」を出すか */
 export function chipsOf<T extends { id: number }>(saved: readonly T[], on: number | null): { shown: T[]; more: boolean } {

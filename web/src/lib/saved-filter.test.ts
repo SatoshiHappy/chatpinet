@@ -61,18 +61,19 @@ describe('表 FL stateOf', () => {
 
 describe('表 SC chipsOf', () => {
   const list = (n: number) => Array.from({ length: n }, (_, i) => saved(i + 1))
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
   it('SC1 0 なら何も出さない', () => {
     expect(chipsOf([], null)).toEqual({ shown: [], more: false })
   })
-  it('SC2 1〜6 は全部(「すべて」は出さない)', () => {
-    expect(chipsOf(list(6), 6)).toEqual({ shown: list(6), more: false })
+  it('SC2 1〜30 は全部(「すべて」は出さない)', () => {
+    expect(chipsOf(list(30), 30)).toEqual({ shown: list(30), more: false })
   })
-  it('SC3 7 以上で、当てているものが無いか先頭の 6 つの中なら、先頭の 6 つと「すべて」', () => {
-    expect(chipsOf(list(8), null).shown.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6])
-    expect(chipsOf(list(8), 3)).toMatchObject({ more: true })
-    expect(chipsOf(list(8), 3).shown.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6])
+  it('SC3 31 以上で、当てているものが無いか先頭の 30 の中なら、先頭の 30 と「すべて」', () => {
+    expect(chipsOf(list(32), null).shown.map((s) => s.id)).toEqual(ids(30))
+    expect(chipsOf(list(32), 3)).toMatchObject({ more: true })
+    expect(chipsOf(list(32), 3).shown.map((s) => s.id)).toEqual(ids(30))
   })
-  it('SC4 7 以上で、当てているものが先頭の 6 つの外なら、先頭の 5 つと当てているもの', () => {
-    expect(chipsOf(list(9), 8)).toEqual({ shown: [...list(5), saved(8)], more: true })
+  it('SC4 31 以上で、当てているものが先頭の 30 の外なら、先頭の 29 と当てているもの', () => {
+    expect(chipsOf(list(33), 32)).toEqual({ shown: [...list(29), saved(32)], more: true })
   })
 })
