@@ -24,8 +24,15 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
   const on = state.kind === 'on' ? state.saved.id : null
   // 当てているチップを行の見える所へ(1 行に 30 まで並べるので、後ろの方を当てると画面の外になる。外さずに 1 行のまま)
   const loaded = list.data !== undefined
+  // 行だけを横に送る(scrollIntoView は画面ごと縦にも動かし、戻ったときに元の位置から一覧の頭へ飛ばす)
   useEffect(() => {
-    row.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    const el = row.current
+    const chip = el?.querySelector('[aria-current="true"]')
+    if (!el || !chip) return
+    const c = chip.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    if (c.left < r.left) el.scrollLeft += c.left - r.left
+    else if (c.right > r.right) el.scrollLeft += c.right - r.right
   }, [on, loaded])
   if (state.kind === 'broken')
     return (

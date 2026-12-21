@@ -26,5 +26,7 @@ describe('backOf', () => {
     expect(backOf({ back: 'https://example.com/' })).toBeUndefined()
     expect(backOf({ back: '//example.com/' })).toBeUndefined()
     expect(backOf({ back: '/\\example.com' })).toBeUndefined()
+    expect(backOf({ back: '/\t/example.com' })).toBeUndefined()
+    expect(backOf({ back: '/\n/example.com' })).toBeUndefined()
   })
 })
