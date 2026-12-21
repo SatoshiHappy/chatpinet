@@ -11,7 +11,15 @@ const MAX_DEPTH = 20
 
 /** アプリの中のパス(/ で始まり、ブラウザの URL の読み方で同じサイトに留まる。//host・/\\host・間に改行やタブを挟んだものは別のサイトと読む) */
 const BASE = 'https://app.invalid'
-const inApp = (path: string) => path.startsWith('/') && URL.canParse(path, BASE) && new URL(path, BASE).origin === BASE
+function inApp(path: string): boolean {
+  if (!path.startsWith('/')) return false
+  // URL.canParse は iOS 17 から。古い WebKit でも描画を落とさないよう、読めないものは try で受ける
+  try {
+    return new URL(path, BASE).origin === BASE
+  } catch {
+    return false
+  }
+}
 
 /** 履歴の state から戻る先を読む。アプリの中のパスだけを受ける */
 export function backOf(state: unknown, depth = 0): BackState | undefined {
