@@ -7,7 +7,7 @@ import { HeadingTile } from '../components/app/HeadingTile'
 import { FieldEditor, TagsEditor, type RefTitles } from '../components/FieldInputs'
 import { Loading, Screen } from '../components/Shell'
 import { api, ApiError, errorText } from '../lib/api'
-import { useBackCarried } from '../lib/back'
+import { useBackCarried, type BackState } from '../lib/back'
 import { refreshAfterWrite } from '../lib/refresh'
 import { useModule, useRecord } from '../lib/queries'
 import { blockGroups, bodyOf, formValues, withTag, type FieldInput, type FormValues } from '../lib/vals'
@@ -57,13 +57,14 @@ export function NewRecord() {
   if (raw !== null) return <CopyRecord key={raw} moduleId={moduleId} recordId={Number(raw)} />
   return (
     // key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す(下の RecordForm も作り直される。直す・複製の画面は WithRecord・CopyRecord の key が同じ役)
-    <WithModule key={moduleId} moduleId={moduleId} back={carried?.back ?? `/m/${moduleId}`}>
+    <WithModule key={moduleId} moduleId={moduleId} back={carried?.back ?? `/m/${moduleId}`} backState={carried?.state}>
       {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId, copyOf: null }, mod, null)} />}
     </WithModule>
   )
 }
 
 function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number }) {
+  const carried = useBackCarried()
   return (
     <WithRecord recordId={recordId}>
       {(r) =>
@@ -75,7 +76,7 @@ function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number
             </p>
           </Screen>
         ) : (
-        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`}>
+        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`} backState={carried}>
           {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId: r.moduleId, copyOf: r.id }, mod, r)} />}
         </WithModule>
         )
@@ -86,10 +87,11 @@ function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number
 
 export function EditRecord() {
   const recordId = Number(useParams().recordId)
+  const carried = useBackCarried()
   return (
     <WithRecord key={recordId} recordId={recordId}>
       {(r) => (
-        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`}>
+        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`} backState={carried}>
           {(mod) => <RecordForm opened={openedOf({ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }, mod, r)} />}
         </WithModule>
       )}
@@ -117,9 +119,8 @@ function WithRecord({ recordId, children }: { recordId: number; children: (r: Re
 }
 
 /** 定義を読めてからフォームを出す(読めないままフォームを出すと、保存で値を全部消しうる) */
-function WithModule({ moduleId, back, children }: { moduleId: number; back: string; children: (mod: Module) => ReactNode }) {
+function WithModule({ moduleId, back, backState, children }: { moduleId: number; back: string; backState: BackState | undefined; children: (mod: Module) => ReactNode }) {
   const modules = useModule(moduleId)
-  const carried = useBackCarried()
   // 一度フォームを出したら、読み直しで定義が消えても(モジュールの廃止など)開いた時の定義でフォームを出し続ける(入力を消さない)。
   // 別のモジュール・レコードへ移ったら、呼び手の key(NewRecord の WithModule・EditRecord の WithRecord・CopyRecord)で作り直す
   const [shown, setShown] = useState<Module | null>(null)
@@ -128,13 +129,13 @@ function WithModule({ moduleId, back, children }: { moduleId: number; back: stri
   const mod = live ?? shown
   if (modules.isPending)
     return (
-      <Screen title="" back={back} backState={carried}>
+      <Screen title="" back={back} backState={backState}>
         <Loading />
       </Screen>
     )
   if (!mod)
     return (
-      <Screen title="" back={back} backState={carried}>
+      <Screen title="" back={back} backState={backState}>
         <p className="error" role="alert">
           モジュールの定義を読み込めませんでした。開き直してください。
         </p>
@@ -185,12 +186,12 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
 
   const screen =
     target.kind === 'update'
-      ? { title: '編集', back: `/r/${target.recordId}` }
+      ? { title: '編集', back: `/r/${target.recordId}`, backState: carried }
       : target.copyOf !== null
-        ? { title: '複製', back: `/r/${target.copyOf}` }
-        : { title: '新しいレコード', back: carried?.back ?? `/m/${target.moduleId}` }
+        ? { title: '複製', back: `/r/${target.copyOf}`, backState: carried }
+        : { title: '新しいレコード', back: carried?.back ?? `/m/${target.moduleId}`, backState: carried?.state }
   return (
-    <Screen title={screen.title} back={screen.back} backState={carried}>
+    <Screen title={screen.title} back={screen.back} backState={screen.backState}>
       <form onSubmit={onSubmit} aria-label="レコード">
         {save.isError && (
           <div className="error" role="alert">

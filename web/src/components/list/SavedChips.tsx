@@ -2,7 +2,7 @@
 // 押すと条件を当てた一覧(?ss=)、当てているチップを押すと外す。多いときは先頭の分だけ出し、最後の「すべて(n)」で全部の一覧を開く。
 // 条件を読み込めなかった(消された・別のモジュールのもの)ときは、その旨と「外す」を出す
 import { ChevronRight, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { lightDismiss } from '../../lib/dialog'
 import { useSavedSearches } from '../../lib/queries'
@@ -20,6 +20,13 @@ const ON = `${CHIP} bg-primary text-primary-foreground`
 export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | null; state: SavedFilterState; clearTo: string }) {
   const list = useSavedSearches()
   const all = useRef<HTMLDialogElement>(null)
+  const row = useRef<HTMLUListElement>(null)
+  const on = state.kind === 'on' ? state.saved.id : null
+  // 当てているチップを行の見える所へ(1 行に 30 まで並べるので、後ろの方を当てると画面の外になる。外さずに 1 行のまま)
+  const loaded = list.data !== undefined
+  useEffect(() => {
+    row.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+  }, [on, loaded])
   if (state.kind === 'broken')
     return (
       <p role="group" aria-label="当てている条件" className="mt-3 flex items-center gap-3">
@@ -29,11 +36,10 @@ export function SavedChips({ moduleId, state, clearTo }: { moduleId: number | nu
     )
   const saved = (list.data?.savedSearches ?? []).filter((s) => s.moduleId === moduleId)
   if (saved.length === 0) return null
-  const on = state.kind === 'on' ? state.saved.id : null
   const { shown, more } = chipsOf(saved, on)
   return (
     <>
-      <ul aria-label="保存した条件" className="chip-row m-0 mt-1.5 flex list-none gap-2 p-0">
+      <ul ref={row} aria-label="保存した条件" className="chip-row m-0 mt-1.5 flex list-none gap-2 p-0">
         {shown.map((s) => (
           <li key={s.id} className="flex flex-none">
             {s.id === on ? (

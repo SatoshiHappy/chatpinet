@@ -29,7 +29,7 @@ async function setup(request: APIRequestContext) {
   })
   // 指した後に消す(札は「削除済み」で押せず、関連の箱には出ない = RF8・RL4)
   expect((await request.delete(`/api/records/${gone}`, { headers, data: { baseVersion: 1 } })).status()).toBe(200)
-  return { word, id, eat }
+  return { word, id, eat, moduleId }
 }
 
 test('RX1 RX3 RX4 タブを押す・← → で替わる(焦点も移る)・箱の高さは出している板の高さ', async ({ page, request }) => {
@@ -167,4 +167,26 @@ test('PK2 PK3 読み込み中は「読み込み中…」で閉じるは押せる
   await expect(peek.getByRole('link', { name: '開く' })).toHaveCount(0)
   await peek.getByRole('button', { name: '閉じる' }).click()
   await expect(peek).toHaveCount(0)
+})
+
+test('のぞき見で開いたレコードの戻る(‹)は元のレコードへ、もう一度で元の一覧へ保存条件のまま戻る', async ({ page, request }) => {
+  const { word, id, eat, moduleId } = await setup(request)
+  const saved = await post(request, '/api/saved-searches', {
+    name: `本体 ${word}`,
+    moduleId,
+    condition: { op: 'and', children: [{ op: 'contains', field: 'title', value: word }] },
+    showOnHome: false,
+    homeCount: 3,
+  })
+  await page.goto(`/m/${moduleId}?ss=${saved}`)
+  await page.getByRole('link', { name: new RegExp(`${word} 本体`) }).click()
+  await expect(page).toHaveURL(new RegExp(`/r/${id}$`))
+  await page.locator('main dl').getByRole('button', { name: `${word} 食堂` }).click()
+  await page.getByRole('dialog', { name: `${word} 食堂` }).getByRole('link', { name: '開く' }).click()
+  await expect(page).toHaveURL(new RegExp(`/r/${eat}$`))
+  await page.getByRole('link', { name: '戻る' }).click()
+  await expect(page).toHaveURL(new RegExp(`/r/${id}$`))
+  await expect(page.getByRole('heading', { name: `${word} 本体`, level: 2 })).toBeVisible()
+  await page.getByRole('link', { name: '戻る' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}\\?ss=${saved}$`))
 })

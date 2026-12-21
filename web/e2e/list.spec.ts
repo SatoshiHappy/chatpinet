@@ -403,3 +403,24 @@ test('レコードの画面の戻る(‹): 開いた一覧へ保存条件のま�
   await page.getByRole('link', { name: '戻る' }).click()
   await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
 })
+
+test('SC2 保存条件のチップ: 30 までは畳まずに 1 行に出す・後ろの方を当てても当てているチップを見える所へ送る', async ({ page, request }) => {
+  const word = `ちっぷ${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `チップ ${word}` })
+  const ids: number[] = []
+  for (let n = 1; n <= 30; n++)
+    ids.push(
+      await post(request, '/api/saved-searches', {
+        name: `${word} ${String(n).padStart(2, '0')}`,
+        moduleId,
+        condition: { op: 'and', children: [{ op: 'contains', field: 'title', value: word }] },
+        showOnHome: false,
+        homeCount: 3,
+      }),
+    )
+  await page.goto(`/m/${moduleId}?ss=${ids[27]}`)
+  const chips = page.getByRole('list', { name: '保存した条件' })
+  await expect(chips.getByRole('listitem')).toHaveCount(30)
+  await expect(chips.getByRole('button', { name: /すべて/ })).toHaveCount(0)
+  await expect(chips.locator('[aria-current="true"]')).toBeInViewport()
+})
