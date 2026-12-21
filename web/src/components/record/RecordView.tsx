@@ -5,6 +5,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Res } from '../../../shared/contracts'
 import { api, ApiError, errorText } from '../../lib/api'
+import { useBackCarried } from '../../lib/back'
 import type { Module } from '../../lib/filter'
 import { recordTabs, relatedTabs, showsTabList, tagPath, updatedText } from '../../lib/record-view'
 import { refreshAfterWrite } from '../../lib/refresh'
@@ -78,6 +79,8 @@ export function RecordView({ record: r, module: mod, modules }: { record: Record
 /** 編集・複製(今の内容で新しいフォームを開く。保存して初めて作る)・削除(確かめてから。読んだバージョンで消す = テーブル DL) */
 function Actions({ record }: { record: RecordDetail }) {
   const navigate = useNavigate()
+  // 編集・複製の画面へ、このレコードの画面の戻る先を受け継ぐ(保存して戻ったレコードの画面でも同じ所へ戻る)
+  const carried = useBackCarried()
   const client = useQueryClient()
   /**
    * 消せた後(もう消されていた = DL2 も、消したいという結果は同じなので同じに扱う)は一覧へ移る。
@@ -115,10 +118,10 @@ function Actions({ record }: { record: RecordDetail }) {
         </p>
       )}
       <Button variant="primary" asChild>
-        <Link to={`/r/${record.id}/edit`}>編集</Link>
+        <Link to={`/r/${record.id}/edit`} state={carried}>編集</Link>
       </Button>
       <Button variant="tonal" asChild>
-        <Link to={`/m/${record.moduleId}/new?copy=${record.id}`}>複製</Link>
+        <Link to={`/m/${record.moduleId}/new?copy=${record.id}`} state={carried}>複製</Link>
       </Button>
       <span className="flex-1" />
       <button

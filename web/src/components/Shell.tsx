@@ -1,6 +1,7 @@
 import { ChevronLeft, Menu, Settings } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
+import type { BackState } from '../lib/back'
 import { lightDismiss } from '../lib/dialog'
 import { menuGroups } from '../lib/menu'
 import { useHideOnScroll } from '../lib/hide-on-scroll'
@@ -18,7 +19,7 @@ import { ModuleMark } from './app/ModuleMark'
  * tone = 'soft'(ホーム): 上のバーを上に固定して中身の一番上の薄緑の面(検索の面。こちらが波)とつなげ、下へ読み進める間は上のバーと画面下部のメニューを隠す。
  * tabs を渡した画面(ホーム・モジュールの一覧・レコード = lib/tabs.ts の TabScreen)は画面下部のメニューを出す
  */
-export function Screen({ title, back, tabs, tone, children }: { title: ReactNode; back?: string; tabs?: TabScreen; tone?: 'soft'; children: ReactNode }) {
+export function Screen({ title, back, backState, tabs, tone, children }: { title: ReactNode; back?: string; backState?: BackState; tabs?: TabScreen; tone?: 'soft'; children: ReactNode }) {
   const bar = useRef<HTMLElement>(null)
   const hidden = useHideOnScroll(bar) && tabs !== undefined && tone === 'soft'
   const drawer = useRef<HTMLDialogElement>(null)
@@ -35,7 +36,7 @@ export function Screen({ title, back, tabs, tone, children }: { title: ReactNode
           <Menu className="size-5.5" strokeWidth={2.2} aria-hidden />
         </button>
         {back !== undefined && (
-          <Link to={back} className="icon" aria-label="戻る">
+          <Link to={back} state={backState} className="icon" aria-label="戻る">
             <ChevronLeft className="size-5.5" strokeWidth={2.4} aria-hidden />
           </Link>
         )}

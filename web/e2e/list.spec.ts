@@ -364,3 +364,42 @@ test('行の形(表 RV): モジュールの一覧・ホームのウィジェッ�
   // 横断の検索は 2 段目の頭にモジュール名
   await expect(found).toContainText(`要点 ${word}`)
 })
+
+test('レコードの画面の戻る(‹): 開いた一覧へ保存条件のまま戻る・編集して保存した後も同じ・URL を直に開けばモジュールの一覧', async ({ page, request }) => {
+  const word = `もどる${unique()}`
+  const moduleId = await post(request, '/api/modules', { name: `e2e_${unique()}`, label: `戻る ${word}` })
+  const hit = await post(request, `/api/modules/${moduleId}/records`, { title: `${word} 当たる`, vals: {} })
+  await post(request, `/api/modules/${moduleId}/records`, { title: `ほか${unique()}`, vals: {} })
+  const saved = await post(request, '/api/saved-searches', {
+    name: `戻る ${word}`,
+    moduleId,
+    condition: { op: 'and', children: [{ op: 'contains', field: 'title', value: word }] },
+    showOnHome: false,
+    homeCount: 3,
+  })
+  const list = `/m/${moduleId}?ss=${saved}`
+  const rows = page.getByRole('region', { name: 'レコード' }).getByRole('link', { name: /当たる|ほか/ })
+
+  await page.goto(list)
+  await expect(rows).toHaveCount(1)
+  await rows.first().click()
+  await expect(page).toHaveURL(new RegExp(`/r/${hit}$`))
+  await page.getByRole('link', { name: '戻る' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}\\?ss=${saved}$`))
+  await expect(rows).toHaveCount(1)
+
+  // 編集して保存して移ったレコードの画面でも、開いた一覧へ戻る
+  await rows.first().click()
+  await page.getByRole('link', { name: '編集' }).click()
+  await page.getByRole('button', { name: '保存する' }).click()
+  await expect(page).toHaveURL(new RegExp(`/r/${hit}$`))
+  await page.getByRole('link', { name: '戻る' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}\\?ss=${saved}$`))
+
+  // URL を直に開いたレコードの画面は、モジュールの一覧へ戻る
+  await page.goto(`/r/${hit}`)
+  // 読み込み中の画面の戻るはホーム(モジュールが分からない)なので、読み終えてから
+  await expect(page.getByRole('link', { name: '編集' })).toBeVisible()
+  await page.getByRole('link', { name: '戻る' }).click()
+  await expect(page).toHaveURL(new RegExp(`/m/${moduleId}$`))
+})

@@ -3,6 +3,7 @@
 // 削除は確かめてから、今のバージョンを読み直して消す(一覧の行はバージョンを持たない。もう消されていたら消せた時と同じ = テーブル DL の DL2)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { useBackHere } from '../../lib/back'
 import { api, ApiError, errorText } from '../../lib/api'
 import { closeDialog } from '../../lib/dialog'
 import { refreshAfterWrite } from '../../lib/refresh'
@@ -12,6 +13,8 @@ import type { Row } from './RecordRow'
 
 export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void }) {
   const client = useQueryClient()
+  // 編集・複製から保存して移ったレコードの画面の戻る(‹)で、この一覧へ戻る
+  const here = useBackHere()
   const remove = useMutation({
     mutationFn: async (r: Row) => {
       try {
@@ -47,10 +50,10 @@ export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void
             </p>
           )}
           <Button variant="tonal" asChild>
-            <Link to={`/r/${row.id}/edit`}>編集</Link>
+            <Link to={`/r/${row.id}/edit`} state={here}>編集</Link>
           </Button>
           <Button variant="tonal" asChild>
-            <Link to={`/m/${row.moduleId}/new?copy=${row.id}`}>複製</Link>
+            <Link to={`/m/${row.moduleId}/new?copy=${row.id}`} state={here}>複製</Link>
           </Button>
           <button
             type="button"

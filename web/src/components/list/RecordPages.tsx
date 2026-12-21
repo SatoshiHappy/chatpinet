@@ -6,6 +6,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
+import { useBackHere } from '../../lib/back'
 import { useFitAboveTabs } from '../../lib/fit-above-tabs'
 import { PAGE_SIZE, rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
@@ -35,11 +36,12 @@ type Props = {
   empty: string
 }
 
-/** 追加のボタン(ページの帯の左。一覧を読めないときも出す) */
+/** 追加のボタン(ページの帯の左。一覧を読めないときも出す)。保存して移ったレコードの画面の戻る(‹)で、この一覧へ戻る */
 function AddButton({ to }: { to: string }) {
+  const here = useBackHere()
   return (
     <Button variant="tonal" asChild>
-      <Link to={to}>
+      <Link to={to} state={here}>
         <Plus aria-hidden="true" className="size-3.5" strokeWidth={2.6} />
         追加
       </Link>

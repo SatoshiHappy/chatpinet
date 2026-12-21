@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { pathOf } from '../../../shared/contracts/paths'
+import { useBackHere } from '../../lib/back'
 import { createBridge } from '../../lib/bridge-host'
 import { useFitAboveTabs } from '../../lib/fit-above-tabs'
 import { clearOpenFlag, setOpenFlag, type ViewSummary } from '../../lib/views'
@@ -21,8 +22,10 @@ const fitFrame = (el: HTMLElement, avail: number) => {
 export function ViewFrame({ view, onConflict }: { view: ViewSummary; onConflict: () => void }) {
   // createBrowserRouter の navigate は描画をまたいで同じ
   const navigate = useNavigate()
+  // 枠から開いたレコードの画面の戻る(‹)でこのビューへ戻る(枠は key ごとに作り直すので、最初の描画の URL でよい)
+  const here = useBackHere()
   const frame = useRef<HTMLIFrameElement>(null)
-  const [bridge] = useState(() => createBridge({ viewId: view.id, version: view.version, open: (recordId) => void navigate(`/r/${recordId}`), onConflict }))
+  const [bridge] = useState(() => createBridge({ viewId: view.id, version: view.version, open: (recordId) => void navigate(`/r/${recordId}`, { state: here }), onConflict }))
   const closePort = useRef<(() => void) | null>(null)
 
   const connect = () => {

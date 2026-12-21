@@ -3,6 +3,7 @@
 // 題の左にモジュールの色の縦線。横断の一覧では左にモジュールのマーク、2 段目の頭にモジュール名(モジュールの色の字)。一覧の行の高さは一覧が決める(--rowh)。ホームのウィジェットも RowBody で同じ形を出す
 import { RowChevron } from '../app/RowChevron'
 import { Link } from 'react-router'
+import { useBackHere } from '../../lib/back'
 import type { Res } from '../../../shared/contracts'
 import type { Module } from '../../lib/filter'
 import { rowLines, type Cell } from '../../lib/list-rows'
@@ -88,10 +89,13 @@ export function RowBody({ title, vals, module, cross }: { title: string; vals: R
 
 /** 一覧の行(module = 行のモジュール。横断の一覧では cross = true でマークと名前を出す) */
 export function RecordRow({ row, module, cross }: { row: Row; module: Module | undefined; cross: boolean }) {
+  // レコードの画面の戻る(‹)でこの一覧(絞り込み・保存条件・検索の URL のまま)へ戻る
+  const here = useBackHere()
   return (
     <li data-module-color={module?.color ?? 'unset'}>
       <Link
         to={`/r/${row.id}`}
+        state={here}
         data-record-id={row.id}
         className="record-row box-border flex h-(--rowh,72px) items-center gap-2 py-1.5 pr-3 pl-3.5 text-foreground no-underline"
       >

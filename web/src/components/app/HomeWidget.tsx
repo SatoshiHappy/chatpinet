@@ -4,6 +4,7 @@ import { ArrowRight, Trash2 } from 'lucide-react'
 import { RowChevron } from './RowChevron'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useBackHere } from '../../lib/back'
 import type { Res } from '../../../shared/contracts'
 import { queryOf, savedListPath, type SavedSearch } from '../../lib/saved-search'
 import { useQueryRecords } from '../../lib/queries'
@@ -58,6 +59,8 @@ export function HomeWidget({ saved, module, modules, grip, onRemove }: { saved: 
 function Shelf({ saved, cross, modules }: { saved: SavedSearch; cross: boolean; modules: ReadonlyMap<number, Module> }) {
   // homeCount は API と取り込みの両方で 1〜50 に止めてある(データモデル §2.12・§4)
   const result = useQueryRecords(queryOf(saved, saved.homeCount))
+  // レコードの画面の戻る(‹)でホームへ戻る
+  const here = useBackHere()
   if (result.isPending) return <p className="hint m-0 py-3 text-label">読み込み中…</p>
   if (result.isError) return <p className="error m-0 py-3 text-label">読み込めませんでした。</p>
   if (result.data.records.length === 0) return <p className="empty m-0 py-3 text-label">当たるレコードはありません。</p>
@@ -68,7 +71,7 @@ function Shelf({ saved, cross, modules }: { saved: SavedSearch; cross: boolean; 
         const m = modules.get(r.moduleId)
         return (
           <li key={r.id} className="min-w-0" data-module-color={m?.color ?? 'unset'}>
-            <Link to={`/r/${r.id}`} className="flex min-h-15 items-center gap-2 py-2 text-foreground no-underline">
+            <Link to={`/r/${r.id}`} state={here} className="flex min-h-15 items-center gap-2 py-2 text-foreground no-underline">
               <RowBody title={r.title} vals={r.vals} module={m} cross={cross} />
               <RowChevron />
             </Link>

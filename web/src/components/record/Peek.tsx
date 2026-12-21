@@ -1,6 +1,7 @@
 // のぞき見(見た目.md の表 PK): 関連の行・ブロックの関連の札を押すと、下からシート(モジュール・題・主な項目と「閉じる」「開く」)。
 // 主な項目 = そのモジュールの行に出すフィールドの値(行の形があればその項目、無ければ一覧の列。表 RF の出し方)。閉じる・外を押す・Esc で閉じて、元の画面のまま
 import { Link } from 'react-router'
+import { useBackHere } from '../../lib/back'
 import { closeDialog } from '../../lib/dialog'
 import type { Module } from '../../lib/filter'
 import { useRecord } from '../../lib/queries'
@@ -22,6 +23,8 @@ export function Peek({ recordId, modules, onClose }: { recordId: number | null; 
 
 function PeekBody({ recordId, modules }: { recordId: number; modules: readonly Module[] }) {
   const record = useRecord(recordId)
+  // 開いたレコードの画面の戻る(‹)で、のぞき見の元のレコードへ戻る
+  const here = useBackHere()
   const r = record.isError ? undefined : record.data
   const mod = modules.find((m) => m.id === r?.moduleId)
   return (
@@ -59,7 +62,7 @@ function PeekBody({ recordId, modules }: { recordId: number; modules: readonly M
         <span className="flex-1" />
         {r !== undefined && (
           <Button variant="primary" asChild>
-            <Link to={`/r/${r.id}`}>開く</Link>
+            <Link to={`/r/${r.id}`} state={here}>開く</Link>
           </Button>
         )}
       </div>
