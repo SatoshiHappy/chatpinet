@@ -8,6 +8,7 @@ import { FieldEditor, TagsEditor, type RefTitles } from '../components/FieldInpu
 import { Loading, Screen } from '../components/Shell'
 import { api, ApiError, errorText } from '../lib/api'
 import { useBackCarried, type BackState } from '../lib/back'
+import { listPath } from '../lib/saved-search'
 import { refreshAfterWrite } from '../lib/refresh'
 import { useModule, useRecord } from '../lib/queries'
 import { blockGroups, bodyOf, formValues, withTag, type FieldInput, type FormValues } from '../lib/vals'
@@ -49,6 +50,13 @@ function openedOf(target: Opened['target'], mod: Module, stored: RecordDetail | 
   }
 }
 
+/** フォームの戻る(‹): 編集・複製は元のレコードの画面へ、その画面の戻る先(carried)を渡して。新しく作るのは、開いた画面(carried)か一覧へ */
+function formBack(target: { kind: 'update'; recordId: number } | { kind: 'create'; moduleId: number; copyOf: number | null }, carried: BackState | undefined): BackState {
+  if (target.kind === 'update') return { back: `/r/${target.recordId}`, state: carried }
+  if (target.copyOf !== null) return { back: `/r/${target.copyOf}`, state: carried }
+  return carried ?? { back: listPath(target.moduleId) }
+}
+
 /** 新しく作る。?copy=レコードの id なら、そのレコードの内容でフォームを開く(保存して初めて作る = 複製) */
 export function NewRecord() {
   const moduleId = Number(useParams().moduleId)
@@ -57,7 +65,7 @@ export function NewRecord() {
   if (raw !== null) return <CopyRecord key={raw} moduleId={moduleId} recordId={Number(raw)} />
   return (
     // key: 別のモジュールの作る画面へ移ったら、開いた時の内容を作り直す(下の RecordForm も作り直される。直す・複製の画面は WithRecord・CopyRecord の key が同じ役)
-    <WithModule key={moduleId} moduleId={moduleId} back={carried?.back ?? `/m/${moduleId}`} backState={carried?.state}>
+    <WithModule key={moduleId} moduleId={moduleId} back={formBack({ kind: 'create', moduleId, copyOf: null }, carried)}>
       {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId, copyOf: null }, mod, null)} />}
     </WithModule>
   )
@@ -66,7 +74,7 @@ export function NewRecord() {
 function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number }) {
   const carried = useBackCarried()
   return (
-    <WithRecord recordId={recordId}>
+    <WithRecord recordId={recordId} back={formBack({ kind: 'create', moduleId, copyOf: recordId }, carried)}>
       {(r) =>
         // URL のモジュールと元のレコードのモジュールが違えば作らない(URL と違うモジュールに黙って作らない)
         r.moduleId !== moduleId ? (
@@ -76,7 +84,7 @@ function CopyRecord({ moduleId, recordId }: { moduleId: number; recordId: number
             </p>
           </Screen>
         ) : (
-        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`} backState={carried}>
+        <WithModule moduleId={r.moduleId} back={formBack({ kind: 'create', moduleId: r.moduleId, copyOf: r.id }, carried)}>
           {(mod) => <RecordForm opened={openedOf({ kind: 'create', moduleId: r.moduleId, copyOf: r.id }, mod, r)} />}
         </WithModule>
         )
@@ -89,9 +97,9 @@ export function EditRecord() {
   const recordId = Number(useParams().recordId)
   const carried = useBackCarried()
   return (
-    <WithRecord key={recordId} recordId={recordId}>
+    <WithRecord key={recordId} recordId={recordId} back={formBack({ kind: 'update', recordId }, carried)}>
       {(r) => (
-        <WithModule moduleId={r.moduleId} back={`/r/${r.id}`} backState={carried}>
+        <WithModule moduleId={r.moduleId} back={formBack({ kind: 'update', recordId: r.id }, carried)}>
           {(mod) => <RecordForm opened={openedOf({ kind: 'update', moduleId: r.moduleId, recordId: r.id, baseVersion: r.version }, mod, r)} />}
         </WithModule>
       )}
@@ -100,18 +108,17 @@ export function EditRecord() {
 }
 
 /** 元のレコードを読めてからフォームを出す。読み直しの失敗(data は残る)では入力中のフォームを消さない */
-function WithRecord({ recordId, children }: { recordId: number; children: (r: RecordDetail) => ReactNode }) {
+function WithRecord({ recordId, back, children }: { recordId: number; back: BackState; children: (r: RecordDetail) => ReactNode }) {
   const record = useRecord(recordId)
-  const carried = useBackCarried()
   if (record.isPending)
     return (
-      <Screen title="" back={`/r/${recordId}`} backState={carried}>
+      <Screen title="" back={back}>
         <Loading />
       </Screen>
     )
   if (record.data === undefined)
     return (
-      <Screen title="" back={`/r/${recordId}`} backState={carried}>
+      <Screen title="" back={back}>
         <p className="error">読み込めませんでした。</p>
       </Screen>
     )
@@ -119,7 +126,7 @@ function WithRecord({ recordId, children }: { recordId: number; children: (r: Re
 }
 
 /** 定義を読めてからフォームを出す(読めないままフォームを出すと、保存で値を全部消しうる) */
-function WithModule({ moduleId, back, backState, children }: { moduleId: number; back: string; backState: BackState | undefined; children: (mod: Module) => ReactNode }) {
+function WithModule({ moduleId, back, children }: { moduleId: number; back: BackState; children: (mod: Module) => ReactNode }) {
   const modules = useModule(moduleId)
   // 一度フォームを出したら、読み直しで定義が消えても(モジュールの廃止など)開いた時の定義でフォームを出し続ける(入力を消さない)。
   // 別のモジュール・レコードへ移ったら、呼び手の key(NewRecord の WithModule・EditRecord の WithRecord・CopyRecord)で作り直す
@@ -129,13 +136,13 @@ function WithModule({ moduleId, back, backState, children }: { moduleId: number;
   const mod = live ?? shown
   if (modules.isPending)
     return (
-      <Screen title="" back={back} backState={backState}>
+      <Screen title="" back={back}>
         <Loading />
       </Screen>
     )
   if (!mod)
     return (
-      <Screen title="" back={back} backState={backState}>
+      <Screen title="" back={back}>
         <p className="error" role="alert">
           モジュールの定義を読み込めませんでした。開き直してください。
         </p>
@@ -184,14 +191,9 @@ function RecordForm({ opened: openedProp }: { opened: Opened }) {
     if (!save.isPending) save.mutate()
   }
 
-  const screen =
-    target.kind === 'update'
-      ? { title: '編集', back: `/r/${target.recordId}`, backState: carried }
-      : target.copyOf !== null
-        ? { title: '複製', back: `/r/${target.copyOf}`, backState: carried }
-        : { title: '新しいレコード', back: carried?.back ?? `/m/${target.moduleId}`, backState: carried?.state }
+  const screenTitle = target.kind === 'update' ? '編集' : target.copyOf !== null ? '複製' : '新しいレコード'
   return (
-    <Screen title={screen.title} back={screen.back} backState={screen.backState}>
+    <Screen title={screenTitle} back={formBack(target, carried)}>
       <form onSubmit={onSubmit} aria-label="レコード">
         {save.isError && (
           <div className="error" role="alert">

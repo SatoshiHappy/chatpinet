@@ -6,7 +6,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useBackHere } from '../../lib/back'
+import { useBackHere, type BackState } from '../../lib/back'
 import { useFitAboveTabs } from '../../lib/fit-above-tabs'
 import { PAGE_SIZE, rowHeight, toPages } from '../../lib/list-rows'
 import { useLongPress } from '../../lib/long-press'
@@ -37,8 +37,7 @@ type Props = {
 }
 
 /** 追加のボタン(ページの帯の左。一覧を読めないときも出す)。保存して移ったレコードの画面の戻る(‹)で、この一覧へ戻る */
-function AddButton({ to }: { to: string }) {
-  const here = useBackHere()
+function AddButton({ to, here }: { to: string; here: BackState }) {
   return (
     <Button variant="tonal" asChild>
       <Link to={to} state={here}>
@@ -57,7 +56,9 @@ export function RecordPages({ records, modules, cross, addTo, empty }: Props) {
   const press = useLongPress(setMenuId)
   // 一覧(URL)が替わったら 1 ページ目から(モジュール・保存条件・絞り込みを替えても同じ画面のまま描き直すため)
   const { pathname, search } = useLocation()
-  const add = addTo !== undefined && <AddButton to={addTo} />
+  // 行・追加・長押しのメニューから移った画面の戻る(‹)で、この一覧へ戻る(1 回だけ作って配る)
+  const here = useBackHere()
+  const add = addTo !== undefined && <AddButton to={addTo} here={here} />
   const total = records?.data?.total
   // ページを出せないとき(条件を読めない・読み込み中・読めない・0 件)も、追加は出す
   const instead =
@@ -65,7 +66,7 @@ export function RecordPages({ records, modules, cross, addTo, empty }: Props) {
   return (
     <>
       {instead === undefined ? (
-        <Pages key={pathname + search} rows={rows} modules={modules} cross={cross} add={add} press={press} />
+        <Pages key={pathname + search} rows={rows} modules={modules} cross={cross} add={add} press={press} here={here} />
       ) : (
         <>
           {add && <div className="mt-3 mb-2 flex">{add}</div>}
@@ -74,12 +75,12 @@ export function RecordPages({ records, modules, cross, addTo, empty }: Props) {
       )}
       {/* 条件で探すは先頭の 200 件まで */}
       {total !== undefined && total > rows.length && <p className="hint text-label">先頭の {rows.length} 件を出しています(全部で {total} 件)。</p>}
-      <RowMenu row={menu} onClose={() => setMenuId(null)} />
+      <RowMenu row={menu} here={here} onClose={() => setMenuId(null)} />
     </>
   )
 }
 
-function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: readonly Module[]; cross: boolean; add: ReactNode; press: ReturnType<typeof useLongPress> }) {
+function Pages({ rows, modules, cross, add, press, here }: { rows: Row[]; modules: readonly Module[]; cross: boolean; add: ReactNode; press: ReturnType<typeof useLongPress>; here: BackState }) {
   const track = useRef<HTMLDivElement>(null)
   const pages = useMemo(() => toPages(rows), [rows])
   const [current, setPage] = useState(0)
@@ -94,12 +95,12 @@ function Pages({ rows, modules, cross, add, press }: { rows: Row[]; modules: rea
       <div key={i} className="page" role="group" aria-roledescription="ページ" aria-label={`${i + 1} / ${pages.length}`}>
         <ul aria-label="レコード" className="m-0 list-none rounded-surface bg-background p-0 shadow-card [&>li+li]:[border-block-start:var(--dash)]">
           {p.map((r) => {
-            return <RecordRow key={r.id} row={r} module={byId.get(r.moduleId)} cross={cross} />
+            return <RecordRow key={r.id} row={r} module={byId.get(r.moduleId)} cross={cross} here={here} />
           })}
         </ul>
       </div>
     ))
-  }, [pages, modules, cross])
+  }, [pages, modules, cross, here])
 
   // 行の高さ(一覧の頭を止める位置から画面下部のメニューまでを 1 ページの行の数で割る = 表 LH)
   useFitAboveTabs(track, snapTop, fitRows)

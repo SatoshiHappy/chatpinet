@@ -1,6 +1,7 @@
 // レコードの画面(見た目.md の「画面: 一覧とレコード」)。レコードとモジュールを読み、中身は components/record/RecordView
 import { useParams } from 'react-router'
 import { useBackCarried } from '../lib/back'
+import { listPath } from '../lib/saved-search'
 import { RecordView } from '../components/record/RecordView'
 import { Loading, Screen } from '../components/Shell'
 import { useModules, useRecord } from '../lib/queries'
@@ -13,13 +14,13 @@ export function RecordPage() {
   const carried = useBackCarried()
   if (record.isPending || modules.isPending)
     return (
-      <Screen title="" back={carried?.back ?? '/'} backState={carried?.state}>
+      <Screen title="" back={carried ?? '/'}>
         <Loading />
       </Screen>
     )
   if (record.isError || modules.isError)
     return (
-      <Screen title="" back={carried?.back ?? '/'} backState={carried?.state}>
+      <Screen title="" back={carried ?? '/'}>
         <p className="error">読み込めませんでした。</p>
       </Screen>
     )
@@ -27,7 +28,7 @@ export function RecordPage() {
   const all = modules.data.modules
   const mod = all.find((m) => m.id === r.moduleId)
   return (
-    <Screen title={mod?.label ?? ''} back={carried?.back ?? `/m/${r.moduleId}`} backState={carried?.state} tabs={{ kind: 'record', module: r.moduleId }}>
+    <Screen title={mod?.label ?? ''} back={carried ?? listPath(r.moduleId)} tabs={{ kind: 'record', module: r.moduleId }}>
       {/* 別のレコードへ移ったら(のぞき見の「開く」)、タブとのぞき見を始めから */}
       <RecordView key={r.id} record={r} module={mod} modules={all} />
     </Screen>

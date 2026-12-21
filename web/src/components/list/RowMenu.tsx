@@ -3,7 +3,7 @@
 // 削除は確かめてから、今のバージョンを読み直して消す(一覧の行はバージョンを持たない。もう消されていたら消せた時と同じ = テーブル DL の DL2)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { useBackHere } from '../../lib/back'
+import type { BackState } from '../../lib/back'
 import { api, ApiError, errorText } from '../../lib/api'
 import { closeDialog } from '../../lib/dialog'
 import { refreshAfterWrite } from '../../lib/refresh'
@@ -11,10 +11,9 @@ import { Sheet } from '../app/Sheet'
 import { Button } from '../ui/button'
 import type { Row } from './RecordRow'
 
-export function RowMenu({ row, onClose }: { row: Row | null; onClose: () => void }) {
+/** here = 編集・複製から保存して移ったレコードの画面の戻る(‹)の行き先(この一覧) */
+export function RowMenu({ row, here, onClose }: { row: Row | null; here: BackState; onClose: () => void }) {
   const client = useQueryClient()
-  // 編集・複製から保存して移ったレコードの画面の戻る(‹)で、この一覧へ戻る
-  const here = useBackHere()
   const remove = useMutation({
     mutationFn: async (r: Row) => {
       try {
